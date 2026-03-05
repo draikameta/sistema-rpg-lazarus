@@ -1,0 +1,7 @@
+backup/
+lib/
+*.exe
+*.ppu
+*.o
+*.or
+*.compiled

@@ -1,0 +1,1257 @@
+unit UPrincipal;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
+  StdCtrls, Spin, Grids, Buttons, Menus, Ucore, Types;
+
+type
+
+  { TForm1 }
+
+  TForm1 = class(TForm)
+    btnSalvar: TButton;
+    btnCarregar: TButton;
+    gbCognicao: TGroupBox;
+    gbBatalha: TGroupBox;
+    gbGeral: TGroupBox;
+    gbInterpessoal: TGroupBox;
+    gbFisico: TGroupBox;
+    gbDiligencia: TGroupBox;
+    laAtirarLeves: TLabel;
+    laAtirarPesadas: TLabel;
+    Label1: TLabel;
+    Label2: TLabel;
+    Label3: TLabel;
+    Label4: TLabel;
+    laArmaduras: TLabel;
+    laBloqueio: TLabel;
+    laAvalicao: TLabel;
+    laCON: TLabel;
+    laCOR: TLabel;
+    laCRB: TLabel;
+    laEsquiva: TLabel;
+    laFIS: TLabel;
+    laMecanica: TLabel;
+    laLuta: TLabel;
+    laEscutar: TLabel;
+    laEncontrar: TLabel;
+    laPER: TLabel;
+    laSorte: TLabel;
+    laModoRajada: TLabel;
+    laFurtividade: TLabel;
+    laAvaliarAlvo: TLabel;
+    laAparencia: TLabel;
+    laCuriosidades: TLabel;
+    laLinguagem: TLabel;
+    laSobrevivencia: TLabel;
+    laTesteBatalha: TLabel;
+    laTesteGeral: TLabel;
+    lbAtirarLevesBom: TLabel;
+    lbAtirarLevesExtremo: TLabel;
+    lbAtirarPesadasBom: TLabel;
+    lbAtirarPesadasExtremo: TLabel;
+    lbBloqueioExtremo: TLabel;
+    lbEsquivaBom: TLabel;
+    lbBloqueioBom: TLabel;
+    lbEsquivaExtremo: TLabel;
+    lbMecanicaBom: TLabel;
+    lbMecanicaExtremo: TLabel;
+    lbLutaBom: TLabel;
+    lbLutaExtremo: TLabel;
+    lbSorteBom: TLabel;
+    lbSorteExtremo: TLabel;
+    lbModoRajadaBom: TLabel;
+    lbModoRajadaExtremo: TLabel;
+    lbCuriosidadesBom: TLabel;
+    lbCuriosidadesExtremo: TLabel;
+    lbLinguagemBom: TLabel;
+    lbLinguagemExtremo: TLabel;
+    lbSobrevivenciaBom: TLabel;
+    lbSobrevivenciaExtremo: TLabel;
+    lbTesteBatalhaBom: TLabel;
+    lbTesteBatalhaExtremo: TLabel;
+    lbTesteGeralBom: TLabel;
+    lbTesteGeralExtremo: TLabel;
+    lbTesteInterpessoal: TLabel;
+    laIntimidar: TLabel;
+    laLabia: TLabel;
+    laTesteDiligencia: TLabel;
+    laInteligencia: TLabel;
+    laAcrobacia: TLabel;
+    laConstituicao: TLabel;
+    laArremesso: TLabel;
+    laPrimeirosSocorros: TLabel;
+    laPoder: TLabel;
+    laDestreza: TLabel;
+    laAtletismo: TLabel;
+    laTesteCognicao: TLabel;
+    laPsicologia: TLabel;
+    laMedicina: TLabel;
+    laForca: TLabel;
+    laTesteFisico: TLabel;
+    lbAcrobaciaBom: TLabel;
+    lbAvaliacaoBom: TLabel;
+    lbAcrobaciaExtremo: TLabel;
+    lbAvaliacaoExtremo: TLabel;
+    lbEscutarBom: TLabel;
+    lbEscutarExtremo: TLabel;
+    lbEncontrarBom: TLabel;
+    lbEncontrarExtremo: TLabel;
+    lbConstituicaoBom: TLabel;
+    lbFurtividadeBom: TLabel;
+    lbConstituicaoExtremo: TLabel;
+    lbFurtividadeExtremo: TLabel;
+    lbAvaliarAlvoBom: TLabel;
+    lbAvaliarAlvoExtremo: TLabel;
+    lbAparenciaBom: TLabel;
+    lbAparenciaExtremo: TLabel;
+    lbTesteInterpessoalBom: TLabel;
+    lbTesteInterpessoalExtremo: TLabel;
+    lbIntimidarBom: TLabel;
+    lbIntimidarExtremo: TLabel;
+    lbLabiaBom: TLabel;
+    lbLabiaExtremo: TLabel;
+    lbTesteDiligenciaBom: TLabel;
+    lbTesteDiligenciaExtremo: TLabel;
+    lbTesteFisicoBom: TLabel;
+    lbTesteFisicoExtremo: TLabel;
+    lbPoderBom: TLabel;
+    lbArremessoBom: TLabel;
+    lbArremessoExtremo: TLabel;
+    lbDestrezaBom: TLabel;
+    lbDestrezaExtremo: TLabel;
+    lbAtletismoBom: TLabel;
+    lbAtletismoExtremo: TLabel;
+    lbForcaBom: TLabel;
+    lbTesteCognicaoExtremo: TLabel;
+    lbTesteCognicaoBom: TLabel;
+    lbPsicologiaBom: TLabel;
+    lbInteligenciaExtremo: TLabel;
+    lbInteligenciaBom: TLabel;
+    lbPoderExtremo: TLabel;
+    lbMedicinaBom: TLabel;
+    lbPrimeirosSocorrosBom: TLabel;
+    lbPsicologiaExtremo: TLabel;
+    lbMedicinaExtremo: TLabel;
+    lbPrimeirosSocorrosExtremo: TLabel;
+    lbForcaExtremo: TLabel;
+    miDescartar: TMenuItem;
+    OpenDialog1: TOpenDialog;
+
+    // estrutura
+    PageControl1: TPageControl;
+    paArmadura: TPanel;
+    pbSanidade: TProgressBar;
+    pbVida: TProgressBar;
+    pbVital: TPaintBox;
+    pnlLateral: TPanel;
+    pmInventario: TPopupMenu;
+    SaveDialog1: TSaveDialog;
+    ScrollBox1: TScrollBox;
+    seAcrobacia: TSpinEdit;
+    seAtirarLeves: TSpinEdit;
+    seAtirarPesadas: TSpinEdit;
+    seBloqueio: TSpinEdit;
+    seAvaliacao: TSpinEdit;
+    seEsquiva: TSpinEdit;
+    seMecanica: TSpinEdit;
+    seLuta: TSpinEdit;
+    seEscutar: TSpinEdit;
+    seEncontrar: TSpinEdit;
+    seConstituicao: TSpinEdit;
+    seArremesso: TSpinEdit;
+    seResCON: TSpinEdit;
+    seResCOR: TSpinEdit;
+    seResCRB: TSpinEdit;
+    seResFIS: TSpinEdit;
+    seResPER: TSpinEdit;
+    seSanAtual: TSpinEdit;
+    seSanMax: TSpinEdit;
+    seSorte: TSpinEdit;
+    seModoRajada: TSpinEdit;
+    seFurtividade: TSpinEdit;
+    seDestreza: TSpinEdit;
+    seAtletismo: TSpinEdit;
+    seAvaliarAlvo: TSpinEdit;
+    seForca: TSpinEdit;
+    seAparencia: TSpinEdit;
+    seCuriosidades: TSpinEdit;
+    seLinguagem: TSpinEdit;
+    seSobrevivencia: TSpinEdit;
+    seTesteBatalha: TSpinEdit;
+    seTesteGeral: TSpinEdit;
+    seTesteInterpessoal: TSpinEdit;
+    seIntimidar: TSpinEdit;
+    seLabia: TSpinEdit;
+    seTesteDiligencia: TSpinEdit;
+    seTesteFisico: TSpinEdit;
+    seVidaAtual: TSpinEdit;
+    seVidaMax: TSpinEdit;
+    sArmadura: TShape;
+    StringGrid1: TStringGrid;
+    tsInventario: TTabSheet;
+    tsPericias: TTabSheet;
+    tmrPulso: TTimer;
+
+    seInteligencia: TSpinEdit;
+    sePoder: TSpinEdit;
+    seTesteCognicao: TSpinEdit;
+    sePsicologia: TSpinEdit;
+    seMedicina: TSpinEdit;
+    sePrimeirosSocorros: TSpinEdit;
+
+    // procedures
+    procedure btnCarregarClick(Sender: TObject);
+    procedure btnSalvarClick(Sender: TObject);
+    procedure FormCreate(Sender: TObject);
+    procedure FormDestroy(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure laResPERChange(Sender: TObject);
+    procedure miDescartarClick(Sender: TObject);
+    procedure PageControl1Change(Sender: TObject);
+    procedure pbVitalPaint(Sender: TObject);
+    procedure pnlLateralClick(Sender: TObject);
+    procedure seAparenciaChange(Sender: TObject);
+    procedure seArremessoChange(Sender: TObject);
+    procedure seAtirarLevesChange(Sender: TObject);
+    procedure seAtirarPesadasChange(Sender: TObject);
+    procedure seAtletismoChange(Sender: TObject);
+    procedure seAvaliacaoChange(Sender: TObject);
+    procedure seAvaliarAlvoChange(Sender: TObject);
+    procedure seBloqueioChange(Sender: TObject);
+    procedure seConstituicaoChange(Sender: TObject);
+    procedure seCuriosidadesChange(Sender: TObject);
+    procedure seDestrezaChange(Sender: TObject);
+    procedure seEncontrarChange(Sender: TObject);
+    procedure seEscutarChange(Sender: TObject);
+    procedure seEsquivaChange(Sender: TObject);
+    procedure seForcaChange(Sender: TObject);
+    procedure seFurtividadeChange(Sender: TObject);
+    procedure seIntimidarChange(Sender: TObject);
+    procedure seLabiaChange(Sender: TObject);
+    procedure seLinguagemChange(Sender: TObject);
+    procedure seLutaChange(Sender: TObject);
+    procedure seMecanicaChange(Sender: TObject);
+    procedure seMedicinaChange(Sender: TObject);
+    procedure seModoRajadaChange(Sender: TObject);
+    procedure sePrimeirosSocorrosChange(Sender: TObject);
+    procedure seResCONChange(Sender: TObject);
+    procedure seResCORChange(Sender: TObject);
+    procedure seResCRBChange(Sender: TObject);
+    procedure seResFISChange(Sender: TObject);
+    procedure seResPERChange(Sender: TObject);
+    procedure seSanAtualChange(Sender: TObject);
+    procedure seSanMaxChange(Sender: TObject);
+    procedure seSobrevivenciaChange(Sender: TObject);
+    procedure seSorteChange(Sender: TObject);
+    procedure seTesteBatalhaChange(Sender: TObject);
+    procedure seTesteCognicaoChange(Sender: TObject);
+    procedure seTesteDiligenciaChange(Sender: TObject);
+    procedure seTesteFisicoChange(Sender: TObject);
+    procedure seTesteGeralChange(Sender: TObject);
+    procedure seTesteInterpessoalChange(Sender: TObject);
+    procedure seVidaAtualChange(Sender: TObject);
+    procedure seVidaMaxChange(Sender: TObject);
+    procedure StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState);
+    procedure StringGrid1MouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure tmrPulsoTimer(Sender: TObject);
+    procedure seInteligenciaChange(Sender: TObject);
+    procedure sePsicologiaChange(Sender: TObject);
+    procedure sePoderChange(Sender: TObject);
+    procedure seAcrobaciaChange(Sender: TObject);
+
+
+  private
+    CobaiaPlayer: TCobaia;
+    DeslocamentoX: Integer;
+    ItemSegurado: TItem;
+    OrigemX: Integer;
+    OrigemY: Integer;
+    OrigemLarg, OrigemAlt: Integer;
+    ItemAlvoMenu: TItem;
+    procedure AtualizarBarras;
+
+  public
+
+  end;
+
+var
+  Form1: TForm1;
+
+implementation
+
+{$R *.lfm}
+
+{ TForm1 }
+
+procedure TForm1.AtualizarBarras;
+begin
+  if CobaiaPlayer = nil then Exit;
+
+  pbVida.Max := CobaiaPlayer.VidaMax;
+  pbVida.Position := CobaiaPlayer.VidaAtual;
+
+  pbSanidade.Max := CobaiaPlayer.SanidadeMax;
+  pbSanidade.Position := CobaiaPlayer.SanidadeAtual;
+end;
+
+procedure TForm1.seVidaAtualChange(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+
+  CobaiaPlayer.VidaAtual := seVidaAtual.Value;
+
+  AtualizarBarras;
+end;
+
+procedure TForm1.seVidaMaxChange(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.VidaMax := seVidaMax.Value;
+  AtualizarBarras;
+end;
+
+procedure TForm1.seSanAtualChange(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.SanidadeAtual := seSanAtual.Value;
+  AtualizarBarras;
+end;
+
+procedure TForm1.seSanMaxChange(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.SanidadeMax := seSanMax.Value;
+  AtualizarBarras;
+end;
+
+procedure TForm1.seResCONChange(Sender: TObject);
+begin
+  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.CON := seResCON.Value;
+end;
+
+procedure TForm1.seResPERChange(Sender: TObject);
+begin
+  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.PER := seResPER.Value;
+end;
+
+procedure TForm1.seResCORChange(Sender: TObject);
+begin
+  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.COR := seResCOR.Value;
+end;
+
+procedure TForm1.seResFISChange(Sender: TObject);
+begin
+  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.FIS := seResFIS.Value;
+end;
+
+procedure TForm1.seResCRBChange(Sender: TObject);
+begin
+  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.CRB := seResCRB.Value;
+end;
+
+
+procedure TForm1.FormCreate(Sender: TObject);
+begin
+  Randomize;
+  DeslocamentoX := 0;
+
+  CobaiaPlayer := TCobaia.Create('Jogador 1', 1, 1);
+  CobaiaPlayer.AddItem('Pistola', 2, 1, 0, 0, clRed);
+  CobaiaPlayer.AddItem('Kit Medico', 1, 1, 2, 1, clBlue);
+  CobaiaPlayer.AddItem('Escopeta', 4, 1, 0, 2, clGreen);
+
+  seVidaMax.Value := CobaiaPlayer.VidaMax;
+  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+
+  seSanMax.Value := CobaiaPlayer.SanidadeMax;
+  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+
+  tmrPulso.Enabled := True;
+end;
+
+procedure TForm1.FormDestroy(Sender: TObject);
+begin
+  if Assigned(CobaiaPlayer) then
+    CobaiaPlayer.Free;
+end;
+
+procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+var
+  Temp: Integer;
+begin
+  if (Key = 82) or (Key = 32) then
+    begin
+    if ItemSegurado <> nil then
+      begin
+      Temp := ItemSegurado.Largura;
+      ItemSegurado.Largura := ItemSegurado.Altura;
+      ItemSegurado.Altura := Temp;
+
+      StringGrid1.Invalidate;
+      end;
+    end;
+end;
+
+procedure TForm1.laResPERChange(Sender: TObject);
+begin
+
+end;
+
+procedure TForm1.miDescartarClick(Sender: TObject);
+begin
+  if ItemAlvoMenu <> nil then
+    begin
+    CobaiaPlayer.RemoverItem(ItemAlvoMenu);
+
+    ItemAlvoMenu := nil;
+
+    StringGrid1.Invalidate;
+    end;
+end;
+
+procedure TForm1.PageControl1Change(Sender: TObject);
+begin
+
+end;
+
+
+
+procedure TForm1.tmrPulsoTimer(Sender: TObject);
+begin
+
+// debuggar
+
+  Caption := 'X: ' + IntToStr(DeslocamentoX) +
+             ' | W: ' + IntToStr(pbVital.Width) +
+             ' | H: ' + IntToStr(pbVital.Height);
+
+  Inc(DeslocamentoX, 5);
+
+  if DeslocamentoX > pbVital.Width then
+    DeslocamentoX := 0;
+
+  tmrPulso.Interval := 50;
+  pbVital.Invalidate;
+end;
+
+procedure TForm1.pbVitalPaint(Sender: TObject);
+var
+  X, MeioY: Integer;
+  W, H: Integer;
+  Distancia: Integer;
+begin
+  W := pbVital.Width;
+  H := pbVital.Height;
+
+  with pbVital.Canvas do
+  begin
+
+// fundo e grade
+
+    Brush.Color := $00050505;
+    FillRect(0, 0, W, H);
+
+    Pen.Color := $001A1A1A;
+    Pen.Width := 1;
+
+    for X := 0 to (W div 20) do
+    begin
+      MoveTo(X * 20, 0);
+      LineTo(X * 20, H);
+    end;
+
+    for MeioY := 0 to (H div 20) do
+    begin
+      MoveTo(0, MeioY * 20);
+      LineTo(W, MeioY * 20);
+    end;
+
+    if CobaiaPlayer = nil then Exit;
+
+// pulso
+
+    MeioY := H div 2;
+    Pen.Width := 4; // Glow
+
+    if CobaiaPlayer.VidaAtual <= 1 then
+       Pen.Color := $00000055
+    else
+       Pen.Color := $00004400;
+
+    MoveTo(0, MeioY);
+
+    for X := 0 to W do
+    begin
+      if (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
+         LineTo(X, MeioY - Random(40) + 20)
+      else
+         LineTo(X, MeioY);
+    end;
+
+    Pen.Width := 1;
+
+    if CobaiaPlayer.VidaAtual <= 1 then
+       Pen.Color := clRed
+    else
+       Pen.Color := clLime;
+
+    MoveTo(0, MeioY);
+    for X := 0 to W do
+    begin
+      Distancia := Abs(X - DeslocamentoX);
+      if (Distancia < 100) or (Random(20) > 18) then
+      begin
+        if (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
+           LineTo(X, MeioY - Random(40) + 20)
+        else
+           LineTo(X, MeioY);
+      end
+      else
+         MoveTo(X, MeioY);
+    end;
+
+    Brush.Color := clWhite;
+    Pen.Color := clWhite;
+    FillRect(DeslocamentoX-2, MeioY-2, DeslocamentoX+2, MeioY+2);
+  end;
+end;
+
+procedure TForm1.pnlLateralClick(Sender: TObject);
+begin
+
+end;
+
+procedure TForm1.StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer;
+  aRect: TRect; aState: TGridDrawState);
+var
+  ItemEncontrado: TItem;
+  Grid: TStringGrid;
+begin
+  if CobaiaPlayer = nil then Exit;
+
+  Grid := Sender as TStringGrid;
+
+  ItemEncontrado := CobaiaPlayer.ObterItemNaPosicao(aCol, aRow);
+
+  if ItemEncontrado <> nil then
+  begin
+    Grid.Canvas.Brush.Color := ItemEncontrado.Cor;
+    Grid.Canvas.TextOut(aRect.Left + 15, aRect.Top + 15, Copy(ItemEncontrado.Nome, 1,1));
+  end;
+end;
+
+procedure TForm1.StringGrid1MouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  ColunaClicada, LinhaClicada: Integer;
+  PontoTela: TPoint;
+begin
+  if CobaiaPlayer = nil then Exit;
+  StringGrid1.MouseToCell(X, Y, ColunaClicada, LinhaClicada);
+
+  if Button = mbLeft then
+  begin
+   ItemSegurado := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
+  if ItemSegurado <> nil then
+  begin
+    OrigemX := ItemSegurado.SlotX;
+    OrigemY := ItemSegurado.SlotY;
+    OrigemLarg := ItemSegurado.Largura;
+    OrigemAlt := ItemSegurado.Altura;
+  end;
+  end
+
+  else if Button = mbRight then
+  begin
+  ItemAlvoMenu := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
+
+  if ItemAlvoMenu <> nil then
+  begin
+
+  PontoTela := StringGrid1.ClientToScreen(Point(X, Y));
+  pmInventario.PopUp(PontoTela.X, PontoTela.Y);
+  end;
+  end;
+
+
+end;
+
+procedure TForm1.StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  ColunaSolta, LinhaSolta: Integer;
+begin
+  if ItemSegurado = nil then Exit;
+
+  StringGrid1.MouseToCell(X, Y, ColunaSolta, LinhaSolta);
+
+  if CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, ColunaSolta, LinhaSolta, ItemSegurado) then
+  begin
+    ItemSegurado.SlotX := ColunaSolta;
+    ItemSegurado.SlotY := LinhaSolta;
+  end
+  else
+  begin
+    ItemSegurado.SlotX := OrigemX;
+    ItemSegurado.SlotY := OrigemY;
+    ItemSegurado.Altura := OrigemAlt;
+    ItemSegurado.Largura := OrigemLarg;
+    ShowMessage('Sem Espaço ou fora dos limites!')
+  end;
+
+  ItemSegurado := nil;
+  StringGrid1.Invalidate;
+end;
+
+
+// pericias
+
+// inteligencia
+procedure TForm1.seInteligenciaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seInteligencia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.Inteligencia := Valor;
+    lbInteligenciaBom.Caption     := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbInteligenciaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// psicologia
+procedure TForm1.sePsicologiaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := sePsicologia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.Psicologia := Valor;
+
+    lbPsicologiaBom.Caption      := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbPsicologiaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// poder
+procedure TForm1.sePoderChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := sePoder.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.Poder := Valor;
+
+    lbPoderBom.Caption     := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbPoderExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// medicina
+
+procedure TForm1.seMedicinaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seMedicina.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.Medicina := Valor;
+
+    lbMedicinaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbMedicinaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// primeiros socorros
+
+procedure TForm1.sePrimeirosSocorrosChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := sePrimeirosSocorros.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.PrimeirosSocorros := Valor;
+
+    lbPrimeirosSocorrosBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbPrimeirosSocorrosExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// cognicao geral
+
+procedure TForm1.seTesteCognicaoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seTesteCognicao.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Cog.TesteCognicao := Valor;
+
+    lbTesteCognicaoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteCognicaoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// acrobacia
+procedure TForm1.seAcrobaciaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAcrobacia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Acrobacia := Valor;
+
+    lbAcrobaciaBom.Caption     := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAcrobaciaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// arremesso
+procedure TForm1.seArremessoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seArremesso.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Arremesso := Valor;
+
+    lbArremessoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbArremessoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// atletismo
+procedure TForm1.seAtletismoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAtletismo.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Atletismo := Valor;
+
+    lbAtletismoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAtletismoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// constituicao
+
+procedure TForm1.seConstituicaoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seConstituicao.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Constituicao := Valor;
+
+    lbConstituicaoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbConstituicaoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// destreza
+
+procedure TForm1.seDestrezaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seDestreza.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Destreza := Valor;
+
+    lbDestrezaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbDestrezaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// forca
+
+procedure TForm1.seForcaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seForca.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.Forca := Valor;
+
+    lbForcaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbForcaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// teste fisico
+
+procedure TForm1.seTesteFisicoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seTesteFisico.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Fis.TesteFisico := Valor;
+
+    lbTesteFisicoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteFisicoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// teste geral
+
+procedure TForm1.seTesteGeralChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seTesteGeral.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Ger.TesteGeral := Valor;
+
+    lbTesteGeralBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteGeralExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// teste interpessoal
+
+procedure TForm1.seTesteInterpessoalChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seTesteInterpessoal.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Int.TesteInterpessoal := Valor;
+
+    lbTesteInterpessoalBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteInterpessoalExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// avaliacao
+
+procedure TForm1.seAvaliacaoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAvaliacao.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.Avaliacao := Valor;
+
+    lbAvaliacaoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAvaliacaoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// escutar
+
+procedure TForm1.seEscutarChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seEscutar.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.Escutar := Valor;
+
+    lbEscutarBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbEscutarExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// encontrar
+
+procedure TForm1.seEncontrarChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seEncontrar.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.Encontrar := Valor;
+
+    lbEncontrarBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbEncontrarExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// furtividade
+
+procedure TForm1.seFurtividadeChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seFurtividade.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.Furtividade := Valor;
+
+    lbFurtividadeBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbFurtividadeExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// avaliar alvo
+
+procedure TForm1.seAvaliarAlvoChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAvaliarAlvo.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.AvaliarAlvo := Valor;
+
+    lbAvaliarAlvoBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAvaliarAlvoExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// teste diligencia
+
+procedure TForm1.seTesteDiligenciaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seTesteDiligencia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Dil.TesteDiligencia := Valor;
+
+    lbTesteDiligenciaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteDiligenciaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// aparencia
+
+procedure TForm1.seAparenciaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAparencia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Int.Aparencia := Valor;
+
+    lbAparenciaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAparenciaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// intimidar
+
+procedure TForm1.seIntimidarChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seIntimidar.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Int.Intimidar := Valor;
+
+    lbIntimidarBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbIntimidarExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// labia
+
+procedure TForm1.seLabiaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seLabia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Int.Labia := Valor;
+
+    lbLabiaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbLabiaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// atirar leves
+
+procedure TForm1.seAtirarLevesChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAtirarLeves.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.AtirarLeves := Valor;
+
+    lbAtirarLevesBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAtirarLevesExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// atirar pesadas
+
+procedure TForm1.seAtirarPesadasChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seAtirarPesadas.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.AtirarPesadas := Valor;
+
+    lbAtirarPesadasBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbAtirarPesadasExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// batalha
+
+procedure TForm1.seBloqueioChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seBloqueio.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.Bloqueio := Valor;
+
+    lbBloqueioBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbBloqueioExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// esquiva
+
+procedure TForm1.seEsquivaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seEsquiva.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.Esquiva := Valor;
+
+    lbEsquivaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbEsquivaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// luta
+
+procedure TForm1.seLutaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seLuta.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.Luta := Valor;
+
+    lbLutaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbLutaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// modo rajada
+
+procedure TForm1.seModoRajadaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seModoRajada.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.ModoRajada := Valor;
+
+    lbModoRajadaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbModoRajadaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// mecanica
+
+procedure TForm1.seMecanicaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seMecanica.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Ger.Mecanica := Valor;
+
+    lbMecanicaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbMecanicaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// curiosidades
+
+procedure TForm1.seCuriosidadesChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seCuriosidades.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Ger.Curiosidades := Valor;
+
+    lbCuriosidadesBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbCuriosidadesExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// sobrevivencia
+
+procedure TForm1.seSobrevivenciaChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seSobrevivencia.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Ger.Sobrevivencia := Valor;
+
+    lbSobrevivenciaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbSobrevivenciaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// sorte
+
+procedure TForm1.seSorteChange(Sender: TObject);
+var Valor: Integer;
+begin
+  Valor := seSorte.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Ger.Sorte := Valor;
+
+    lbSorteBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbSorteExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// teste batalha
+
+procedure TForm1.seTesteBatalhaChange(Sender: TObject);
+var Valor: Integer;
+begin
+     Valor := seTesteBatalha.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Bat.TesteBatalha := Valor;
+
+    lbTesteBatalhaBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbTesteBatalhaExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+// linguagem
+
+procedure TForm1.seLinguagemChange(Sender: TObject);
+var Valor: Integer;
+begin
+     Valor := seLinguagem.Value;
+  if CobaiaPlayer <> nil then
+  begin
+
+    CobaiaPlayer.Ger.Linguagem := Valor;
+
+    lbLinguagemBom.Caption := IntToStr(CobaiaPlayer.CalcBom(Valor));
+    lbLinguagemExtremo.Caption := IntToStr(CobaiaPlayer.CalcExtremo(Valor));
+  end;
+end;
+
+procedure TForm1.btnSalvarClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+
+  if SaveDialog1.Execute then
+  begin
+    CobaiaPlayer.SalvarEmArquivo(SaveDialog1.FileName);
+    ShowMessage('Ficha Salva com sucesso!');
+  end;
+end;
+
+procedure TForm1.btnCarregarClick(Sender: TObject);
+begin
+
+if CobaiaPlayer = nil then Exit;
+
+if OpenDialog1.Execute then
+begin
+  CobaiaPlayer.CarregarDeArquivo(OpenDialog1.FileName);
+
+  seVidaMax.Value := CobaiaPlayer.VidaMax;
+  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+  seSanMax.Value := CobaiaPlayer.SanidadeMax;
+  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+
+    seInteligencia.Value      := CobaiaPlayer.Cog.Inteligencia;
+    sePoder.Value             := CobaiaPlayer.Cog.Poder;
+    sePsicologia.Value        := CobaiaPlayer.Cog.Psicologia;
+    seMedicina.Value          := CobaiaPlayer.Cog.Medicina;
+    sePrimeirosSocorros.Value := CobaiaPlayer.Cog.PrimeirosSocorros;
+    seTesteCognicao.Value     := CobaiaPlayer.Cog.TesteCognicao;
+
+    seAcrobacia.Value   := CobaiaPlayer.Fis.Acrobacia;
+    seArremesso.Value   := CobaiaPlayer.Fis.Arremesso;
+    seAtletismo.Value   := CobaiaPlayer.Fis.Atletismo;
+    seConstituicao.Value := CobaiaPlayer.Fis.Constituicao;
+    seDestreza.Value    := CobaiaPlayer.Fis.Destreza;
+    seForca.Value       := CobaiaPlayer.Fis.Forca;
+    seTesteFisico.Value := CobaiaPlayer.Fis.TesteFisico;
+
+    seAvaliacao.Value       := CobaiaPlayer.Dil.Avaliacao;
+    seEscutar.Value         := CobaiaPlayer.Dil.Escutar;
+    seEncontrar.Value       := CobaiaPlayer.Dil.Encontrar;
+    seFurtividade.Value     := CobaiaPlayer.Dil.Furtividade;
+    seAvaliarAlvo.Value     := CobaiaPlayer.Dil.AvaliarAlvo;
+    seTesteDiligencia.Value := CobaiaPlayer.Dil.TesteDiligencia;
+
+    seAparencia.Value         := CobaiaPlayer.Int.Aparencia;
+    seIntimidar.Value         := CobaiaPlayer.Int.Intimidar;
+    seLabia.Value             := CobaiaPlayer.Int.Labia;
+    seTesteInterpessoal.Value := CobaiaPlayer.Int.TesteInterpessoal;
+
+    seAtirarLeves.Value   := CobaiaPlayer.Bat.AtirarLeves;
+    seAtirarPesadas.Value := CobaiaPlayer.Bat.AtirarPesadas;
+    seBloqueio.Value      := CobaiaPlayer.Bat.Bloqueio;
+    seEsquiva.Value       := CobaiaPlayer.Bat.Esquiva;
+    seLuta.Value          := CobaiaPlayer.Bat.Luta;
+    seModoRajada.Value    := CobaiaPlayer.Bat.ModoRajada;
+    seTesteBatalha.Value  := CobaiaPlayer.Bat.TesteBatalha;
+
+    seCuriosidades.Value  := CobaiaPlayer.Ger.Curiosidades;
+    seMecanica.Value      := CobaiaPlayer.Ger.Mecanica;
+    seSobrevivencia.Value := CobaiaPlayer.Ger.Sobrevivencia;
+    seSorte.Value         := CobaiaPlayer.Ger.Sorte;
+    seLinguagem.Value     := CobaiaPlayer.Ger.Linguagem;
+    seTesteGeral.Value    := CobaiaPlayer.Ger.TesteGeral;
+
+    seResCON.Value := CobaiaPlayer.Armadura.CON;
+    seResPER.Value := CobaiaPlayer.Armadura.PER;
+    seResCOR.Value := CobaiaPlayer.Armadura.COR;
+    seResFIS.Value := CobaiaPlayer.Armadura.FIS;
+    seResCRB.Value := CobaiaPlayer.Armadura.CRB;
+
+  StringGrid1.Invalidate;
+
+  ShowMessage('Ficha carregada!');
+end;
+end;
+
+end.
