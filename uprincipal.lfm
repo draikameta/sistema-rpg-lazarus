@@ -1,7 +1,7 @@
 object Form1: TForm1
-  Left = 416
+  Left = 63
   Height = 664
-  Top = 60
+  Top = 101
   Width = 1312
   Caption = 'Form1'
   ClientHeight = 664
@@ -1669,6 +1669,15 @@ object Form1: TForm1
         OnDrawCell = StringGrid1DrawCell
         OnMouseDown = StringGrid1MouseDown
         OnMouseUp = StringGrid1MouseUp
+      end
+      object btnReceberItem: TButton
+        Left = 48
+        Height = 25
+        Top = 603
+        Width = 75
+        Caption = 'Receber Item'
+        TabOrder = 1
+        OnClick = btnReceberItemClick
       end
     end
   end

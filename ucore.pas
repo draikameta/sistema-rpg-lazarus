@@ -71,6 +71,8 @@ type
       FInventario: TList;
 
       public
+        function EncontrarVaga(Larg, Alt: Integer; out VagaX, VagaY: Integer): Boolean;
+
         procedure RemoverItem(ItemParaRemover: TItem);
 
         procedure SalvarEmArquivo(CaminhoArquivo: string);
@@ -364,6 +366,27 @@ type
       Arquivo.Free;
     end;
   end;
+
+  function TCobaia.EncontrarVaga(Larg, Alt: Integer; out VagaX, VagaY: Integer): Boolean;
+  var
+    x, y: Integer;
+  begin
+    Result := False;
+
+    for y := 0 to 9 do
+    begin
+      for x := 0 to 4 do
+      begin
+        if EspacoLivre(Larg, Alt, x, y, nil) then
+         begin
+           VagaX := x;
+           VagaY := y;
+           Result := True;
+           Exit;
+         end;
+        end;
+      end;
+    end;
 
   procedure TCobaia.AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor);
   var

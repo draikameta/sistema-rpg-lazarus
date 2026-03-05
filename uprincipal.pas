@@ -15,6 +15,7 @@ type
   TForm1 = class(TForm)
     btnSalvar: TButton;
     btnCarregar: TButton;
+    btnReceberItem: TButton;
     gbCognicao: TGroupBox;
     gbBatalha: TGroupBox;
     gbGeral: TGroupBox;
@@ -206,6 +207,7 @@ type
 
     // procedures
     procedure btnCarregarClick(Sender: TObject);
+    procedure btnReceberItemClick(Sender: TObject);
     procedure btnSalvarClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -387,7 +389,7 @@ procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState)
 var
   Temp: Integer;
 begin
-  if (Key = 82) or (Key = 32) then
+  if (Key = 82) or (Key = 32) then     // 82 é a letra 'R' e 32 é o 'Espaço'
     begin
     if ItemSegurado <> nil then
       begin
@@ -1253,5 +1255,52 @@ begin
   ShowMessage('Ficha carregada!');
 end;
 end;
+
+procedure TForm1.btnReceberItemClick(Sender: TObject);
+  var
+    CodigoMestre: string;
+    Partes: TStringList;
+    NomeItem: string;
+    Larg, Alt, VagaX, VagaY: Integer;
+    CorItem: TColor;
+  begin
+    if CobaiaPlayer = nil then Exit;
+
+    CodigoMestre := InputBox('Carregamento de item', 'Cole o código do item recebido:', '');
+    if Trim(CodigoMestre) = '' then Exit;
+
+    Partes := TStringList.Create;
+    try
+      Partes.Delimiter := '|';
+      Partes.StrictDelimiter := True;
+      Partes.DelimitedText := CodigoMestre;
+
+      if Partes.Count = 4 then
+      begin
+        NomeItem := Partes[0];
+        Larg := StrToIntDef(Partes[1], 1);
+        Alt := StrToIntDef(Partes[2], 1);
+        CorItem := StringToColor(Partes[3]);
+
+        if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
+        begin
+
+          CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, CorItem);
+          StringGrid1.Invalidate;
+          ShowMessage(NomeItem + ' recebido com sucesso!');
+        end
+        else
+        begin
+          ShowMessage('Seu inventário está cheio! Libere espaço primeiro.');
+        end;
+      end
+      else
+      begin
+        ShowMessage('Código inválido! O formato do mestre é: Nome|Largura|Altura|Cor');
+      end;
+    finally
+      Partes.Free;
+    end;
+  end;
 
 end.
