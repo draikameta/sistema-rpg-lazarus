@@ -11,7 +11,7 @@
         <EditorIndex Value="2"/>
         <TopLine Value="8"/>
         <CursorPos X="27" Y="13"/>
-        <UsageCount Value="147"/>
+        <UsageCount Value="148"/>
         <Loaded Value="True"/>
       </Unit>
       <Unit>
@@ -21,10 +21,9 @@
         <HasResources Value="True"/>
         <ResourceBaseClass Value="Form"/>
         <UnitName Value="UPrincipal"/>
-        <IsVisibleTab Value="True"/>
-        <TopLine Value="1242"/>
-        <CursorPos X="55" Y="1259"/>
-        <UsageCount Value="147"/>
+        <TopLine Value="1243"/>
+        <CursorPos X="38" Y="1253"/>
+        <UsageCount Value="148"/>
         <Loaded Value="True"/>
         <LoadedDesigner Value="True"/>
       </Unit>
@@ -32,10 +31,11 @@
         <Filename Value="ucore.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Ucore"/>
+        <IsVisibleTab Value="True"/>
         <EditorIndex Value="1"/>
-        <TopLine Value="358"/>
-        <CursorPos X="15" Y="376"/>
-        <UsageCount Value="147"/>
+        <TopLine Value="389"/>
+        <CursorPos X="10" Y="403"/>
+        <UsageCount Value="148"/>
         <Loaded Value="True"/>
       </Unit>
       <Unit>
@@ -45,30 +45,10 @@
         <EditorIndex Value="-1"/>
         <TopLine Value="14"/>
         <CursorPos X="44" Y="48"/>
-        <UsageCount Value="147"/>
+        <UsageCount Value="148"/>
       </Unit>
     </Units>
     <JumpHistory HistoryIndex="29">
-      <Position>
-        <Filename Value="uprincipal.pas"/>
-        <Caret Line="518" Column="3" TopLine="514"/>
-      </Position>
-      <Position>
-        <Filename Value="uprincipal.pas"/>
-        <Caret Line="522" Column="61" TopLine="508"/>
-      </Position>
-      <Position>
-        <Filename Value="uprincipal.pas"/>
-        <Caret Line="551" Column="14" TopLine="542"/>
-      </Position>
-      <Position>
-        <Filename Value="uprincipal.pas"/>
-        <Caret Line="523" Column="53" TopLine="513"/>
-      </Position>
-      <Position>
-        <Filename Value="uprincipal.pas"/>
-        <Caret Line="527" Column="18" TopLine="513"/>
-      </Position>
       <Position>
         <Filename Value="uprincipal.pas"/>
         <Caret Line="517" Column="9" TopLine="513"/>
@@ -168,6 +148,26 @@
       <Position>
         <Filename Value="ucore.pas"/>
         <Caret Line="376" Column="15" TopLine="358"/>
+      </Position>
+      <Position>
+        <Filename Value="ucore.pas"/>
+        <Caret Line="370" Column="23" TopLine="358"/>
+      </Position>
+      <Position>
+        <Filename Value="ucore.pas"/>
+        <Caret Line="53" Column="26" TopLine="40"/>
+      </Position>
+      <Position>
+        <Filename Value="ucore.pas"/>
+        <Caret Line="89" Column="100" TopLine="67"/>
+      </Position>
+      <Position>
+        <Filename Value="ucore.pas"/>
+        <Caret Line="284" Column="55" TopLine="399"/>
+      </Position>
+      <Position>
+        <Filename Value="ucore.pas"/>
+        <Caret Line="403" Column="16" TopLine="380"/>
       </Position>
     </JumpHistory>
     <RunParams>

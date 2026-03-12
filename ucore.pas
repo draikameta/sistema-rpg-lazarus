@@ -50,6 +50,7 @@ type
    Altura: Integer;
    SlotX, SlotY: Integer;
    Cor: TColor;
+   ImagemArquivo: string;
   end;
 
   TTipoTrauma = (trFisico, trPsicologico, trSobrenatural);
@@ -85,7 +86,7 @@ type
         procedure Curar(Qtd: Integer);
         procedure PerderSanidade(Qtd: Integer; Tipo: TTipoTrauma);
 
-        procedure AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor);
+        procedure AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor; Img: string = '');
         function ObterItemNaPosicao(X, Y: Integer): TItem;
         function EspacoLivre(Larg, Alt, X, Y: INteger; ItemIgnorado: TItem): Boolean;
 
@@ -388,7 +389,7 @@ type
       end;
     end;
 
-  procedure TCobaia.AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor);
+  procedure TCobaia.AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor; Img: string = '');
   var
     Novo: TItem;
   begin
@@ -399,6 +400,7 @@ type
     Novo.SlotX := X;
     Novo.SlotY := Y;
     Novo.Cor := CorItem;
+    Novo.ImagemArquivo := Img;
     FInventario.Add(Novo);
   end;
 

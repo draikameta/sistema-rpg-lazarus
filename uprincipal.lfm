@@ -1,26 +1,27 @@
 object Form1: TForm1
   Left = 63
-  Height = 664
+  Height = 830
   Top = 101
-  Width = 1312
+  Width = 1640
   Caption = 'Form1'
-  ClientHeight = 664
-  ClientWidth = 1312
+  ClientHeight = 830
+  ClientWidth = 1640
   Color = clGray
+  DesignTimePPI = 120
   KeyPreview = True
   Position = poScreenCenter
-  LCLVersion = '4.4.0.0'
+  LCLVersion = '4.6.0.0'
   OnCreate = FormCreate
   OnDestroy = FormDestroy
   OnKeyDown = FormKeyDown
   object pnlLateral: TPanel
     Left = 0
-    Height = 664
+    Height = 830
     Top = 0
-    Width = 300
+    Width = 375
     Align = alLeft
-    ClientHeight = 664
-    ClientWidth = 300
+    ClientHeight = 830
+    ClientWidth = 375
     Color = 1710618
     ParentBackground = False
     ParentColor = False
@@ -28,288 +29,288 @@ object Form1: TForm1
     OnClick = pnlLateralClick
     object pbVital: TPaintBox
       Left = 1
-      Height = 120
+      Height = 150
       Top = 1
-      Width = 298
+      Width = 373
       Align = alTop
       OnPaint = pbVitalPaint
     end
     object Label1: TLabel
-      Left = 8
-      Height = 15
-      Top = 144
-      Width = 23
+      Left = 10
+      Height = 19
+      Top = 180
+      Width = 27
       Caption = 'Vida'
       Color = clRed
       Font.Color = clRed
-      Font.Height = 15
+      Font.Height = 19
       ParentColor = False
       ParentFont = False
     end
     object pbVida: TProgressBar
-      Left = 64
-      Height = 15
-      Top = 144
-      Width = 100
+      Left = 80
+      Height = 19
+      Top = 180
+      Width = 125
       Smooth = True
       TabOrder = 0
     end
     object seVidaAtual: TSpinEdit
-      Left = 168
-      Height = 23
-      Top = 136
-      Width = 50
+      Left = 210
+      Height = 28
+      Top = 170
+      Width = 62
       TabOrder = 1
       OnChange = seVidaAtualChange
     end
     object Label2: TLabel
-      Left = 224
-      Height = 15
-      Top = 144
-      Width = 5
+      Left = 280
+      Height = 20
+      Top = 180
+      Width = 6
       Caption = '/'
     end
     object seVidaMax: TSpinEdit
-      Left = 232
-      Height = 23
-      Top = 136
-      Width = 50
+      Left = 290
+      Height = 28
+      Top = 170
+      Width = 62
       TabOrder = 2
       OnChange = seVidaMaxChange
     end
     object Label3: TLabel
-      Left = 8
-      Height = 15
-      Top = 172
-      Width = 48
+      Left = 10
+      Height = 19
+      Top = 215
+      Width = 55
       Caption = 'Sanidade'
       Color = clBlue
       Font.Color = clBlue
-      Font.Height = 15
+      Font.Height = 19
       ParentColor = False
       ParentFont = False
     end
     object pbSanidade: TProgressBar
-      Left = 64
-      Height = 15
-      Top = 172
-      Width = 100
+      Left = 80
+      Height = 19
+      Top = 215
+      Width = 125
       Smooth = True
       TabOrder = 3
     end
     object seSanAtual: TSpinEdit
-      Left = 168
-      Height = 23
-      Top = 168
-      Width = 50
+      Left = 210
+      Height = 28
+      Top = 210
+      Width = 62
       TabOrder = 4
       OnChange = seSanAtualChange
     end
     object Label4: TLabel
-      Left = 224
-      Height = 15
-      Top = 176
-      Width = 5
+      Left = 280
+      Height = 20
+      Top = 220
+      Width = 6
       Caption = '/'
     end
     object seSanMax: TSpinEdit
-      Left = 232
-      Height = 23
-      Top = 168
-      Width = 50
+      Left = 290
+      Height = 28
+      Top = 210
+      Width = 62
       TabOrder = 5
       OnChange = seSanMaxChange
     end
     object paArmadura: TPanel
-      Left = 8
-      Height = 100
-      Top = 207
-      Width = 284
+      Left = 10
+      Height = 125
+      Top = 259
+      Width = 355
       BevelOuter = bvNone
-      ClientHeight = 100
-      ClientWidth = 284
+      ClientHeight = 125
+      ClientWidth = 355
       ParentBackground = False
       TabOrder = 6
       object sArmadura: TShape
         Left = 0
-        Height = 100
+        Height = 125
         Top = 0
-        Width = 284
+        Width = 355
         Align = alClient
         Brush.Style = bsClear
       end
       object laCON: TLabel
-        Left = 20
-        Height = 15
-        Top = 32
-        Width = 26
+        Left = 25
+        Height = 20
+        Top = 40
+        Width = 31
         Caption = 'CON'
         Font.Color = clRed
         ParentFont = False
       end
       object seResCON: TSpinEdit
-        Left = 8
-        Height = 23
-        Top = 56
-        Width = 50
+        Left = 10
+        Height = 28
+        Top = 70
+        Width = 62
         TabOrder = 0
         OnChange = seResCONChange
       end
       object laPER: TLabel
-        Left = 240
-        Height = 15
-        Top = 32
-        Width = 20
+        Left = 300
+        Height = 20
+        Top = 40
+        Width = 25
         Caption = 'PER'
         Font.Color = clRed
         ParentFont = False
       end
       object seResPER: TSpinEdit
-        Left = 232
-        Height = 23
-        Top = 56
-        Width = 50
+        Left = 290
+        Height = 28
+        Top = 70
+        Width = 62
         TabOrder = 1
         OnChange = seResPERChange
       end
       object laCOR: TLabel
-        Left = 184
-        Height = 15
-        Top = 32
-        Width = 24
+        Left = 230
+        Height = 20
+        Top = 40
+        Width = 29
         Caption = 'COR'
         Font.Color = clRed
         ParentFont = False
       end
       object seResCOR: TSpinEdit
-        Left = 176
-        Height = 23
-        Top = 56
-        Width = 50
+        Left = 220
+        Height = 28
+        Top = 70
+        Width = 62
         TabOrder = 2
         OnChange = seResCORChange
       end
       object laFIS: TLabel
-        Left = 136
-        Height = 15
-        Top = 32
-        Width = 15
+        Left = 170
+        Height = 20
+        Top = 40
+        Width = 19
         Caption = 'FIS'
         Font.Color = clRed
         ParentFont = False
       end
       object seResFIS: TSpinEdit
-        Left = 120
-        Height = 23
-        Top = 56
-        Width = 50
+        Left = 150
+        Height = 28
+        Top = 70
+        Width = 62
         TabOrder = 3
         OnChange = seResFISChange
       end
       object laCRB: TLabel
-        Left = 80
-        Height = 15
-        Top = 32
-        Width = 22
+        Left = 100
+        Height = 20
+        Top = 40
+        Width = 27
         Caption = 'CRB'
         Font.Color = clRed
         ParentFont = False
       end
       object seResCRB: TSpinEdit
-        Left = 64
-        Height = 23
-        Top = 56
-        Width = 50
+        Left = 80
+        Height = 28
+        Top = 70
+        Width = 62
         TabOrder = 4
         OnChange = seResCRBChange
       end
     end
     object laArmaduras: TLabel
-      Left = 16
-      Height = 15
-      Top = 192
-      Width = 58
+      Left = 20
+      Height = 20
+      Top = 240
+      Width = 72
       Caption = 'Armaduras'
       Font.Color = clRed
       ParentFont = False
       Transparent = False
     end
     object btnSalvar: TButton
-      Left = 30
-      Height = 25
-      Top = 627
-      Width = 75
+      Left = 38
+      Height = 31
+      Top = 784
+      Width = 94
       Caption = 'Salvar'
       TabOrder = 7
       OnClick = btnSalvarClick
     end
     object btnCarregar: TButton
-      Left = 120
-      Height = 25
-      Top = 627
-      Width = 75
+      Left = 150
+      Height = 31
+      Top = 784
+      Width = 94
       Caption = 'Carregar'
       TabOrder = 8
       OnClick = btnCarregarClick
     end
   end
   object PageControl1: TPageControl
-    Left = 300
-    Height = 664
+    Left = 375
+    Height = 830
     Top = 0
-    Width = 1012
-    ActivePage = tsInventario
+    Width = 1265
+    ActivePage = tsPericias
     Align = alClient
-    TabIndex = 1
+    TabIndex = 0
     TabOrder = 1
     OnChange = PageControl1Change
     object tsPericias: TTabSheet
       Caption = 'Perícias'
-      ClientHeight = 636
-      ClientWidth = 1004
+      ClientHeight = 797
+      ClientWidth = 1257
       object ScrollBox1: TScrollBox
         Left = 0
-        Height = 636
+        Height = 797
         Top = 0
-        Width = 1004
-        HorzScrollBar.Page = 983
-        VertScrollBar.Page = 615
+        Width = 1257
+        HorzScrollBar.Page = 1232
+        VertScrollBar.Page = 772
         Align = alClient
-        ClientHeight = 615
-        ClientWidth = 983
+        ClientHeight = 772
+        ClientWidth = 1232
         ParentBackground = False
         TabOrder = 0
         object gbCognicao: TGroupBox
           Left = 0
-          Height = 160
+          Height = 200
           Top = 0
-          Width = 1106
+          Width = 1382
           Align = alTop
           Caption = 'Cognição'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 0
           object laInteligencia: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 61
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 77
             Caption = 'Inteligência'
           end
           object seInteligencia: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seInteligenciaChange
           end
           object lbInteligenciaBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -318,34 +319,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbInteligenciaExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laPoder: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 31
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 38
             Caption = 'Poder'
           end
           object sePoder: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = sePoderChange
           end
           object lbPoderBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -354,34 +355,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbPoderExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laPsicologia: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 54
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 68
             Caption = 'Psicologia'
           end
           object sePsicologia: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = sePsicologiaChange
           end
           object lbPsicologiaBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -390,34 +391,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbPsicologiaExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laMedicina: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 49
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 61
             Caption = 'Medicina'
           end
           object seMedicina: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seMedicinaChange
           end
           object lbMedicinaBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -426,34 +427,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbMedicinaExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laPrimeirosSocorros: TLabel
-            Left = 544
-            Height = 15
-            Top = 25
-            Width = 99
+            Left = 680
+            Height = 20
+            Top = 31
+            Width = 124
             Caption = 'Primeiros Socorros'
           end
           object sePrimeirosSocorros: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 4
             OnChange = sePrimeirosSocorrosChange
           end
           object lbPrimeirosSocorrosBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -462,34 +463,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbPrimeirosSocorrosExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laTesteCognicao: TLabel
-            Left = 544
-            Height = 15
-            Top = 53
-            Width = 96
+            Left = 680
+            Height = 20
+            Top = 66
+            Width = 122
             Caption = 'Teste de Cognição'
           end
           object seTesteCognicao: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 5
             OnChange = seTesteCognicaoChange
           end
           object lbTesteCognicaoBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -498,10 +499,10 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteCognicaoExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
@@ -509,35 +510,35 @@ object Form1: TForm1
         end
         object gbFisico: TGroupBox
           Left = 0
-          Height = 160
-          Top = 160
-          Width = 1106
+          Height = 200
+          Top = 200
+          Width = 1382
           Align = alTop
           Caption = 'Físico'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 1
           object laAcrobacia: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 53
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 67
             Caption = 'Acrobacia'
           end
           object seAcrobacia: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seAcrobaciaChange
           end
           object lbAcrobaciaBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -546,34 +547,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAcrobaciaExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laArremesso: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 56
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 70
             Caption = 'Arremesso'
           end
           object seArremesso: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = seArremessoChange
           end
           object lbArremessoBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -582,34 +583,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbArremessoExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laAtletismo: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 51
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 64
             Caption = 'Atletismo'
           end
           object seAtletismo: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = seAtletismoChange
           end
           object lbAtletismoBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -618,34 +619,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAtletismoExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laConstituicao: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 67
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 82
             Caption = 'Constituição'
           end
           object seConstituicao: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seConstituicaoChange
           end
           object lbConstituicaoBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -654,34 +655,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbConstituicaoExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laDestreza: TLabel
-            Left = 544
-            Height = 15
-            Top = 25
-            Width = 44
+            Left = 680
+            Height = 20
+            Top = 31
+            Width = 58
             Caption = 'Destreza'
           end
           object seDestreza: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 4
             OnChange = seDestrezaChange
           end
           object lbDestrezaBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -690,34 +691,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbDestrezaExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laForca: TLabel
-            Left = 544
-            Height = 15
-            Top = 53
-            Width = 29
+            Left = 680
+            Height = 20
+            Top = 66
+            Width = 36
             Caption = 'Força'
           end
           object seForca: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 5
             OnChange = seForcaChange
           end
           object lbForcaBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -726,34 +727,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbForcaExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laTesteFisico: TLabel
-            Left = 872
-            Height = 15
-            Top = 25
-            Width = 75
+            Left = 1090
+            Height = 20
+            Top = 31
+            Width = 96
             Caption = 'Teste de Físico'
           end
           object seTesteFisico: TSpinEdit
-            Left = 960
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 1200
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 6
             OnChange = seTesteFisicoChange
           end
           object lbTesteFisicoBom: TLabel
-            Left = 1048
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 1310
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -762,10 +763,10 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteFisicoExtremo: TLabel
-            Left = 1096
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1370
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
@@ -773,35 +774,35 @@ object Form1: TForm1
         end
         object gbDiligencia: TGroupBox
           Left = 0
-          Height = 160
-          Top = 320
-          Width = 1106
+          Height = 200
+          Top = 400
+          Width = 1382
           Align = alTop
           Caption = 'Diligência'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 2
           object laAvalicao: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 51
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 65
             Caption = 'Avaliação'
           end
           object seAvaliacao: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seAvaliacaoChange
           end
           object lbAvaliacaoBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -810,34 +811,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAvaliacaoExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laEscutar: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 38
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 47
             Caption = 'Escutar'
           end
           object seEscutar: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = seEscutarChange
           end
           object lbEscutarBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -846,34 +847,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbEscutarExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laEncontrar: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 51
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 63
             Caption = 'Encontrar'
           end
           object seEncontrar: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = seEncontrarChange
           end
           object lbEncontrarBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -882,34 +883,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbEncontrarExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laFurtividade: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 59
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 74
             Caption = 'Furtividade'
           end
           object seFurtividade: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seFurtividadeChange
           end
           object lbFurtividadeBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -918,34 +919,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbFurtividadeExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laAvaliarAlvo: TLabel
-            Left = 544
-            Height = 15
-            Top = 25
-            Width = 63
+            Left = 680
+            Height = 20
+            Top = 31
+            Width = 80
             Caption = 'Avaliar Alvo'
           end
           object seAvaliarAlvo: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 4
             OnChange = seAvaliarAlvoChange
           end
           object lbAvaliarAlvoBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -954,34 +955,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAvaliarAlvoExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laTesteDiligencia: TLabel
-            Left = 544
-            Height = 15
-            Top = 53
-            Width = 97
+            Left = 680
+            Height = 20
+            Top = 66
+            Width = 126
             Caption = 'Teste de Diligência'
           end
           object seTesteDiligencia: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 5
             OnChange = seTesteDiligenciaChange
           end
           object lbTesteDiligenciaBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -990,10 +991,10 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteDiligenciaExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
@@ -1001,35 +1002,35 @@ object Form1: TForm1
         end
         object gbInterpessoal: TGroupBox
           Left = 0
-          Height = 160
-          Top = 480
-          Width = 1106
+          Height = 200
+          Top = 600
+          Width = 1382
           Align = alTop
           Caption = 'Interpessoal'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 3
           object laAparencia: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 53
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 67
             Caption = 'Aparência'
           end
           object seAparencia: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seAparenciaChange
           end
           object lbAparenciaBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1038,34 +1039,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAparenciaExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laIntimidar: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 48
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 60
             Caption = 'Intimidar'
           end
           object seIntimidar: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = seIntimidarChange
           end
           object lbIntimidarBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1074,34 +1075,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbIntimidarExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laLabia: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 28
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 36
             Caption = 'Lábia'
           end
           object seLabia: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = seLabiaChange
           end
           object lbLabiaBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1110,25 +1111,25 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteInterpessoal: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 108
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 139
             Caption = 'Teste de Interpessoal'
           end
           object seTesteInterpessoal: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seTesteInterpessoalChange
           end
           object lbTesteInterpessoalBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1137,19 +1138,19 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteInterpessoalExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object lbLabiaExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
@@ -1157,35 +1158,35 @@ object Form1: TForm1
         end
         object gbBatalha: TGroupBox
           Left = 0
-          Height = 160
-          Top = 640
-          Width = 1106
+          Height = 200
+          Top = 800
+          Width = 1382
           Align = alTop
           Caption = 'Batalha'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 4
           object laAtirarLeves: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 61
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 77
             Caption = 'Atirar Leves'
           end
           object seAtirarLeves: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seAtirarLevesChange
           end
           object lbAtirarLevesBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1194,34 +1195,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAtirarLevesExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laAtirarPesadas: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 74
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 93
             Caption = 'Atirar Pesadas'
           end
           object seAtirarPesadas: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = seAtirarPesadasChange
           end
           object lbAtirarPesadasBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1230,58 +1231,58 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbAtirarPesadasExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laBloqueio: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 47
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 60
             Caption = 'Bloqueio'
           end
           object seBloqueio: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = seBloqueioChange
           end
           object lbBloqueioExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laEsquiva: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 40
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 50
             Caption = 'Esquiva'
           end
           object seEsquiva: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seEsquivaChange
           end
           object lbEsquivaBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1290,34 +1291,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbEsquivaExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laLuta: TLabel
-            Left = 544
-            Height = 15
-            Top = 25
-            Width = 23
+            Left = 680
+            Height = 20
+            Top = 31
+            Width = 28
             Caption = 'Luta'
           end
           object seLuta: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 4
             OnChange = seLutaChange
           end
           object lbLutaBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1326,34 +1327,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbLutaExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laModoRajada: TLabel
-            Left = 544
-            Height = 15
-            Top = 53
-            Width = 70
+            Left = 680
+            Height = 20
+            Top = 66
+            Width = 90
             Caption = 'Modo Rajada'
           end
           object seModoRajada: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 5
             OnChange = seModoRajadaChange
           end
           object lbModoRajadaBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1362,34 +1363,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbModoRajadaExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laTesteBatalha: TLabel
-            Left = 872
-            Height = 15
-            Top = 25
-            Width = 84
+            Left = 1090
+            Height = 20
+            Top = 31
+            Width = 109
             Caption = 'Teste de Batalha'
           end
           object seTesteBatalha: TSpinEdit
-            Left = 960
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 1200
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 6
             OnChange = seTesteBatalhaChange
           end
           object lbTesteBatalhaBom: TLabel
-            Left = 1048
-            Height = 15
-            Top = 24
-            Width = 6
+            Left = 1310
+            Height = 20
+            Top = 30
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1398,19 +1399,19 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteBatalhaExtremo: TLabel
-            Left = 1096
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1370
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object lbBloqueioBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1421,35 +1422,35 @@ object Form1: TForm1
         end
         object gbGeral: TGroupBox
           Left = 0
-          Height = 160
-          Top = 800
-          Width = 1106
+          Height = 200
+          Top = 1000
+          Width = 1382
           Align = alTop
           Caption = 'Geral'
-          ClientHeight = 140
-          ClientWidth = 1102
+          ClientHeight = 175
+          ClientWidth = 1378
           ParentBackground = False
           TabOrder = 5
           object laMecanica: TLabel
-            Left = 10
-            Height = 15
-            Top = 25
-            Width = 51
+            Left = 12
+            Height = 20
+            Top = 31
+            Width = 63
             Caption = 'Mecânica'
           end
           object seMecanica: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 0
             OnChange = seMecanicaChange
           end
           object lbMecanicaBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1458,34 +1459,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbMecanicaExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laCuriosidades: TLabel
-            Left = 10
-            Height = 15
-            Top = 48
-            Width = 68
+            Left = 12
+            Height = 20
+            Top = 60
+            Width = 85
             Caption = 'Curiosidades'
           end
           object seCuriosidades: TSpinEdit
-            Left = 100
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 125
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 1
             OnChange = seCuriosidadesChange
           end
           object lbCuriosidadesBom: TLabel
-            Left = 170
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 212
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1494,34 +1495,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbCuriosidadesExtremo: TLabel
-            Left = 220
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 275
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laSobrevivencia: TLabel
-            Left = 272
-            Height = 15
-            Top = 25
-            Width = 73
+            Left = 340
+            Height = 20
+            Top = 31
+            Width = 92
             Caption = 'Sobrevivência'
           end
           object seSobrevivencia: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 2
             OnChange = seSobrevivenciaChange
           end
           object lbSobrevivenciaBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1530,34 +1531,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbSobrevivenciaExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laSorte: TLabel
-            Left = 272
-            Height = 15
-            Top = 53
-            Width = 27
+            Left = 340
+            Height = 20
+            Top = 66
+            Width = 35
             Caption = 'Sorte'
           end
           object seSorte: TSpinEdit
-            Left = 392
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 490
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 3
             OnChange = seSorteChange
           end
           object lbSorteBom: TLabel
-            Left = 464
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 580
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1566,34 +1567,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbSorteExtremo: TLabel
-            Left = 504
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 630
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laLinguagem: TLabel
-            Left = 544
-            Height = 15
-            Top = 25
-            Width = 60
+            Left = 680
+            Height = 20
+            Top = 31
+            Width = 74
             Caption = 'Linguagem'
           end
           object seLinguagem: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 20
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 25
+            Width = 62
             TabOrder = 4
             OnChange = seLinguagemChange
           end
           object lbLinguagemBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1602,34 +1603,34 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbLinguagemExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 25
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 31
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
           end
           object laTesteGeral: TLabel
-            Left = 544
-            Height = 15
-            Top = 53
-            Width = 72
+            Left = 680
+            Height = 20
+            Top = 66
+            Width = 94
             Caption = 'Teste de Geral'
           end
           object seTesteGeral: TSpinEdit
-            Left = 672
-            Height = 23
-            Top = 48
-            Width = 50
+            Left = 840
+            Height = 28
+            Top = 60
+            Width = 62
             TabOrder = 5
             OnChange = seTesteGeralChange
           end
           object lbTesteGeralBom: TLabel
-            Left = 760
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 950
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.CharSet = ANSI_CHARSET
             Font.Color = clGreen
@@ -1638,10 +1639,10 @@ object Form1: TForm1
             ParentFont = False
           end
           object lbTesteGeralExtremo: TLabel
-            Left = 808
-            Height = 15
-            Top = 53
-            Width = 6
+            Left = 1010
+            Height = 20
+            Top = 66
+            Width = 8
             Caption = '0'
             Font.Color = clBlue
             ParentFont = False
@@ -1651,16 +1652,16 @@ object Form1: TForm1
     end
     object tsInventario: TTabSheet
       Caption = 'Inventário'
-      ClientHeight = 636
-      ClientWidth = 1004
+      ClientHeight = 797
+      ClientWidth = 1257
       object StringGrid1: TStringGrid
         Left = 0
-        Height = 636
+        Height = 797
         Top = 0
-        Width = 1004
+        Width = 1257
         Align = alClient
-        DefaultColWidth = 50
-        DefaultRowHeight = 50
+        DefaultColWidth = 62
+        DefaultRowHeight = 62
         FixedCols = 0
         FixedRows = 0
         RowCount = 10
@@ -1671,10 +1672,10 @@ object Form1: TForm1
         OnMouseUp = StringGrid1MouseUp
       end
       object btnReceberItem: TButton
-        Left = 48
-        Height = 25
-        Top = 603
-        Width = 75
+        Left = 60
+        Height = 31
+        Top = 754
+        Width = 94
         Caption = 'Receber Item'
         TabOrder = 1
         OnClick = btnReceberItemClick
@@ -1684,22 +1685,22 @@ object Form1: TForm1
   object tmrPulso: TTimer
     Interval = 50
     OnTimer = tmrPulsoTimer
-    Left = 8
-    Top = 48
+    Left = 10
+    Top = 60
   end
   object SaveDialog1: TSaveDialog
     Filter = 'Ficha RPG|*.rpg'
-    Left = 56
-    Top = 624
+    Left = 70
+    Top = 780
   end
   object OpenDialog1: TOpenDialog
     Filter = 'Ficha RPG|*.rpg'
-    Left = 144
-    Top = 624
+    Left = 180
+    Top = 780
   end
   object pmInventario: TPopupMenu
-    Left = 312
-    Top = 624
+    Left = 390
+    Top = 780
     object miDescartar: TMenuItem
       Caption = 'Descartar Item'
       OnClick = miDescartarClick
