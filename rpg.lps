@@ -34,7 +34,7 @@
         <IsVisibleTab Value="True"/>
         <EditorIndex Value="1"/>
         <TopLine Value="389"/>
-        <CursorPos X="10" Y="403"/>
+        <CursorPos X="45" Y="410"/>
         <UsageCount Value="148"/>
         <Loaded Value="True"/>
       </Unit>
@@ -48,7 +48,7 @@
         <UsageCount Value="148"/>
       </Unit>
     </Units>
-    <JumpHistory HistoryIndex="29">
+    <JumpHistory HistoryIndex="28">
       <Position>
         <Filename Value="uprincipal.pas"/>
         <Caret Line="517" Column="9" TopLine="513"/>
@@ -160,10 +160,6 @@
       <Position>
         <Filename Value="ucore.pas"/>
         <Caret Line="89" Column="100" TopLine="67"/>
-      </Position>
-      <Position>
-        <Filename Value="ucore.pas"/>
-        <Caret Line="284" Column="55" TopLine="399"/>
       </Position>
       <Position>
         <Filename Value="ucore.pas"/>

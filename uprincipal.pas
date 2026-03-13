@@ -16,12 +16,14 @@ type
     btnSalvar: TButton;
     btnCarregar: TButton;
     btnReceberItem: TButton;
+    btnReceberDoc: TButton;
     gbCognicao: TGroupBox;
     gbBatalha: TGroupBox;
     gbGeral: TGroupBox;
     gbInterpessoal: TGroupBox;
     gbFisico: TGroupBox;
     gbDiligencia: TGroupBox;
+    imgDocumento: TImage;
     laAtirarLeves: TLabel;
     laAtirarPesadas: TLabel;
     Label1: TLabel;
@@ -140,6 +142,7 @@ type
     lbMedicinaExtremo: TLabel;
     lbPrimeirosSocorrosExtremo: TLabel;
     lbForcaExtremo: TLabel;
+    lbDocumentos: TListBox;
     miDescartar: TMenuItem;
     OpenDialog1: TOpenDialog;
 
@@ -194,6 +197,7 @@ type
     seVidaMax: TSpinEdit;
     sArmadura: TShape;
     StringGrid1: TStringGrid;
+    tsDocumentos: TTabSheet;
     tsInventario: TTabSheet;
     tsPericias: TTabSheet;
     tmrPulso: TTimer;
@@ -207,12 +211,14 @@ type
 
     // procedures
     procedure btnCarregarClick(Sender: TObject);
+    procedure btnReceberDocClick(Sender: TObject);
     procedure btnReceberItemClick(Sender: TObject);
     procedure btnSalvarClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure laResPERChange(Sender: TObject);
+    procedure lbDocumentosClick(Sender: TObject);
     procedure miDescartarClick(Sender: TObject);
     procedure PageControl1Change(Sender: TObject);
     procedure pbVitalPaint(Sender: TObject);
@@ -278,6 +284,7 @@ type
     OrigemY: Integer;
     OrigemLarg, OrigemAlt: Integer;
     ItemAlvoMenu: TItem;
+    CaminhosDocs: TStringList;
     procedure AtualizarBarras;
 
   public
@@ -376,6 +383,8 @@ begin
   seSanMax.Value := CobaiaPlayer.SanidadeMax;
   seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
 
+  CaminhosDocs := TStringList.Create;
+
   tmrPulso.Enabled := True;
 end;
 
@@ -383,6 +392,7 @@ procedure TForm1.FormDestroy(Sender: TObject);
 begin
   if Assigned(CobaiaPlayer) then
     CobaiaPlayer.Free;
+    CaminhosDocs.Free;
 end;
 
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -405,6 +415,31 @@ end;
 procedure TForm1.laResPERChange(Sender: TObject);
 begin
 
+end;
+
+procedure TForm1.lbDocumentosClick(Sender: TObject);
+var
+  IndexClicado: Integer;
+  NomeDoArquivo: string;
+begin
+  IndexClicado := lbDocumentos.ItemIndex;
+
+
+  if IndexClicado >= 0 then
+  begin
+
+    NomeDoArquivo := CaminhosDocs[IndexClicado];
+
+
+    if FileExists(NomeDoArquivo) then
+      imgDocumento.Picture.LoadFromFile(NomeDoArquivo)
+    else
+    begin
+
+      imgDocumento.Picture.Clear;
+      ShowMessage('Imagem não encontrada na pasta do jogo: ' + NomeDoArquivo);
+    end;
+  end;
 end;
 
 procedure TForm1.miDescartarClick(Sender: TObject);
@@ -1254,6 +1289,38 @@ begin
 
   ShowMessage('Ficha carregada!');
 end;
+end;
+
+procedure TForm1.btnReceberDocClick(Sender: TObject);
+var
+  CodigoMestre: string;
+  Partes: TStringList;
+begin
+
+  CodigoMestre := InputBox('Airdrop de Documento', 'Cole o código do documento:', '');
+  if Trim(CodigoMestre) = '' then Exit;
+
+  Partes := TStringList.Create;
+  try
+    Partes.Delimiter := '|';
+    Partes.StrictDelimiter := True;
+    Partes.DelimitedText := CodigoMestre;
+
+    if Partes.Count = 2 then
+    begin
+
+      lbDocumentos.Items.Add(Partes[0]);
+
+
+      CaminhosDocs.Add(Partes[1]);
+
+      ShowMessage('Novo documento recebido: ' + Partes[0]);
+    end
+    else
+      ShowMessage('Código inválido! Formato: Titulo|arquivo.png');
+  finally
+    Partes.Free;
+  end;
 end;
 
 procedure TForm1.btnReceberItemClick(Sender: TObject);
