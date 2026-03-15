@@ -424,18 +424,15 @@ var
 begin
   IndexClicado := lbDocumentos.ItemIndex;
 
-
   if IndexClicado >= 0 then
   begin
 
     NomeDoArquivo := CaminhosDocs[IndexClicado];
 
-
     if FileExists(NomeDoArquivo) then
       imgDocumento.Picture.LoadFromFile(NomeDoArquivo)
     else
     begin
-
       imgDocumento.Picture.Clear;
       ShowMessage('Imagem não encontrada na pasta do jogo: ' + NomeDoArquivo);
     end;
@@ -1297,7 +1294,7 @@ var
   Partes: TStringList;
 begin
 
-  CodigoMestre := InputBox('Airdrop de Documento', 'Cole o código do documento:', '');
+  CodigoMestre := InputBox('Carregamento de Documento', 'Cole o código do documento:', '');
   if Trim(CodigoMestre) = '' then Exit;
 
   Partes := TStringList.Create;
@@ -1310,7 +1307,6 @@ begin
     begin
 
       lbDocumentos.Items.Add(Partes[0]);
-
 
       CaminhosDocs.Add(Partes[1]);
 
