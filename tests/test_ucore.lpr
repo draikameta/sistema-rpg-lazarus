@@ -365,6 +365,75 @@ begin
   end;
 end;
 
+procedure TestFatias5a6;
+var
+  C, Carregada: TCobaia;
+  TempDir, TempFile, AssetRel, AssetFull, Msg: string;
+  SL: TStringList;
+  ItemArma, ItemKit: TItem;
+begin
+  WriteLn('Running TestFatias5a6...');
+  TempDir := GetTempDir + 'ovs_test_assets' + DirectorySeparator;
+  ForceDirectories(TempDir + 'assets' + DirectorySeparator + 'itens');
+  TempFile := TempDir + 'ficha_v4.rpg';
+  AssetRel := 'assets/itens/pistola_teste.png';
+  AssetFull := TempDir + 'assets' + DirectorySeparator + 'itens' + DirectorySeparator + 'pistola_teste.png';
+
+  SL := TStringList.Create;
+  C := TCobaia.Create('Cobaia Assets', 12, 12);
+  Carregada := TCobaia.Create('Vazia', 1, 1);
+  try
+    SL.Text := 'dummy';
+    SL.SaveToFile(AssetFull);
+
+    C.Anotacoes := 'Pista da catedral quebrada';
+    C.Diario := 'Dia 1: acordei no escuro';
+    C.AddItem('Pistola', 2, 1, 0, 0, clRed, AssetRel);
+    ItemArma := C.ObterItemPorIndice(0);
+    ItemArma.Descricao := 'Calibre 9mm';
+    ItemArma.MunicaoMax := 8;
+    ItemArma.MunicaoAtual := 5;
+    ItemArma.Equipado := True;
+
+    C.AddItem('Bandagem', 1, 1, 2, 0, clBlue, '');
+    ItemKit := C.ObterItemPorIndice(1);
+    ItemKit.Quantidade := 3;
+
+    // Uso de item com municao e com quantidade
+    AssertTrue(C.UsarItem(ItemArma, Msg), 'Usar arma com municao');
+    AssertEqInt(4, ItemArma.MunicaoAtual, 'Municao reduzida para 4');
+    AssertTrue(C.UsarItem(ItemKit, Msg), 'Usar bandagem');
+    AssertEqInt(2, ItemKit.Quantidade, 'Quantidade reduzida para 2');
+
+    // Torniquete improvisado
+    C.DefinirCondicao(condSangrando, True);
+    C.Armadura.COR := 1;
+    AssertTrue(C.AplicarTorniqueteImprovisado, 'Torniquete com COR 1 deve funcionar');
+    AssertEqInt(0, C.Armadura.COR, 'Torniquete reduz COR para 0');
+    AssertTrue(not C.TemCondicao(condSangrando), 'Torniquete remove Sangrando');
+    AssertTrue(not C.AplicarTorniqueteImprovisado, 'Torniquete com COR 0 deve falhar');
+
+    // Roundtrip v4 + resolucao de asset relativo pela pasta da ficha
+    C.SalvarEmArquivo(TempFile);
+    Carregada.CarregarDeArquivo(TempFile);
+
+    AssertEqStr('Pista da catedral quebrada', Carregada.Anotacoes, 'Anotacoes preservadas');
+    AssertEqStr('Dia 1: acordei no escuro', Carregada.Diario, 'Diario preservado');
+    AssertEqStr('Calibre 9mm', Carregada.ObterItemPorIndice(0).Descricao, 'Item Descricao');
+    AssertEqInt(4, Carregada.ObterItemPorIndice(0).MunicaoAtual, 'Item MunicaoAtual');
+    AssertEqInt(8, Carregada.ObterItemPorIndice(0).MunicaoMax, 'Item MunicaoMax');
+    AssertTrue(Carregada.ObterItemPorIndice(0).Equipado, 'Item Equipado');
+    AssertEqInt(2, Carregada.ObterItemPorIndice(1).Quantidade, 'Item Quantidade');
+    AssertEqStr(AssetFull, Carregada.ResolverCaminhoAsset(AssetRel), 'ResolverCaminhoAsset pela pasta do .rpg');
+  finally
+    if FileExists(AssetFull) then DeleteFile(AssetFull);
+    if FileExists(TempFile) then DeleteFile(TempFile);
+    SL.Free;
+    C.Free;
+    Carregada.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -373,6 +442,7 @@ begin
   TestLegacyV1;
   TestTransactionalErrors;
   TestFatias2a4;
+  TestFatias5a6;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

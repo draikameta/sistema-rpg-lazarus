@@ -59,6 +59,11 @@ type
    SlotX, SlotY: Integer;
    Cor: TColor;
    ImagemArquivo: string;
+   Descricao: string;
+   Quantidade: Integer;
+   MunicaoAtual: Integer;
+   MunicaoMax: Integer;
+   Equipado: Boolean;
   end;
 
   TTipoTrauma = (trFisico, trPsicologico, trSobrenatural);
@@ -94,7 +99,7 @@ type
 
   TCobaia = class
     public
-      const SCHEMA_VERSION_ATUAL = 3;
+      const SCHEMA_VERSION_ATUAL = 4;
     private
       FNome: string;
       FJogador: string;
@@ -109,6 +114,10 @@ type
       FCondicoes: TCondicoes;
       FAflicoes: string;
       FContadorEnlouquecendoSessao: Integer;
+
+      FAnotacoes: string;
+      FDiario: string;
+      FCaminhoFichaAtual: string;
 
       FArmadura: TResistencias;
       FSkillCognicao: TCognicao;
@@ -136,6 +145,9 @@ type
         procedure RemoverItem(ItemParaRemover: TItem);
         function QuantidadeItens: Integer;
         function ObterItemPorIndice(Index: Integer): TItem;
+        function UsarItem(Item: TItem; out MsgResultado: string): Boolean;
+        function AplicarTorniqueteImprovisado: Boolean;
+        function ResolverCaminhoAsset(const CaminhoRelativo: string): string;
 
         procedure AddDocumento(Titulo, CaminhoArquivo: string);
         procedure LimparDocumentos;
@@ -187,6 +199,9 @@ type
         property Condicoes: TCondicoes read FCondicoes write FCondicoes;
         property Aflicoes: string read FAflicoes write FAflicoes;
         property ContadorEnlouquecendoSessao: Integer read FContadorEnlouquecendoSessao write SetContadorEnlouquecendoSessao;
+        property Anotacoes: string read FAnotacoes write FAnotacoes;
+        property Diario: string read FDiario write FDiario;
+        property CaminhoFichaAtual: string read FCaminhoFichaAtual write FCaminhoFichaAtual;
         property Historico: TStringList read FHistorico;
 
         property Armadura: TResistencias read FArmadura;
@@ -414,6 +429,8 @@ type
     FCondicoes := [];
     FAflicoes := '';
     FContadorEnlouquecendoSessao := 0;
+    FAnotacoes := '';
+    FDiario := '';
 
     Armadura.CON := 0; Armadura.PER := 0; Armadura.COR := 0; Armadura.FIS := 0; Armadura.CRB := 0;
 
@@ -460,6 +477,91 @@ type
       Result := TItem(FInventario[Index])
     else
       Result := nil;
+  end;
+
+  function TCobaia.ResolverCaminhoAsset(const CaminhoRelativo: string): string;
+  var
+    Normalizado, BaseExe, BaseFicha, Tentativa: string;
+  begin
+    Result := '';
+    if Trim(CaminhoRelativo) = '' then Exit;
+
+    Normalizado := SetDirSeparators(Trim(CaminhoRelativo));
+    if FileExists(Normalizado) then
+    begin
+      Result := Normalizado;
+      Exit;
+    end;
+
+    BaseExe := ExtractFilePath(ParamStr(0));
+    if BaseExe <> '' then
+    begin
+      Tentativa := IncludeTrailingPathDelimiter(BaseExe) + Normalizado;
+      if FileExists(Tentativa) then
+      begin
+        Result := Tentativa;
+        Exit;
+      end;
+    end;
+
+    if FCaminhoFichaAtual <> '' then
+    begin
+      BaseFicha := ExtractFilePath(FCaminhoFichaAtual);
+      if BaseFicha <> '' then
+      begin
+        Tentativa := IncludeTrailingPathDelimiter(BaseFicha) + Normalizado;
+        if FileExists(Tentativa) then
+        begin
+          Result := Tentativa;
+          Exit;
+        end;
+      end;
+    end;
+  end;
+
+  function TCobaia.UsarItem(Item: TItem; out MsgResultado: string): Boolean;
+  begin
+    Result := False;
+    MsgResultado := '';
+    if Item = nil then Exit;
+
+    if Item.MunicaoMax > 0 then
+    begin
+      if Item.MunicaoAtual > 0 then
+      begin
+        Dec(Item.MunicaoAtual);
+        MsgResultado := Format('Uso de %s: munição %d/%d', [Item.Nome, Item.MunicaoAtual, Item.MunicaoMax]);
+        RegistrarHistorico(MsgResultado);
+        Result := True;
+      end
+      else
+        MsgResultado := Format('%s está sem munição (0/%d).', [Item.Nome, Item.MunicaoMax]);
+      Exit;
+    end;
+
+    if Item.Quantidade > 1 then
+    begin
+      Dec(Item.Quantidade);
+      MsgResultado := Format('Consumiu 1x %s (restam %d)', [Item.Nome, Item.Quantidade]);
+      RegistrarHistorico(MsgResultado);
+      Result := True;
+      Exit;
+    end;
+
+    MsgResultado := Format('Usou %s', [Item.Nome]);
+    RegistrarHistorico(MsgResultado);
+    Result := True;
+  end;
+
+  function TCobaia.AplicarTorniqueteImprovisado: Boolean;
+  begin
+    Result := False;
+    if Armadura.COR <= 0 then Exit;
+
+    Armadura.COR := Armadura.COR - 1;
+    DefinirCondicao(condSangrando, False);
+    RegistrarHistorico(Format('Torniquete improvisado: Sangrando removido (-1 Armadura COR, atual %d)', [Armadura.COR]));
+    Result := True;
   end;
 
   procedure TCobaia.AddDocumento(Titulo, CaminhoArquivo: string);
@@ -582,6 +684,9 @@ type
 
       JRaiz.Add('Atributos', JAtributos);
 
+      JRaiz.Add('Anotacoes', FAnotacoes);
+      JRaiz.Add('Diario', FDiario);
+
       JArrayItens := TJSONArray.Create;
       for i := 0 to FInventario.Count - 1 do
         begin
@@ -594,6 +699,11 @@ type
           JItem.Add('Y', ItemAtual.SlotY);
           JItem.Add('Cor', Integer(ItemAtual.Cor));
           JItem.Add('ImagemArquivo', ItemAtual.ImagemArquivo);
+          JItem.Add('Descricao', ItemAtual.Descricao);
+          JItem.Add('Quantidade', ItemAtual.Quantidade);
+          JItem.Add('MunicaoAtual', ItemAtual.MunicaoAtual);
+          JItem.Add('MunicaoMax', ItemAtual.MunicaoMax);
+          JItem.Add('Equipado', ItemAtual.Equipado);
           JArrayItens.Add(JItem);
         end;
         JRaiz.Add('Inventario', JArrayItens);
@@ -618,6 +728,7 @@ type
         try
           Arquivo.Text := JRaiz.AsJSON;
           Arquivo.SaveToFile(CaminhoArquivo);
+          FCaminhoFichaAtual := CaminhoArquivo;
         finally
           Arquivo.Free;
         end;
@@ -749,6 +860,9 @@ type
         Temp.Ger.TesteGeral := JAtributos.Get('Ger_TesteGeral', 0);
       end;
 
+      Temp.FAnotacoes := JRaiz.Get('Anotacoes', '');
+      Temp.FDiario := JRaiz.Get('Diario', '');
+
       if JRaiz.Find('Inventario', JArrayItens) then
       begin
         for i := 0 to JArrayItens.Count - 1 do
@@ -772,6 +886,17 @@ type
             raise ECobaiaLoadError.Create('Item "' + NomeItem + '" está fora dos limites da grade ou sobreposto.');
 
           Temp.AddItem(NomeItem, Larg, Alt, PosX, PosY, TColor(CorInt), ImgItem);
+          with Temp.ObterItemPorIndice(Temp.QuantidadeItens - 1) do
+          begin
+            Descricao := JItem.Get('Descricao', '');
+            Quantidade := JItem.Get('Quantidade', 1);
+            if Quantidade < 0 then Quantidade := 0;
+            MunicaoAtual := JItem.Get('MunicaoAtual', 0);
+            if MunicaoAtual < 0 then MunicaoAtual := 0;
+            MunicaoMax := JItem.Get('MunicaoMax', 0);
+            if MunicaoMax < 0 then MunicaoMax := 0;
+            Equipado := JItem.Get('Equipado', False);
+          end;
         end;
       end;
 
@@ -808,6 +933,9 @@ type
       FCondicoes := Temp.FCondicoes;
       FAflicoes := Temp.FAflicoes;
       FContadorEnlouquecendoSessao := Temp.FContadorEnlouquecendoSessao;
+      FAnotacoes := Temp.FAnotacoes;
+      FDiario := Temp.FDiario;
+      FCaminhoFichaAtual := CaminhoArquivo;
 
       Armadura.CON := Temp.Armadura.CON;
       Armadura.PER := Temp.Armadura.PER;
@@ -909,6 +1037,11 @@ type
     Novo.SlotY := Y;
     Novo.Cor := CorItem;
     Novo.ImagemArquivo := Img;
+    Novo.Descricao := '';
+    Novo.Quantidade := 1;
+    Novo.MunicaoAtual := 0;
+    Novo.MunicaoMax := 0;
+    Novo.Equipado := False;
     FInventario.Add(Novo);
   end;
 

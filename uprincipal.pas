@@ -261,20 +261,54 @@ type
     mmHistorico: TMemo;
     btnLimparHistorico: TButton;
 
+    pnlDetalhesItem: TPanel;
+    gbDetalhesItem: TGroupBox;
+    laItemNome: TLabel;
+    laItemTamanho: TLabel;
+    chkItemEquipado: TCheckBox;
+    laItemQtd: TLabel;
+    seItemQtd: TSpinEdit;
+    laItemMun: TLabel;
+    seItemMunAtual: TSpinEdit;
+    seItemMunMax: TSpinEdit;
+    laItemImg: TLabel;
+    edItemImg: TEdit;
+    laItemDesc: TLabel;
+    mmItemDesc: TMemo;
+    btnUsarItem: TButton;
+    btnRecarregarItem: TButton;
+    btnDescartarSel: TButton;
+    lbItemFeedback: TLabel;
+    gbAcoesMedicas: TGroupBox;
+    btnTorniquete: TButton;
+    laTorniqueteDica: TLabel;
+
+    pnlAnotacoes: TPanel;
+    laAnotacoes: TLabel;
+    mmAnotacoes: TMemo;
+    laDiario: TLabel;
+    mmDiario: TMemo;
+
     // procedures
     procedure btnAplicarDanoClick(Sender: TObject);
     procedure btnCarregarClick(Sender: TObject);
     procedure btnCurarPVClick(Sender: TObject);
+    procedure btnDescartarSelClick(Sender: TObject);
     procedure btnLimparHistoricoClick(Sender: TObject);
     procedure btnNovoClick(Sender: TObject);
     procedure btnPerderPSClick(Sender: TObject);
+    procedure btnRecarregarItemClick(Sender: TObject);
     procedure btnReceberDocClick(Sender: TObject);
     procedure btnReceberItemClick(Sender: TObject);
     procedure btnRecuperarPSClick(Sender: TObject);
     procedure btnSalvarClick(Sender: TObject);
+    procedure btnTorniqueteClick(Sender: TObject);
+    procedure btnUsarItemClick(Sender: TObject);
     procedure cbTendenciaChange(Sender: TObject);
     procedure chkCondicaoChange(Sender: TObject);
+    procedure chkItemEquipadoChange(Sender: TObject);
     procedure edAflicoesChange(Sender: TObject);
+    procedure edItemImgChange(Sender: TObject);
     procedure edJogadorChange(Sender: TObject);
     procedure edNomeChange(Sender: TObject);
     procedure edPotencialChange(Sender: TObject);
@@ -285,6 +319,9 @@ type
     procedure laResPERChange(Sender: TObject);
     procedure lbDocumentosClick(Sender: TObject);
     procedure miDescartarClick(Sender: TObject);
+    procedure mmAnotacoesChange(Sender: TObject);
+    procedure mmDiarioChange(Sender: TObject);
+    procedure mmItemDescChange(Sender: TObject);
     procedure PageControl1Change(Sender: TObject);
     procedure pbVitalPaint(Sender: TObject);
     procedure pnlLateralClick(Sender: TObject);
@@ -307,6 +344,9 @@ type
     procedure seForcaChange(Sender: TObject);
     procedure seFurtividadeChange(Sender: TObject);
     procedure seIntimidarChange(Sender: TObject);
+    procedure seItemMunAtualChange(Sender: TObject);
+    procedure seItemMunMaxChange(Sender: TObject);
+    procedure seItemQtdChange(Sender: TObject);
     procedure seLabiaChange(Sender: TObject);
     procedure seLinguagemChange(Sender: TObject);
     procedure seLutaChange(Sender: TObject);
@@ -335,6 +375,7 @@ type
     procedure StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer; aRect: TRect; aState: TGridDrawState);
     procedure StringGrid1MouseDown(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
+    procedure StringGrid1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure tmrPulsoTimer(Sender: TObject);
@@ -348,19 +389,24 @@ type
     CobaiaPlayer: TCobaia;
     DeslocamentoX: Integer;
     ItemSegurado: TItem;
+    ItemSelecionado: TItem;
     OrigemX: Integer;
     OrigemY: Integer;
     OrigemLarg, OrigemAlt: Integer;
     ItemAlvoMenu: TItem;
     CaminhosDocs: TStringList;
+    CacheImagensItens: TStringList;
     FSincronizandoUI: Boolean;
     procedure AtualizarBarras;
     procedure AtualizarTituloJanela;
     procedure AtualizarHistoricoUI;
     procedure AtualizarCondicoesUI;
+    procedure AtualizarDetalhesItemUI;
     procedure ConfigurarCliquesPericias;
     procedure SincronizarUIComCobaia;
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
+    function ObterImagemCache(const CaminhoRelativo: string): TPicture;
+    procedure LimparCacheImagens;
 
   public
 
@@ -633,6 +679,10 @@ begin
       end;
     end;
 
+    mmAnotacoes.Text := CobaiaPlayer.Anotacoes;
+    mmDiario.Text := CobaiaPlayer.Diario;
+    ItemSelecionado := nil;
+
     AtualizarHistoricoUI;
     StringGrid1.Invalidate;
   finally
@@ -640,6 +690,7 @@ begin
   end;
 
   AtualizarCondicoesUI;
+  AtualizarDetalhesItemUI;
 
   // Garante atualização dos labels Bom/Extremo mesmo quando SpinEdit mantém o mesmo valor
   seInteligenciaChange(nil); sePoderChange(nil); sePsicologiaChange(nil);
@@ -824,14 +875,209 @@ begin
   AtualizarHistoricoUI;
 end;
 
+procedure TForm1.LimparCacheImagens;
+var
+  i: Integer;
+begin
+  if CacheImagensItens = nil then Exit;
+  for i := 0 to CacheImagensItens.Count - 1 do
+    TPicture(CacheImagensItens.Objects[i]).Free;
+  CacheImagensItens.Clear;
+end;
+
+function TForm1.ObterImagemCache(const CaminhoRelativo: string): TPicture;
+var
+  Idx: Integer;
+  Resolvido: string;
+  Pic: TPicture;
+begin
+  Result := nil;
+  if (CobaiaPlayer = nil) or (Trim(CaminhoRelativo) = '') then Exit;
+
+  Idx := CacheImagensItens.IndexOf(CaminhoRelativo);
+  if Idx >= 0 then
+  begin
+    Result := TPicture(CacheImagensItens.Objects[Idx]);
+    Exit;
+  end;
+
+  Resolvido := CobaiaPlayer.ResolverCaminhoAsset(CaminhoRelativo);
+  if Resolvido = '' then Exit;
+
+  Pic := TPicture.Create;
+  try
+    Pic.LoadFromFile(Resolvido);
+    CacheImagensItens.AddObject(CaminhoRelativo, Pic);
+    Result := Pic;
+  except
+    Pic.Free;
+    Result := nil;
+  end;
+end;
+
+procedure TForm1.AtualizarDetalhesItemUI;
+begin
+  FSincronizandoUI := True;
+  try
+    if ItemSelecionado = nil then
+    begin
+      laItemNome.Caption := 'Nenhum item selecionado';
+      laItemTamanho.Caption := 'Tamanho: -';
+      chkItemEquipado.Checked := False;
+      chkItemEquipado.Enabled := False;
+      seItemQtd.Value := 0;
+      seItemQtd.Enabled := False;
+      seItemMunAtual.Value := 0;
+      seItemMunAtual.Enabled := False;
+      seItemMunMax.Value := 0;
+      seItemMunMax.Enabled := False;
+      edItemImg.Text := '';
+      edItemImg.Enabled := False;
+      mmItemDesc.Text := '';
+      mmItemDesc.Enabled := False;
+      btnUsarItem.Enabled := False;
+      btnRecarregarItem.Enabled := False;
+      btnDescartarSel.Enabled := False;
+    end
+    else
+    begin
+      laItemNome.Caption := ItemSelecionado.Nome;
+      laItemTamanho.Caption := Format('Tamanho: %dx%d (Pos: %d,%d)',
+        [ItemSelecionado.Largura, ItemSelecionado.Altura, ItemSelecionado.SlotX, ItemSelecionado.SlotY]);
+      chkItemEquipado.Enabled := True;
+      chkItemEquipado.Checked := ItemSelecionado.Equipado;
+      seItemQtd.Enabled := True;
+      seItemQtd.Value := ItemSelecionado.Quantidade;
+      seItemMunAtual.Enabled := True;
+      seItemMunAtual.Value := ItemSelecionado.MunicaoAtual;
+      seItemMunMax.Enabled := True;
+      seItemMunMax.Value := ItemSelecionado.MunicaoMax;
+      edItemImg.Enabled := True;
+      edItemImg.Text := ItemSelecionado.ImagemArquivo;
+      mmItemDesc.Enabled := True;
+      mmItemDesc.Text := ItemSelecionado.Descricao;
+      btnUsarItem.Enabled := True;
+      btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
+      btnDescartarSel.Enabled := True;
+    end;
+  finally
+    FSincronizandoUI := False;
+  end;
+end;
+
+procedure TForm1.chkItemEquipadoChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.Equipado := chkItemEquipado.Checked;
+  StringGrid1.Invalidate;
+end;
+
+procedure TForm1.seItemQtdChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.Quantidade := seItemQtd.Value;
+end;
+
+procedure TForm1.seItemMunAtualChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.MunicaoAtual := seItemMunAtual.Value;
+  StringGrid1.Invalidate;
+end;
+
+procedure TForm1.seItemMunMaxChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.MunicaoMax := seItemMunMax.Value;
+  btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
+  StringGrid1.Invalidate;
+end;
+
+procedure TForm1.edItemImgChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.ImagemArquivo := Trim(edItemImg.Text);
+  StringGrid1.Invalidate;
+end;
+
+procedure TForm1.mmItemDescChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
+  ItemSelecionado.Descricao := mmItemDesc.Text;
+end;
+
+procedure TForm1.btnUsarItemClick(Sender: TObject);
+var
+  Msg: string;
+begin
+  if (CobaiaPlayer = nil) or (ItemSelecionado = nil) then Exit;
+  if CobaiaPlayer.UsarItem(ItemSelecionado, Msg) then
+  begin
+    AtualizarDetalhesItemUI;
+    AtualizarHistoricoUI;
+    StringGrid1.Invalidate;
+  end;
+  lbItemFeedback.Caption := Msg;
+end;
+
+procedure TForm1.btnRecarregarItemClick(Sender: TObject);
+begin
+  if (CobaiaPlayer = nil) or (ItemSelecionado = nil) then Exit;
+  if ItemSelecionado.MunicaoMax > 0 then
+  begin
+    ItemSelecionado.MunicaoAtual := ItemSelecionado.MunicaoMax;
+    CobaiaPlayer.RegistrarHistorico(Format('Recarregou %s (%d/%d)',
+      [ItemSelecionado.Nome, ItemSelecionado.MunicaoAtual, ItemSelecionado.MunicaoMax]));
+    AtualizarDetalhesItemUI;
+    AtualizarHistoricoUI;
+    StringGrid1.Invalidate;
+    lbItemFeedback.Caption := ItemSelecionado.Nome + ' recarregado!';
+  end;
+end;
+
+procedure TForm1.btnDescartarSelClick(Sender: TObject);
+begin
+  if (CobaiaPlayer = nil) or (ItemSelecionado = nil) then Exit;
+  CobaiaPlayer.RemoverItem(ItemSelecionado);
+  ItemSelecionado := nil;
+  AtualizarDetalhesItemUI;
+  StringGrid1.Invalidate;
+end;
+
+procedure TForm1.btnTorniqueteClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  if CobaiaPlayer.AplicarTorniqueteImprovisado then
+  begin
+    SincronizarUIComCobaia;
+    lbItemFeedback.Caption := 'Torniquete aplicado: Sangrando removido (-1 COR).';
+  end
+  else
+    ShowMessage('Não é possível fazer torniquete improvisado com Armadura Cortante (COR) em 0.');
+end;
+
+procedure TForm1.mmAnotacoesChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Anotacoes := mmAnotacoes.Text;
+end;
+
+procedure TForm1.mmDiarioChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Diario := mmDiario.Text;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   Randomize;
   DeslocamentoX := 0;
   FSincronizandoUI := False;
+  ItemSelecionado := nil;
 
   CobaiaPlayer := TCobaia.Create('Jogador 1', 10, 10);
   CaminhosDocs := TStringList.Create;
+  CacheImagensItens := TStringList.Create;
 
   ConfigurarCliquesPericias;
   SincronizarUIComCobaia;
@@ -841,6 +1087,8 @@ end;
 
 procedure TForm1.FormDestroy(Sender: TObject);
 begin
+  LimparCacheImagens;
+  CacheImagensItens.Free;
   if Assigned(CobaiaPlayer) then
     CobaiaPlayer.Free;
   CaminhosDocs.Free;
@@ -871,21 +1119,24 @@ end;
 procedure TForm1.lbDocumentosClick(Sender: TObject);
 var
   IndexClicado: Integer;
-  NomeDoArquivo: string;
+  NomeDoArquivo, Resolvido: string;
 begin
   IndexClicado := lbDocumentos.ItemIndex;
 
   if IndexClicado >= 0 then
   begin
-
     NomeDoArquivo := CaminhosDocs[IndexClicado];
+    if CobaiaPlayer <> nil then
+      Resolvido := CobaiaPlayer.ResolverCaminhoAsset(NomeDoArquivo)
+    else
+      Resolvido := '';
 
-    if FileExists(NomeDoArquivo) then
-      imgDocumento.Picture.LoadFromFile(NomeDoArquivo)
+    if (Resolvido <> '') and FileExists(Resolvido) then
+      imgDocumento.Picture.LoadFromFile(Resolvido)
     else
     begin
       imgDocumento.Picture.Clear;
-      ShowMessage('Imagem não encontrada na pasta do jogo: ' + NomeDoArquivo);
+      ShowMessage('Imagem não encontrada (buscado na pasta do jogo e da ficha): ' + NomeDoArquivo);
     end;
   end;
 end;
@@ -894,10 +1145,13 @@ procedure TForm1.miDescartarClick(Sender: TObject);
 begin
   if ItemAlvoMenu <> nil then
     begin
+    if ItemSelecionado = ItemAlvoMenu then
+      ItemSelecionado := nil;
     CobaiaPlayer.RemoverItem(ItemAlvoMenu);
 
     ItemAlvoMenu := nil;
 
+    AtualizarDetalhesItemUI;
     StringGrid1.Invalidate;
     end;
 end;
@@ -1012,17 +1266,91 @@ procedure TForm1.StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer;
 var
   ItemEncontrado: TItem;
   Grid: TStringGrid;
+  TopLeftRect, RectItem, DestRect: TRect;
+  Pic: TPicture;
+  DispW, DispH, ImgW, ImgH, DrawW, DrawH, Pad: Integer;
+  Scale: Double;
+  TextoBadge: string;
 begin
   if CobaiaPlayer = nil then Exit;
 
   Grid := Sender as TStringGrid;
-
   ItemEncontrado := CobaiaPlayer.ObterItemNaPosicao(aCol, aRow);
 
   if ItemEncontrado <> nil then
   begin
     Grid.Canvas.Brush.Color := ItemEncontrado.Cor;
-    Grid.Canvas.TextOut(aRect.Left + 15, aRect.Top + 15, Copy(ItemEncontrado.Nome, 1,1));
+    Grid.Canvas.FillRect(aRect);
+
+    // Desenha a imagem/borda/texto mesclados na ultima celula do item para nao ser sobrescrito
+    if (aCol = ItemEncontrado.SlotX + ItemEncontrado.Largura - 1) and
+       (aRow = ItemEncontrado.SlotY + ItemEncontrado.Altura - 1) then
+    begin
+      TopLeftRect := Grid.CellRect(ItemEncontrado.SlotX, ItemEncontrado.SlotY);
+      RectItem := Classes.Rect(TopLeftRect.Left, TopLeftRect.Top, aRect.Right, aRect.Bottom);
+
+      Grid.Canvas.Brush.Color := ItemEncontrado.Cor;
+      Grid.Canvas.FillRect(RectItem);
+
+      Pic := ObterImagemCache(ItemEncontrado.ImagemArquivo);
+      if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
+      begin
+        Pad := 4;
+        DispW := (RectItem.Right - RectItem.Left) - Pad * 2;
+        DispH := (RectItem.Bottom - RectItem.Top) - Pad * 2;
+        if (DispW > 0) and (DispH > 0) then
+        begin
+          ImgW := Pic.Width;
+          ImgH := Pic.Height;
+          Scale := DispW / ImgW;
+          if (DispH / ImgH) < Scale then
+            Scale := DispH / ImgH;
+          DrawW := Round(ImgW * Scale);
+          DrawH := Round(ImgH * Scale);
+          DestRect.Left := RectItem.Left + ((RectItem.Right - RectItem.Left) - DrawW) div 2;
+          DestRect.Top := RectItem.Top + ((RectItem.Bottom - RectItem.Top) - DrawH) div 2;
+          DestRect.Right := DestRect.Left + DrawW;
+          DestRect.Bottom := DestRect.Top + DrawH;
+          Grid.Canvas.StretchDraw(DestRect, Pic.Graphic);
+        end;
+      end
+      else
+      begin
+        Grid.Canvas.Font.Color := clWhite;
+        Grid.Canvas.Brush.Style := bsClear;
+        Grid.Canvas.TextOut(RectItem.Left + 6, RectItem.Top + 6, ItemEncontrado.Nome);
+        Grid.Canvas.Brush.Style := bsSolid;
+      end;
+
+      if ItemEncontrado.MunicaoMax > 0 then
+      begin
+        TextoBadge := Format('%d/%d', [ItemEncontrado.MunicaoAtual, ItemEncontrado.MunicaoMax]);
+        Grid.Canvas.Brush.Color := clBlack;
+        Grid.Canvas.Font.Color := clWhite;
+        Grid.Canvas.TextOut(RectItem.Right - Grid.Canvas.TextWidth(TextoBadge) - 4,
+                            RectItem.Bottom - Grid.Canvas.TextHeight(TextoBadge) - 2, TextoBadge);
+      end;
+
+      if ItemEncontrado = ItemSelecionado then
+      begin
+        Grid.Canvas.Pen.Color := clWhite;
+        Grid.Canvas.Pen.Width := 2;
+      end
+      else if ItemEncontrado.Equipado then
+      begin
+        Grid.Canvas.Pen.Color := clYellow;
+        Grid.Canvas.Pen.Width := 2;
+      end
+      else
+      begin
+        Grid.Canvas.Pen.Color := clBlack;
+        Grid.Canvas.Pen.Width := 1;
+      end;
+      Grid.Canvas.Brush.Style := bsClear;
+      Grid.Canvas.Rectangle(RectItem);
+      Grid.Canvas.Brush.Style := bsSolid;
+      Grid.Canvas.Pen.Width := 1;
+    end;
   end;
 end;
 
@@ -1038,6 +1366,9 @@ begin
   if Button = mbLeft then
   begin
    ItemSegurado := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
+   ItemSelecionado := ItemSegurado;
+   AtualizarDetalhesItemUI;
+   StringGrid1.Invalidate;
   if ItemSegurado <> nil then
   begin
     OrigemX := ItemSegurado.SlotX;
@@ -1053,13 +1384,41 @@ begin
 
   if ItemAlvoMenu <> nil then
   begin
-
-  PontoTela := StringGrid1.ClientToScreen(Point(X, Y));
-  pmInventario.PopUp(PontoTela.X, PontoTela.Y);
+    ItemSelecionado := ItemAlvoMenu;
+    AtualizarDetalhesItemUI;
+    PontoTela := StringGrid1.ClientToScreen(Point(X, Y));
+    pmInventario.PopUp(PontoTela.X, PontoTela.Y);
   end;
   end;
+end;
 
-
+procedure TForm1.StringGrid1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  ColHover, RowHover: Integer;
+  ItemHover: TItem;
+  Dica: string;
+begin
+  if CobaiaPlayer = nil then Exit;
+  StringGrid1.MouseToCell(X, Y, ColHover, RowHover);
+  ItemHover := CobaiaPlayer.ObterItemNaPosicao(ColHover, RowHover);
+  if ItemHover = nil then
+  begin
+    if StringGrid1.Hint <> '' then
+      StringGrid1.Hint := '';
+  end
+  else
+  begin
+    Dica := Format('%s (%dx%d)', [ItemHover.Nome, ItemHover.Largura, ItemHover.Altura]);
+    if ItemHover.Equipado then Dica := Dica + ' [Equipado]';
+    if ItemHover.MunicaoMax > 0 then
+      Dica := Dica + Format(' | Munição: %d/%d', [ItemHover.MunicaoAtual, ItemHover.MunicaoMax]);
+    if ItemHover.Quantidade > 1 then
+      Dica := Dica + Format(' | Qtd: %d', [ItemHover.Quantidade]);
+    if ItemHover.Descricao <> '' then
+      Dica := Dica + LineEnding + ItemHover.Descricao;
+    if StringGrid1.Hint <> Dica then
+      StringGrid1.Hint := Dica;
+  end;
 end;
 
 procedure TForm1.StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
@@ -1085,6 +1444,7 @@ begin
     ShowMessage('Sem Espaço ou fora dos limites!')
   end;
 
+  AtualizarDetalhesItemUI;
   ItemSegurado := nil;
   StringGrid1.Invalidate;
 end;
@@ -1722,7 +2082,7 @@ procedure TForm1.btnReceberItemClick(Sender: TObject);
   var
     CodigoMestre: string;
     Partes: TStringList;
-    NomeItem: string;
+    NomeItem, ImgItem: string;
     Larg, Alt, VagaX, VagaY: Integer;
     CorItem: TColor;
   begin
@@ -1737,11 +2097,16 @@ procedure TForm1.btnReceberItemClick(Sender: TObject);
       Partes.StrictDelimiter := True;
       Partes.DelimitedText := CodigoMestre;
 
-      if Partes.Count = 4 then
+      if (Partes.Count = 4) or (Partes.Count = 5) then
       begin
         NomeItem := Partes[0];
         Larg := StrToIntDef(Partes[1], 1);
         Alt := StrToIntDef(Partes[2], 1);
+        if (Larg < 1) or (Alt < 1) then
+        begin
+          ShowMessage('Largura e altura devem ser >= 1.');
+          Exit;
+        end;
         try
           CorItem := StringToColor(Partes[3]);
         except
@@ -1751,11 +2116,14 @@ procedure TForm1.btnReceberItemClick(Sender: TObject);
             Exit;
           end;
         end;
+        if Partes.Count = 5 then
+          ImgItem := Trim(Partes[4])
+        else
+          ImgItem := '';
 
         if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
         begin
-
-          CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, CorItem);
+          CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, CorItem, ImgItem);
           StringGrid1.Invalidate;
           ShowMessage(NomeItem + ' recebido com sucesso!');
         end
@@ -1766,7 +2134,7 @@ procedure TForm1.btnReceberItemClick(Sender: TObject);
       end
       else
       begin
-        ShowMessage('Código inválido! O formato do mestre é: Nome|Largura|Altura|Cor');
+        ShowMessage('Código inválido! Formato: Nome|Largura|Altura|Cor ou Nome|Largura|Altura|Cor|assets/itens/item.png');
       end;
     finally
       Partes.Free;
