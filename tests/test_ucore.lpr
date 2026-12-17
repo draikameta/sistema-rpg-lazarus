@@ -103,10 +103,21 @@ begin
     Orig.Ger.Linguagem := 75;
     Orig.Ger.TesteGeral := 76;
 
+    Orig.Jogador := 'Renan';
+    Orig.Tendencia := 'Caótico';
+    Orig.Potencial := 'Ocultista';
+    Orig.Corpo := 2;
+    Orig.Movimento := 12;
+    Orig.DefinirCondicao(condSangrando, True);
+    Orig.DefinirCondicao(condAflito, True);
+    Orig.Aflicoes := 'Paranoico';
+    Orig.ContadorEnlouquecendoSessao := 2;
+
     Orig.AddItem('Pistola', 2, 1, 0, 0, clRed, 'assets/itens/pistola.png');
     Orig.AddItem('Kit Medico', 1, 1, 2, 1, clBlue, 'assets/itens/kit.png');
     Orig.AddDocumento('Carta do Efugio', 'assets/documentos/carta.png');
     Orig.AddDocumento('Manuscrito de Alan', 'assets/documentos/alan.png');
+    Orig.RegistrarHistorico('Evento de teste');
 
     Orig.SalvarEmArquivo(TempFile);
 
@@ -134,6 +145,16 @@ begin
     Carregada.CarregarDeArquivo(TempFile);
 
     AssertEqStr('Cobaia Alpha', Carregada.Nome, 'Nome');
+    AssertEqStr('Renan', Carregada.Jogador, 'Jogador');
+    AssertEqStr('Caótico', Carregada.Tendencia, 'Tendencia');
+    AssertEqStr('Ocultista', Carregada.Potencial, 'Potencial');
+    AssertEqInt(2, Carregada.Corpo, 'Corpo');
+    AssertEqInt(12, Carregada.Movimento, 'Movimento');
+    AssertTrue(Carregada.TemCondicao(condSangrando), 'Condicao Sangrando');
+    AssertTrue(Carregada.TemCondicao(condAflito), 'Condicao Aflito');
+    AssertEqStr('Paranoico', Carregada.Aflicoes, 'Aflicoes');
+    AssertEqInt(2, Carregada.ContadorEnlouquecendoSessao, 'ContadorEnlouquecendoSessao');
+    AssertEqInt(1, Carregada.Historico.Count, 'Historico preservado');
     AssertEqInt(13, Carregada.VidaAtual, 'VidaAtual');
     AssertEqInt(20, Carregada.VidaMax, 'VidaMax');
     AssertEqInt(19, Carregada.SanidadeAtual, 'SanidadeAtual (nao pode virar SanMax)');
@@ -270,6 +291,80 @@ begin
   end;
 end;
 
+procedure TestFatias2a4;
+var
+  C: TCobaia;
+  Reg: TRolagemRegistro;
+  DanoAplicado: Integer;
+begin
+  WriteLn('Running TestFatias2a4...');
+  Randomize;
+  C := TCobaia.Create('Cobaia Combate', 10, 10);
+  try
+    // Clamps
+    C.Corpo := 99;
+    AssertEqInt(3, C.Corpo, 'Corpo clamp max 3');
+    C.Corpo := -99;
+    AssertEqInt(-1, C.Corpo, 'Corpo clamp min -1');
+    C.VidaAtual := 50;
+    AssertEqInt(10, C.VidaAtual, 'VidaAtual clamp VidaMax');
+
+    // Classificacao 1d100 (50 / 25 / 10)
+    AssertTrue(C.ClassificarTeste(50, 10) = rtExtremo, '10 em 50 = Extremo');
+    AssertTrue(C.ClassificarTeste(50, 25) = rtBom, '25 em 50 = Bom');
+    AssertTrue(C.ClassificarTeste(50, 50) = rtNormal, '50 em 50 = Normal');
+    AssertTrue(C.ClassificarTeste(50, 51) = rtFracasso, '51 em 50 = Fracasso');
+
+    // Rolagem com 2x Desvantagem (3d100)
+    Reg := C.RolarPericia('Luta', 50, -2);
+    AssertEqInt(3, Length(Reg.DadosRolados), '2x Desvantagem rola 3 dados');
+    AssertEqInt(1, C.Historico.Count, 'Rolagem registrada no historico');
+
+    // Dano com armadura e ignorando armadura
+    C.Armadura.PER := 3;
+    DanoAplicado := C.AplicarDano(5, tdPerfurante, 'Tiro');
+    AssertEqInt(2, DanoAplicado, 'Dano 5 PER com armadura 3 = 2');
+    AssertEqInt(8, C.VidaAtual, 'Vida apos dano = 8');
+
+    DanoAplicado := C.AplicarDano(2, tdIgnoraArmadura, 'Manobra');
+    AssertEqInt(2, DanoAplicado, 'Dano ignora armadura = 2');
+    AssertEqInt(6, C.VidaAtual, 'Vida apos dano direto = 6');
+
+    C.AplicarCura(3, 'Curativo');
+    AssertEqInt(9, C.VidaAtual, 'Vida apos cura = 9');
+
+    // Sanidade e regra 3x Enlouquecendo = Enlouquecido automatico
+    C.PerderSanidade(10, trPsicologico, '1a vez');
+    AssertTrue(C.TemCondicao(condEnlouquecendo), '1a vez a 0 PS = Enlouquecendo');
+    AssertEqInt(1, C.ContadorEnlouquecendoSessao, 'Contador = 1');
+
+    C.RecuperarSanidade(2, 'Salvo por aliado');
+    AssertTrue(not C.TemCondicao(condEnlouquecendo), 'Recuperar PS remove Enlouquecendo');
+
+    C.PerderSanidade(5, trSobrenatural, '2a vez');
+    AssertEqInt(2, C.ContadorEnlouquecendoSessao, 'Contador = 2');
+    C.RecuperarSanidade(1, 'Salvo');
+
+    C.PerderSanidade(5, trSobrenatural, '3a vez');
+    AssertEqInt(3, C.ContadorEnlouquecendoSessao, 'Contador = 3');
+    AssertTrue(C.TemCondicao(condEnlouquecido), '3a vez na sessao = Enlouquecido automatico');
+
+    // Enlouquecido a 0 PV morre instantaneamente (pula Morrendo)
+    C.AplicarDano(20, tdIgnoraArmadura, 'Golpe fatal');
+    AssertEqInt(0, C.VidaAtual, 'Vida = 0');
+    AssertTrue(C.TemCondicao(condMorto), 'Enlouquecido a 0 PV = Morto');
+    AssertTrue(not C.TemCondicao(condMorrendo), 'Enlouquecido a 0 PV pula Morrendo');
+
+    // LimparFicha
+    C.LimparFicha('Limpa');
+    AssertEqStr('Limpa', C.Nome, 'LimparFicha nome');
+    AssertEqInt(0, C.QuantidadeItens, 'LimparFicha sem itens');
+    AssertEqInt(0, C.Historico.Count, 'LimparFicha sem historico');
+  finally
+    C.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -277,6 +372,7 @@ begin
   TestRoundtripV2;
   TestLegacyV1;
   TestTransactionalErrors;
+  TestFatias2a4;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

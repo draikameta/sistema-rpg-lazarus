@@ -200,6 +200,7 @@ type
     tsDocumentos: TTabSheet;
     tsInventario: TTabSheet;
     tsPericias: TTabSheet;
+    tsEstado: TTabSheet;
     tmrPulso: TTimer;
 
     seInteligencia: TSpinEdit;
@@ -209,14 +210,78 @@ type
     seMedicina: TSpinEdit;
     sePrimeirosSocorros: TSpinEdit;
 
+    gbIdentidade: TGroupBox;
+    laNome: TLabel;
+    edNome: TEdit;
+    laJogador: TLabel;
+    edJogador: TEdit;
+    laTendencia: TLabel;
+    cbTendencia: TComboBox;
+    laPotencial: TLabel;
+    edPotencial: TEdit;
+    laCorpo: TLabel;
+    seCorpo: TSpinEdit;
+    laMovimento: TLabel;
+    seMovimento: TSpinEdit;
+
+    gbCombate: TGroupBox;
+    laDano: TLabel;
+    seQtdDano: TSpinEdit;
+    cbTipoDano: TComboBox;
+    btnAplicarDano: TButton;
+    btnCurarPV: TButton;
+    laSanDelta: TLabel;
+    seQtdSan: TSpinEdit;
+    cbTipoTrauma: TComboBox;
+    btnPerderPS: TButton;
+    btnRecuperarPS: TButton;
+    btnNovo: TButton;
+
+    pnlRolagem: TPanel;
+    laDicaRolagem: TLabel;
+    cbModRolagem: TComboBox;
+    lbResultadoRolagem: TLabel;
+
+    gbCondicoes: TGroupBox;
+    chkIncauto: TCheckBox;
+    chkAflito: TCheckBox;
+    chkEnlouquecendo: TCheckBox;
+    chkEnlouquecido: TCheckBox;
+    chkMorrendo: TCheckBox;
+    chkMorto: TCheckBox;
+    chkAgarrado: TCheckBox;
+    chkSufocado: TCheckBox;
+    chkDerrubado: TCheckBox;
+    chkSangrando: TCheckBox;
+    laEnlouquecendoCount: TLabel;
+    seEnlouquecendoSessao: TSpinEdit;
+    laAflicoes: TLabel;
+    edAflicoes: TEdit;
+    gbHistorico: TGroupBox;
+    mmHistorico: TMemo;
+    btnLimparHistorico: TButton;
+
     // procedures
+    procedure btnAplicarDanoClick(Sender: TObject);
     procedure btnCarregarClick(Sender: TObject);
+    procedure btnCurarPVClick(Sender: TObject);
+    procedure btnLimparHistoricoClick(Sender: TObject);
+    procedure btnNovoClick(Sender: TObject);
+    procedure btnPerderPSClick(Sender: TObject);
     procedure btnReceberDocClick(Sender: TObject);
     procedure btnReceberItemClick(Sender: TObject);
+    procedure btnRecuperarPSClick(Sender: TObject);
     procedure btnSalvarClick(Sender: TObject);
+    procedure cbTendenciaChange(Sender: TObject);
+    procedure chkCondicaoChange(Sender: TObject);
+    procedure edAflicoesChange(Sender: TObject);
+    procedure edJogadorChange(Sender: TObject);
+    procedure edNomeChange(Sender: TObject);
+    procedure edPotencialChange(Sender: TObject);
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure laPericiaClick(Sender: TObject);
     procedure laResPERChange(Sender: TObject);
     procedure lbDocumentosClick(Sender: TObject);
     procedure miDescartarClick(Sender: TObject);
@@ -232,9 +297,11 @@ type
     procedure seAvaliarAlvoChange(Sender: TObject);
     procedure seBloqueioChange(Sender: TObject);
     procedure seConstituicaoChange(Sender: TObject);
+    procedure seCorpoChange(Sender: TObject);
     procedure seCuriosidadesChange(Sender: TObject);
     procedure seDestrezaChange(Sender: TObject);
     procedure seEncontrarChange(Sender: TObject);
+    procedure seEnlouquecendoSessaoChange(Sender: TObject);
     procedure seEscutarChange(Sender: TObject);
     procedure seEsquivaChange(Sender: TObject);
     procedure seForcaChange(Sender: TObject);
@@ -246,6 +313,7 @@ type
     procedure seMecanicaChange(Sender: TObject);
     procedure seMedicinaChange(Sender: TObject);
     procedure seModoRajadaChange(Sender: TObject);
+    procedure seMovimentoChange(Sender: TObject);
     procedure sePrimeirosSocorrosChange(Sender: TObject);
     procedure seResCONChange(Sender: TObject);
     procedure seResCORChange(Sender: TObject);
@@ -285,7 +353,14 @@ type
     OrigemLarg, OrigemAlt: Integer;
     ItemAlvoMenu: TItem;
     CaminhosDocs: TStringList;
+    FSincronizandoUI: Boolean;
     procedure AtualizarBarras;
+    procedure AtualizarTituloJanela;
+    procedure AtualizarHistoricoUI;
+    procedure AtualizarCondicoesUI;
+    procedure ConfigurarCliquesPericias;
+    procedure SincronizarUIComCobaia;
+    function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
 
   public
 
@@ -367,23 +442,399 @@ begin
 end;
 
 
+procedure TForm1.AtualizarTituloJanela;
+begin
+  if CobaiaPlayer <> nil then
+    Caption := 'OVS — O Verdadeiro Sofrimento | ' + CobaiaPlayer.Nome
+  else
+    Caption := 'OVS — O Verdadeiro Sofrimento';
+end;
+
+procedure TForm1.AtualizarHistoricoUI;
+begin
+  if CobaiaPlayer = nil then Exit;
+  mmHistorico.Lines.Assign(CobaiaPlayer.Historico);
+  if mmHistorico.Lines.Count > 0 then
+    mmHistorico.SelStart := Length(mmHistorico.Text);
+end;
+
+procedure TForm1.AtualizarCondicoesUI;
+begin
+  if CobaiaPlayer = nil then Exit;
+  FSincronizandoUI := True;
+  try
+    chkIncauto.Checked := CobaiaPlayer.TemCondicao(condIncauto);
+    chkAflito.Checked := CobaiaPlayer.TemCondicao(condAflito);
+    chkEnlouquecendo.Checked := CobaiaPlayer.TemCondicao(condEnlouquecendo);
+    chkEnlouquecido.Checked := CobaiaPlayer.TemCondicao(condEnlouquecido);
+    chkMorrendo.Checked := CobaiaPlayer.TemCondicao(condMorrendo);
+    chkMorto.Checked := CobaiaPlayer.TemCondicao(condMorto);
+    chkAgarrado.Checked := CobaiaPlayer.TemCondicao(condAgarrado);
+    chkSufocado.Checked := CobaiaPlayer.TemCondicao(condSufocado);
+    chkDerrubado.Checked := CobaiaPlayer.TemCondicao(condDerrubado);
+    chkSangrando.Checked := CobaiaPlayer.TemCondicao(condSangrando);
+    seEnlouquecendoSessao.Value := CobaiaPlayer.ContadorEnlouquecendoSessao;
+    edAflicoes.Text := CobaiaPlayer.Aflicoes;
+  finally
+    FSincronizandoUI := False;
+  end;
+end;
+
+function TForm1.ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
+begin
+  Result := nil;
+  if Lbl = laInteligencia then Result := seInteligencia
+  else if Lbl = laPoder then Result := sePoder
+  else if Lbl = laPsicologia then Result := sePsicologia
+  else if Lbl = laMedicina then Result := seMedicina
+  else if Lbl = laPrimeirosSocorros then Result := sePrimeirosSocorros
+  else if Lbl = laTesteCognicao then Result := seTesteCognicao
+  else if Lbl = laAcrobacia then Result := seAcrobacia
+  else if Lbl = laArremesso then Result := seArremesso
+  else if Lbl = laAtletismo then Result := seAtletismo
+  else if Lbl = laConstituicao then Result := seConstituicao
+  else if Lbl = laDestreza then Result := seDestreza
+  else if Lbl = laForca then Result := seForca
+  else if Lbl = laTesteFisico then Result := seTesteFisico
+  else if Lbl = laAvalicao then Result := seAvaliacao
+  else if Lbl = laEscutar then Result := seEscutar
+  else if Lbl = laEncontrar then Result := seEncontrar
+  else if Lbl = laFurtividade then Result := seFurtividade
+  else if Lbl = laAvaliarAlvo then Result := seAvaliarAlvo
+  else if Lbl = laTesteDiligencia then Result := seTesteDiligencia
+  else if Lbl = laAparencia then Result := seAparencia
+  else if Lbl = laIntimidar then Result := seIntimidar
+  else if Lbl = laLabia then Result := seLabia
+  else if Lbl = lbTesteInterpessoal then Result := seTesteInterpessoal
+  else if Lbl = laAtirarLeves then Result := seAtirarLeves
+  else if Lbl = laAtirarPesadas then Result := seAtirarPesadas
+  else if Lbl = laBloqueio then Result := seBloqueio
+  else if Lbl = laEsquiva then Result := seEsquiva
+  else if Lbl = laLuta then Result := seLuta
+  else if Lbl = laModoRajada then Result := seModoRajada
+  else if Lbl = laTesteBatalha then Result := seTesteBatalha
+  else if Lbl = laCuriosidades then Result := seCuriosidades
+  else if Lbl = laMecanica then Result := seMecanica
+  else if Lbl = laSobrevivencia then Result := seSobrevivencia
+  else if Lbl = laSorte then Result := seSorte
+  else if Lbl = laLinguagem then Result := seLinguagem
+  else if Lbl = laTesteGeral then Result := seTesteGeral;
+end;
+
+procedure TForm1.ConfigurarCliquesPericias;
+var
+  Labels: array[0..35] of TLabel;
+  i: Integer;
+begin
+  Labels[0] := laInteligencia; Labels[1] := laPoder; Labels[2] := laPsicologia;
+  Labels[3] := laMedicina; Labels[4] := laPrimeirosSocorros; Labels[5] := laTesteCognicao;
+  Labels[6] := laAcrobacia; Labels[7] := laArremesso; Labels[8] := laAtletismo;
+  Labels[9] := laConstituicao; Labels[10] := laDestreza; Labels[11] := laForca;
+  Labels[12] := laTesteFisico; Labels[13] := laAvalicao; Labels[14] := laEscutar;
+  Labels[15] := laEncontrar; Labels[16] := laFurtividade; Labels[17] := laAvaliarAlvo;
+  Labels[18] := laTesteDiligencia; Labels[19] := laAparencia; Labels[20] := laIntimidar;
+  Labels[21] := laLabia; Labels[22] := lbTesteInterpessoal; Labels[23] := laAtirarLeves;
+  Labels[24] := laAtirarPesadas; Labels[25] := laBloqueio; Labels[26] := laEsquiva;
+  Labels[27] := laLuta; Labels[28] := laModoRajada; Labels[29] := laTesteBatalha;
+  Labels[30] := laCuriosidades; Labels[31] := laMecanica; Labels[32] := laSobrevivencia;
+  Labels[33] := laSorte; Labels[34] := laLinguagem; Labels[35] := laTesteGeral;
+
+  for i := 0 to High(Labels) do
+  begin
+    if Labels[i] <> nil then
+    begin
+      Labels[i].Cursor := crHandPoint;
+      Labels[i].OnClick := @laPericiaClick;
+    end;
+  end;
+end;
+
+procedure TForm1.SincronizarUIComCobaia;
+var
+  i: Integer;
+  Doc: TDocumento;
+begin
+  if CobaiaPlayer = nil then Exit;
+  FSincronizandoUI := True;
+  try
+    AtualizarTituloJanela;
+
+    edNome.Text := CobaiaPlayer.Nome;
+    edJogador.Text := CobaiaPlayer.Jogador;
+    cbTendencia.Text := CobaiaPlayer.Tendencia;
+    edPotencial.Text := CobaiaPlayer.Potencial;
+    seCorpo.Value := CobaiaPlayer.Corpo;
+    seMovimento.Value := CobaiaPlayer.Movimento;
+
+    seVidaMax.Value := CobaiaPlayer.VidaMax;
+    seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+    seSanMax.Value := CobaiaPlayer.SanidadeMax;
+    seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+    AtualizarBarras;
+
+    seResCON.Value := CobaiaPlayer.Armadura.CON;
+    seResPER.Value := CobaiaPlayer.Armadura.PER;
+    seResCOR.Value := CobaiaPlayer.Armadura.COR;
+    seResFIS.Value := CobaiaPlayer.Armadura.FIS;
+    seResCRB.Value := CobaiaPlayer.Armadura.CRB;
+
+    seInteligencia.Value := CobaiaPlayer.Cog.Inteligencia;
+    sePoder.Value := CobaiaPlayer.Cog.Poder;
+    sePsicologia.Value := CobaiaPlayer.Cog.Psicologia;
+    seMedicina.Value := CobaiaPlayer.Cog.Medicina;
+    sePrimeirosSocorros.Value := CobaiaPlayer.Cog.PrimeirosSocorros;
+    seTesteCognicao.Value := CobaiaPlayer.Cog.TesteCognicao;
+
+    seAcrobacia.Value := CobaiaPlayer.Fis.Acrobacia;
+    seArremesso.Value := CobaiaPlayer.Fis.Arremesso;
+    seAtletismo.Value := CobaiaPlayer.Fis.Atletismo;
+    seConstituicao.Value := CobaiaPlayer.Fis.Constituicao;
+    seDestreza.Value := CobaiaPlayer.Fis.Destreza;
+    seForca.Value := CobaiaPlayer.Fis.Forca;
+    seTesteFisico.Value := CobaiaPlayer.Fis.TesteFisico;
+
+    seAvaliacao.Value := CobaiaPlayer.Dil.Avaliacao;
+    seEscutar.Value := CobaiaPlayer.Dil.Escutar;
+    seEncontrar.Value := CobaiaPlayer.Dil.Encontrar;
+    seFurtividade.Value := CobaiaPlayer.Dil.Furtividade;
+    seAvaliarAlvo.Value := CobaiaPlayer.Dil.AvaliarAlvo;
+    seTesteDiligencia.Value := CobaiaPlayer.Dil.TesteDiligencia;
+
+    seAparencia.Value := CobaiaPlayer.Int.Aparencia;
+    seIntimidar.Value := CobaiaPlayer.Int.Intimidar;
+    seLabia.Value := CobaiaPlayer.Int.Labia;
+    seTesteInterpessoal.Value := CobaiaPlayer.Int.TesteInterpessoal;
+
+    seAtirarLeves.Value := CobaiaPlayer.Bat.AtirarLeves;
+    seAtirarPesadas.Value := CobaiaPlayer.Bat.AtirarPesadas;
+    seBloqueio.Value := CobaiaPlayer.Bat.Bloqueio;
+    seEsquiva.Value := CobaiaPlayer.Bat.Esquiva;
+    seLuta.Value := CobaiaPlayer.Bat.Luta;
+    seModoRajada.Value := CobaiaPlayer.Bat.ModoRajada;
+    seTesteBatalha.Value := CobaiaPlayer.Bat.TesteBatalha;
+
+    seCuriosidades.Value := CobaiaPlayer.Ger.Curiosidades;
+    seMecanica.Value := CobaiaPlayer.Ger.Mecanica;
+    seSobrevivencia.Value := CobaiaPlayer.Ger.Sobrevivencia;
+    seSorte.Value := CobaiaPlayer.Ger.Sorte;
+    seLinguagem.Value := CobaiaPlayer.Ger.Linguagem;
+    seTesteGeral.Value := CobaiaPlayer.Ger.TesteGeral;
+
+    lbDocumentos.Items.Clear;
+    CaminhosDocs.Clear;
+    imgDocumento.Picture.Clear;
+    for i := 0 to CobaiaPlayer.QuantidadeDocumentos - 1 do
+    begin
+      Doc := CobaiaPlayer.ObterDocumento(i);
+      if Doc <> nil then
+      begin
+        lbDocumentos.Items.Add(Doc.Titulo);
+        CaminhosDocs.Add(Doc.CaminhoArquivo);
+      end;
+    end;
+
+    AtualizarHistoricoUI;
+    StringGrid1.Invalidate;
+  finally
+    FSincronizandoUI := False;
+  end;
+
+  AtualizarCondicoesUI;
+
+  // Garante atualização dos labels Bom/Extremo mesmo quando SpinEdit mantém o mesmo valor
+  seInteligenciaChange(nil); sePoderChange(nil); sePsicologiaChange(nil);
+  seMedicinaChange(nil); sePrimeirosSocorrosChange(nil); seTesteCognicaoChange(nil);
+  seAcrobaciaChange(nil); seArremessoChange(nil); seAtletismoChange(nil);
+  seConstituicaoChange(nil); seDestrezaChange(nil); seForcaChange(nil); seTesteFisicoChange(nil);
+  seAvaliacaoChange(nil); seEscutarChange(nil); seEncontrarChange(nil);
+  seFurtividadeChange(nil); seAvaliarAlvoChange(nil); seTesteDiligenciaChange(nil);
+  seAparenciaChange(nil); seIntimidarChange(nil); seLabiaChange(nil); seTesteInterpessoalChange(nil);
+  seAtirarLevesChange(nil); seAtirarPesadasChange(nil); seBloqueioChange(nil);
+  seEsquivaChange(nil); seLutaChange(nil); seModoRajadaChange(nil); seTesteBatalhaChange(nil);
+  seCuriosidadesChange(nil); seMecanicaChange(nil); seSobrevivenciaChange(nil);
+  seSorteChange(nil); seLinguagemChange(nil); seTesteGeralChange(nil);
+end;
+
+procedure TForm1.laPericiaClick(Sender: TObject);
+var
+  Lbl: TLabel;
+  Spin: TSpinEdit;
+  ModDados: Integer;
+  Reg: TRolagemRegistro;
+begin
+  if (CobaiaPlayer = nil) or not (Sender is TLabel) then Exit;
+  Lbl := TLabel(Sender);
+  Spin := ObterSpinEditPorLabel(Lbl);
+  if Spin = nil then Exit;
+
+  case cbModRolagem.ItemIndex of
+    1: ModDados := 1;
+    2: ModDados := -1;
+    3: ModDados := -2;
+  else
+    ModDados := 0;
+  end;
+
+  Reg := CobaiaPlayer.RolarPericia(Lbl.Caption, Spin.Value, ModDados);
+  lbResultadoRolagem.Caption := CobaiaPlayer.FormatarRolagem(Reg);
+  AtualizarHistoricoUI;
+end;
+
+procedure TForm1.edNomeChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Nome := edNome.Text;
+  AtualizarTituloJanela;
+end;
+
+procedure TForm1.edJogadorChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Jogador := edJogador.Text;
+end;
+
+procedure TForm1.cbTendenciaChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Tendencia := cbTendencia.Text;
+end;
+
+procedure TForm1.edPotencialChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Potencial := edPotencial.Text;
+end;
+
+procedure TForm1.seCorpoChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Corpo := seCorpo.Value;
+end;
+
+procedure TForm1.seMovimentoChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Movimento := seMovimento.Value;
+end;
+
+procedure TForm1.btnAplicarDanoClick(Sender: TObject);
+var
+  Tipo: TTipoDano;
+begin
+  if CobaiaPlayer = nil then Exit;
+  case cbTipoDano.ItemIndex of
+    0: Tipo := tdConcussivo;
+    1: Tipo := tdPerfurante;
+    2: Tipo := tdCortante;
+    3: Tipo := tdFisico;
+    4: Tipo := tdCerebral;
+  else
+    Tipo := tdIgnoraArmadura;
+  end;
+
+  CobaiaPlayer.AplicarDano(seQtdDano.Value, Tipo);
+  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+  AtualizarBarras;
+  AtualizarCondicoesUI;
+  AtualizarHistoricoUI;
+end;
+
+procedure TForm1.btnCurarPVClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.AplicarCura(seQtdDano.Value);
+  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+  AtualizarBarras;
+  AtualizarCondicoesUI;
+  AtualizarHistoricoUI;
+end;
+
+procedure TForm1.btnPerderPSClick(Sender: TObject);
+var
+  Tipo: TTipoTrauma;
+begin
+  if CobaiaPlayer = nil then Exit;
+  case cbTipoTrauma.ItemIndex of
+    0: Tipo := trFisico;
+    2: Tipo := trSobrenatural;
+  else
+    Tipo := trPsicologico;
+  end;
+
+  CobaiaPlayer.PerderSanidade(seQtdSan.Value, Tipo);
+  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+  AtualizarBarras;
+  AtualizarCondicoesUI;
+  AtualizarHistoricoUI;
+end;
+
+procedure TForm1.btnRecuperarPSClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.RecuperarSanidade(seQtdSan.Value);
+  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+  AtualizarBarras;
+  AtualizarCondicoesUI;
+  AtualizarHistoricoUI;
+end;
+
+procedure TForm1.btnNovoClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  if MessageDlg('Novo Personagem', 'Deseja limpar a ficha atual e iniciar uma nova cobaia?',
+     mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+  begin
+    CobaiaPlayer.LimparFicha('Nova Cobaia');
+    lbResultadoRolagem.Caption := 'Última rolagem: nenhuma';
+    SincronizarUIComCobaia;
+  end;
+end;
+
+procedure TForm1.chkCondicaoChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.DefinirCondicao(condIncauto, chkIncauto.Checked);
+  CobaiaPlayer.DefinirCondicao(condAflito, chkAflito.Checked);
+  CobaiaPlayer.DefinirCondicao(condEnlouquecendo, chkEnlouquecendo.Checked);
+  CobaiaPlayer.DefinirCondicao(condEnlouquecido, chkEnlouquecido.Checked);
+  CobaiaPlayer.DefinirCondicao(condMorrendo, chkMorrendo.Checked);
+  CobaiaPlayer.DefinirCondicao(condMorto, chkMorto.Checked);
+  CobaiaPlayer.DefinirCondicao(condAgarrado, chkAgarrado.Checked);
+  CobaiaPlayer.DefinirCondicao(condSufocado, chkSufocado.Checked);
+  CobaiaPlayer.DefinirCondicao(condDerrubado, chkDerrubado.Checked);
+  CobaiaPlayer.DefinirCondicao(condSangrando, chkSangrando.Checked);
+end;
+
+procedure TForm1.seEnlouquecendoSessaoChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.ContadorEnlouquecendoSessao := seEnlouquecendoSessao.Value;
+end;
+
+procedure TForm1.edAflicoesChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
+  CobaiaPlayer.Aflicoes := edAflicoes.Text;
+end;
+
+procedure TForm1.btnLimparHistoricoClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  CobaiaPlayer.LimparHistorico;
+  AtualizarHistoricoUI;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
 begin
   Randomize;
   DeslocamentoX := 0;
+  FSincronizandoUI := False;
 
-  CobaiaPlayer := TCobaia.Create('Jogador 1', 1, 1);
-  CobaiaPlayer.AddItem('Pistola', 2, 1, 0, 0, clRed);
-  CobaiaPlayer.AddItem('Kit Medico', 1, 1, 2, 1, clBlue);
-  CobaiaPlayer.AddItem('Escopeta', 4, 1, 0, 2, clGreen);
-
-  seVidaMax.Value := CobaiaPlayer.VidaMax;
-  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
-
-  seSanMax.Value := CobaiaPlayer.SanidadeMax;
-  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
-
+  CobaiaPlayer := TCobaia.Create('Jogador 1', 10, 10);
   CaminhosDocs := TStringList.Create;
+
+  ConfigurarCliquesPericias;
+  SincronizarUIComCobaia;
 
   tmrPulso.Enabled := True;
 end;
@@ -392,7 +843,7 @@ procedure TForm1.FormDestroy(Sender: TObject);
 begin
   if Assigned(CobaiaPlayer) then
     CobaiaPlayer.Free;
-    CaminhosDocs.Free;
+  CaminhosDocs.Free;
 end;
 
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -460,13 +911,6 @@ end;
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
 begin
-
-// debuggar
-
-  Caption := 'X: ' + IntToStr(DeslocamentoX) +
-             ' | W: ' + IntToStr(pbVital.Width) +
-             ' | H: ' + IntToStr(pbVital.Height);
-
   Inc(DeslocamentoX, 5);
 
   if DeslocamentoX > pbVital.Width then
@@ -1221,96 +1665,24 @@ begin
 end;
 
 procedure TForm1.btnCarregarClick(Sender: TObject);
-var
-  i: Integer;
-  Doc: TDocumento;
 begin
+  if CobaiaPlayer = nil then Exit;
 
-if CobaiaPlayer = nil then Exit;
-
-if OpenDialog1.Execute then
-begin
-  try
-    CobaiaPlayer.CarregarDeArquivo(OpenDialog1.FileName);
-  except
-    on E: Exception do
-    begin
-      ShowMessage('Erro ao carregar ficha: ' + E.Message);
-      Exit;
-    end;
-  end;
-
-  seVidaMax.Value := CobaiaPlayer.VidaMax;
-  seVidaAtual.Value := CobaiaPlayer.VidaAtual;
-  seSanMax.Value := CobaiaPlayer.SanidadeMax;
-  seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
-  AtualizarBarras;
-
-    seInteligencia.Value      := CobaiaPlayer.Cog.Inteligencia;
-    sePoder.Value             := CobaiaPlayer.Cog.Poder;
-    sePsicologia.Value        := CobaiaPlayer.Cog.Psicologia;
-    seMedicina.Value          := CobaiaPlayer.Cog.Medicina;
-    sePrimeirosSocorros.Value := CobaiaPlayer.Cog.PrimeirosSocorros;
-    seTesteCognicao.Value     := CobaiaPlayer.Cog.TesteCognicao;
-
-    seAcrobacia.Value   := CobaiaPlayer.Fis.Acrobacia;
-    seArremesso.Value   := CobaiaPlayer.Fis.Arremesso;
-    seAtletismo.Value   := CobaiaPlayer.Fis.Atletismo;
-    seConstituicao.Value := CobaiaPlayer.Fis.Constituicao;
-    seDestreza.Value    := CobaiaPlayer.Fis.Destreza;
-    seForca.Value       := CobaiaPlayer.Fis.Forca;
-    seTesteFisico.Value := CobaiaPlayer.Fis.TesteFisico;
-
-    seAvaliacao.Value       := CobaiaPlayer.Dil.Avaliacao;
-    seEscutar.Value         := CobaiaPlayer.Dil.Escutar;
-    seEncontrar.Value       := CobaiaPlayer.Dil.Encontrar;
-    seFurtividade.Value     := CobaiaPlayer.Dil.Furtividade;
-    seAvaliarAlvo.Value     := CobaiaPlayer.Dil.AvaliarAlvo;
-    seTesteDiligencia.Value := CobaiaPlayer.Dil.TesteDiligencia;
-
-    seAparencia.Value         := CobaiaPlayer.Int.Aparencia;
-    seIntimidar.Value         := CobaiaPlayer.Int.Intimidar;
-    seLabia.Value             := CobaiaPlayer.Int.Labia;
-    seTesteInterpessoal.Value := CobaiaPlayer.Int.TesteInterpessoal;
-
-    seAtirarLeves.Value   := CobaiaPlayer.Bat.AtirarLeves;
-    seAtirarPesadas.Value := CobaiaPlayer.Bat.AtirarPesadas;
-    seBloqueio.Value      := CobaiaPlayer.Bat.Bloqueio;
-    seEsquiva.Value       := CobaiaPlayer.Bat.Esquiva;
-    seLuta.Value          := CobaiaPlayer.Bat.Luta;
-    seModoRajada.Value    := CobaiaPlayer.Bat.ModoRajada;
-    seTesteBatalha.Value  := CobaiaPlayer.Bat.TesteBatalha;
-
-    seCuriosidades.Value  := CobaiaPlayer.Ger.Curiosidades;
-    seMecanica.Value      := CobaiaPlayer.Ger.Mecanica;
-    seSobrevivencia.Value := CobaiaPlayer.Ger.Sobrevivencia;
-    seSorte.Value         := CobaiaPlayer.Ger.Sorte;
-    seLinguagem.Value     := CobaiaPlayer.Ger.Linguagem;
-    seTesteGeral.Value    := CobaiaPlayer.Ger.TesteGeral;
-
-    seResCON.Value := CobaiaPlayer.Armadura.CON;
-    seResPER.Value := CobaiaPlayer.Armadura.PER;
-    seResCOR.Value := CobaiaPlayer.Armadura.COR;
-    seResFIS.Value := CobaiaPlayer.Armadura.FIS;
-    seResCRB.Value := CobaiaPlayer.Armadura.CRB;
-
-  lbDocumentos.Items.Clear;
-  CaminhosDocs.Clear;
-  imgDocumento.Picture.Clear;
-  for i := 0 to CobaiaPlayer.QuantidadeDocumentos - 1 do
+  if OpenDialog1.Execute then
   begin
-    Doc := CobaiaPlayer.ObterDocumento(i);
-    if Doc <> nil then
-    begin
-      lbDocumentos.Items.Add(Doc.Titulo);
-      CaminhosDocs.Add(Doc.CaminhoArquivo);
+    try
+      CobaiaPlayer.CarregarDeArquivo(OpenDialog1.FileName);
+    except
+      on E: Exception do
+      begin
+        ShowMessage('Erro ao carregar ficha: ' + E.Message);
+        Exit;
+      end;
     end;
+
+    SincronizarUIComCobaia;
+    ShowMessage('Ficha carregada!');
   end;
-
-  StringGrid1.Invalidate;
-
-  ShowMessage('Ficha carregada!');
-end;
 end;
 
 procedure TForm1.btnReceberDocClick(Sender: TObject);

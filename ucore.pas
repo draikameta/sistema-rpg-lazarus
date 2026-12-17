@@ -63,13 +63,52 @@ type
 
   TTipoTrauma = (trFisico, trPsicologico, trSobrenatural);
 
+  TTipoDano = (tdConcussivo, tdPerfurante, tdCortante, tdFisico, tdCerebral, tdIgnoraArmadura);
+
+  TResultadoTeste = (rtExtremo, rtBom, rtNormal, rtFracasso);
+
+  TCondicao = (
+    condIncauto,
+    condAflito,
+    condEnlouquecendo,
+    condEnlouquecido,
+    condMorrendo,
+    condMorto,
+    condAgarrado,
+    condSufocado,
+    condDerrubado,
+    condSangrando
+  );
+  TCondicoes = set of TCondicao;
+
+  TRolagemRegistro = record
+    NomePericia: string;
+    ValorAlvo: Integer;
+    BomAlvo: Integer;
+    ExtremoAlvo: Integer;
+    ModificadorDados: Integer;
+    DadosRolados: array of Integer;
+    DadoEscolhido: Integer;
+    Resultado: TResultadoTeste;
+  end;
+
   TCobaia = class
     public
-      const SCHEMA_VERSION_ATUAL = 2;
+      const SCHEMA_VERSION_ATUAL = 3;
     private
       FNome: string;
+      FJogador: string;
+      FTendencia: string;
+      FPotencial: string;
+      FCorpo: Integer;
+      FMovimento: Integer;
+
       FVidaAtual, FVidaMax: Integer;
       FSanidadeAtual, FSanidadeMax: Integer;
+
+      FCondicoes: TCondicoes;
+      FAflicoes: string;
+      FContadorEnlouquecendoSessao: Integer;
 
       FArmadura: TResistencias;
       FSkillCognicao: TCognicao;
@@ -81,6 +120,15 @@ type
 
       FInventario: TList;
       FDocumentos: TList;
+      FHistorico: TStringList;
+
+      procedure SetVidaAtual(AValue: Integer);
+      procedure SetVidaMax(AValue: Integer);
+      procedure SetSanidadeAtual(AValue: Integer);
+      procedure SetSanidadeMax(AValue: Integer);
+      procedure SetCorpo(AValue: Integer);
+      procedure SetMovimento(AValue: Integer);
+      procedure SetContadorEnlouquecendoSessao(AValue: Integer);
 
       public
         function EncontrarVaga(Larg, Alt: Integer; out VagaX, VagaY: Integer): Boolean;
@@ -94,6 +142,10 @@ type
         function QuantidadeDocumentos: Integer;
         function ObterDocumento(Index: Integer): TDocumento;
 
+        procedure LimparFicha(const NovoNome: string = 'Nova Cobaia');
+        procedure RegistrarHistorico(const Evento: string);
+        procedure LimparHistorico;
+
         procedure SalvarEmArquivo(CaminhoArquivo: string);
         procedure CarregarDeArquivo(CaminhoArquivo: string);
 
@@ -101,8 +153,14 @@ type
         destructor Destroy; override;
 
         procedure ReceberDano(Qtd: Integer);
+        function AplicarDano(DanoBruto: Integer; Tipo: TTipoDano; const Motivo: string = ''): Integer;
         procedure Curar(Qtd: Integer);
-        procedure PerderSanidade(Qtd: Integer; Tipo: TTipoTrauma);
+        procedure AplicarCura(Qtd: Integer; const Motivo: string = '');
+        procedure PerderSanidade(Qtd: Integer; Tipo: TTipoTrauma; const Motivo: string = '');
+        procedure RecuperarSanidade(Qtd: Integer; const Motivo: string = '');
+
+        procedure DefinirCondicao(Cond: TCondicao; Ativa: Boolean);
+        function TemCondicao(Cond: TCondicao): Boolean;
 
         procedure AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor; Img: string = '');
         function ObterItemNaPosicao(X, Y: Integer): TItem;
@@ -110,13 +168,26 @@ type
 
         function CalcBom(ValorBase: Integer): Integer;
         function CalcExtremo(ValorBase: Integer): Integer;
+        function ClassificarTeste(ValorPericia, Rolagem: Integer): TResultadoTeste;
+        function RolarPericia(const NomePericia: string; ValorPericia: Integer; ModDados: Integer = 0): TRolagemRegistro;
+        function FormatarRolagem(const Reg: TRolagemRegistro): string;
 
         property Nome: string read FNome write FNome;
+        property Jogador: string read FJogador write FJogador;
+        property Tendencia: string read FTendencia write FTendencia;
+        property Potencial: string read FPotencial write FPotencial;
+        property Corpo: Integer read FCorpo write SetCorpo;
+        property Movimento: Integer read FMovimento write SetMovimento;
 
-        property VidaAtual: Integer read FVidaAtual write FVidaAtual;
-        property VidaMax: Integer read FVidaMax write FVidaMax;
-        property SanidadeAtual: Integer read FSanidadeAtual write FSanidadeAtual;
-        property SanidadeMax: Integer read FSanidadeMax write FSanidadeMax;
+        property VidaAtual: Integer read FVidaAtual write SetVidaAtual;
+        property VidaMax: Integer read FVidaMax write SetVidaMax;
+        property SanidadeAtual: Integer read FSanidadeAtual write SetSanidadeAtual;
+        property SanidadeMax: Integer read FSanidadeMax write SetSanidadeMax;
+
+        property Condicoes: TCondicoes read FCondicoes write FCondicoes;
+        property Aflicoes: string read FAflicoes write FAflicoes;
+        property ContadorEnlouquecendoSessao: Integer read FContadorEnlouquecendoSessao write SetContadorEnlouquecendoSessao;
+        property Historico: TStringList read FHistorico;
 
         property Armadura: TResistencias read FArmadura;
         property Cog: TCognicao read FSkillCognicao;
@@ -127,17 +198,98 @@ type
         property Ger: TGeral read FSkillGeral;
   end;
 
+  function CondicaoParaTexto(Cond: TCondicao): string;
+  function TextoParaCondicao(const S: string; out Cond: TCondicao): Boolean;
+  function TipoDanoParaTexto(Tipo: TTipoDano): string;
+  function TipoTraumaParaTexto(Tipo: TTipoTrauma): string;
+  function ResultadoTesteParaTexto(Res: TResultadoTeste): string;
+
   implementation
 
   { TCobaia }
 
+  function CondicaoParaTexto(Cond: TCondicao): string;
+  begin
+    case Cond of
+      condIncauto: Result := 'Incauto';
+      condAflito: Result := 'Aflito';
+      condEnlouquecendo: Result := 'Enlouquecendo';
+      condEnlouquecido: Result := 'Enlouquecido';
+      condMorrendo: Result := 'Morrendo';
+      condMorto: Result := 'Morto';
+      condAgarrado: Result := 'Agarrado';
+      condSufocado: Result := 'Sufocado';
+      condDerrubado: Result := 'Derrubado';
+      condSangrando: Result := 'Sangrando';
+    end;
+  end;
+
+  function TextoParaCondicao(const S: string; out Cond: TCondicao): Boolean;
+  var
+    c: TCondicao;
+  begin
+    Result := False;
+    for c := Low(TCondicao) to High(TCondicao) do
+    begin
+      if SameText(S, CondicaoParaTexto(c)) then
+      begin
+        Cond := c;
+        Result := True;
+        Exit;
+      end;
+    end;
+  end;
+
+  function TipoDanoParaTexto(Tipo: TTipoDano): string;
+  begin
+    case Tipo of
+      tdConcussivo: Result := 'Concussivo (CON)';
+      tdPerfurante: Result := 'Perfurante (PER)';
+      tdCortante: Result := 'Cortante (COR)';
+      tdFisico: Result := 'Físico (FIS)';
+      tdCerebral: Result := 'Cerebral (CRB)';
+      tdIgnoraArmadura: Result := 'Ignora Armadura';
+    end;
+  end;
+
+  function TipoTraumaParaTexto(Tipo: TTipoTrauma): string;
+  begin
+    case Tipo of
+      trFisico: Result := 'Físico';
+      trPsicologico: Result := 'Psicológico';
+      trSobrenatural: Result := 'Sobrenatural';
+    end;
+  end;
+
+  function ResultadoTesteParaTexto(Res: TResultadoTeste): string;
+  begin
+    case Res of
+      rtExtremo: Result := 'Extremo';
+      rtBom: Result := 'Bom';
+      rtNormal: Result := 'Normal';
+      rtFracasso: Result := 'Fracasso';
+    end;
+  end;
+
   constructor TCobaia.Create(NomeInicial: string; VdMax, SanMax: Integer);
   begin
     FNome := NomeInicial;
+    FJogador := '';
+    FTendencia := 'Neutro';
+    FPotencial := '';
+    FCorpo := 0;
+    FMovimento := 9;
+
+    if VdMax < 1 then VdMax := 1;
+    if SanMax < 1 then SanMax := 1;
     FVidaMax := VdMax;
     FVidaAtual := VdMax;
     FSanidadeMax := SanMax;
     FSanidadeAtual := SanMax;
+
+    FCondicoes := [];
+    FAflicoes := '';
+    FContadorEnlouquecendoSessao := 0;
 
     FArmadura := TResistencias.Create;
     FSkillCognicao := TCognicao.Create;
@@ -149,6 +301,7 @@ type
 
     FInventario := TList.Create;
     FDocumentos := TList.Create;
+    FHistorico := TStringList.Create;
 
     FArmadura.CON := 0;
     FArmadura.PER := 0;
@@ -182,7 +335,109 @@ type
       FDocumentos.Free;
     end;
 
+    if Assigned(FHistorico) then FHistorico.Free;
+
     inherited Destroy;
+  end;
+
+  procedure TCobaia.SetVidaAtual(AValue: Integer);
+  begin
+    if AValue < 0 then AValue := 0;
+    if AValue > FVidaMax then AValue := FVidaMax;
+    FVidaAtual := AValue;
+  end;
+
+  procedure TCobaia.SetVidaMax(AValue: Integer);
+  begin
+    if AValue < 1 then AValue := 1;
+    FVidaMax := AValue;
+    if FVidaAtual > FVidaMax then FVidaAtual := FVidaMax;
+  end;
+
+  procedure TCobaia.SetSanidadeAtual(AValue: Integer);
+  begin
+    if AValue < 0 then AValue := 0;
+    if AValue > FSanidadeMax then AValue := FSanidadeMax;
+    FSanidadeAtual := AValue;
+  end;
+
+  procedure TCobaia.SetSanidadeMax(AValue: Integer);
+  begin
+    if AValue < 1 then AValue := 1;
+    FSanidadeMax := AValue;
+    if FSanidadeAtual > FSanidadeMax then FSanidadeAtual := FSanidadeMax;
+  end;
+
+  procedure TCobaia.SetCorpo(AValue: Integer);
+  begin
+    if AValue < -1 then AValue := -1;
+    if AValue > 3 then AValue := 3;
+    FCorpo := AValue;
+  end;
+
+  procedure TCobaia.SetMovimento(AValue: Integer);
+  begin
+    if AValue < 0 then AValue := 0;
+    FMovimento := AValue;
+  end;
+
+  procedure TCobaia.SetContadorEnlouquecendoSessao(AValue: Integer);
+  begin
+    if AValue < 0 then AValue := 0;
+    FContadorEnlouquecendoSessao := AValue;
+  end;
+
+  procedure TCobaia.RegistrarHistorico(const Evento: string);
+  begin
+    FHistorico.Add('[' + FormatDateTime('hh:nn:ss', Now) + '] ' + Evento);
+  end;
+
+  procedure TCobaia.LimparHistorico;
+  begin
+    FHistorico.Clear;
+  end;
+
+  procedure TCobaia.LimparFicha(const NovoNome: string = 'Nova Cobaia');
+  var
+    i: Integer;
+  begin
+    FNome := NovoNome;
+    FJogador := '';
+    FTendencia := 'Neutro';
+    FPotencial := '';
+    FCorpo := 0;
+    FMovimento := 9;
+    FVidaMax := 10;
+    FVidaAtual := 10;
+    FSanidadeMax := 10;
+    FSanidadeAtual := 10;
+    FCondicoes := [];
+    FAflicoes := '';
+    FContadorEnlouquecendoSessao := 0;
+
+    Armadura.CON := 0; Armadura.PER := 0; Armadura.COR := 0; Armadura.FIS := 0; Armadura.CRB := 0;
+
+    Cog.Inteligencia := 0; Cog.Poder := 0; Cog.Psicologia := 0;
+    Cog.Medicina := 0; Cog.PrimeirosSocorros := 0; Cog.TesteCognicao := 0;
+
+    Fis.Acrobacia := 0; Fis.Arremesso := 0; Fis.Atletismo := 0;
+    Fis.Constituicao := 0; Fis.Destreza := 0; Fis.Forca := 0; Fis.TesteFisico := 0;
+
+    Dil.Avaliacao := 0; Dil.Escutar := 0; Dil.Encontrar := 0;
+    Dil.Furtividade := 0; Dil.AvaliarAlvo := 0; Dil.TesteDiligencia := 0;
+
+    Int.Aparencia := 0; Int.Intimidar := 0; Int.Labia := 0; Int.TesteInterpessoal := 0;
+
+    Bat.AtirarLeves := 0; Bat.AtirarPesadas := 0; Bat.Bloqueio := 0;
+    Bat.Esquiva := 0; Bat.Luta := 0; Bat.ModoRajada := 0; Bat.TesteBatalha := 0;
+
+    Ger.Curiosidades := 0; Ger.Mecanica := 0; Ger.Sobrevivencia := 0;
+    Ger.Sorte := 0; Ger.Linguagem := 0; Ger.TesteGeral := 0;
+
+    for i := 0 to FInventario.Count - 1 do TItem(FInventario[i]).Free;
+    FInventario.Clear;
+    LimparDocumentos;
+    LimparHistorico;
   end;
 
   procedure TCObaia.RemoverItem(ItemParaRemover: TItem);
@@ -241,9 +496,10 @@ type
 
   procedure TCobaia.SalvarEmArquivo(CaminhoArquivo: string);
   var
-    JRaiz, JAtributos, JItem, JDoc: TJSONObject;
-    JArrayItens, JArrayDocs: TJSONArray;
+    JRaiz, JAtributos, JIdentidade, JItem, JDoc: TJSONObject;
+    JArrayItens, JArrayDocs, JArrayCond, JArrayHist: TJSONArray;
     i: Integer;
+    c: TCondicao;
     ItemAtual: TItem;
     DocAtual: TDocumento;
     Arquivo: TStringList;
@@ -257,6 +513,22 @@ type
       JRaiz.Add('VidaMax', FVidaMax);
       JRaiz.Add('SanAtual', FSanidadeAtual);
       JRaiz.Add('SanMax', FSanidadeMax);
+
+      JIdentidade := TJSONObject.Create;
+      JIdentidade.Add('Jogador', FJogador);
+      JIdentidade.Add('Tendencia', FTendencia);
+      JIdentidade.Add('Potencial', FPotencial);
+      JIdentidade.Add('Corpo', FCorpo);
+      JIdentidade.Add('Movimento', FMovimento);
+      JIdentidade.Add('Aflicoes', FAflicoes);
+      JIdentidade.Add('ContadorEnlouquecendoSessao', FContadorEnlouquecendoSessao);
+      JRaiz.Add('Identidade', JIdentidade);
+
+      JArrayCond := TJSONArray.Create;
+      for c := Low(TCondicao) to High(TCondicao) do
+        if TemCondicao(c) then
+          JArrayCond.Add(CondicaoParaTexto(c));
+      JRaiz.Add('Condicoes', JArrayCond);
 
       JAtributos := TJSONObject.Create;
 
@@ -337,6 +609,11 @@ type
       end;
       JRaiz.Add('Documentos', JArrayDocs);
 
+      JArrayHist := TJSONArray.Create;
+      for i := 0 to FHistorico.Count - 1 do
+        JArrayHist.Add(FHistorico[i]);
+      JRaiz.Add('Historico', JArrayHist);
+
         Arquivo := TStringList.Create;
         try
           Arquivo.Text := JRaiz.AsJSON;
@@ -355,12 +632,13 @@ type
     Arquivo: TStringList;
     Parser: TJSONParser;
     JData: TJSONData;
-    JRaiz, JAtributos: TJSONObject;
-    JArrayItens, JArrayDocs: TJSONArray;
+    JRaiz, JAtributos, JIdentidade: TJSONObject;
+    JArrayItens, JArrayDocs, JArrayCond, JArrayHist: TJSONArray;
     JItem, JDoc: TJSONObject;
     Temp: TCobaia;
     SchemaVersao: Integer;
     i: Integer;
+    CondTemp: TCondicao;
     NomeItem, ImgItem, TituloDoc, ArqDoc: string;
     Larg, Alt, PosX, PosY, CorInt: Integer;
   begin
@@ -394,17 +672,28 @@ type
         raise ECobaiaLoadError.Create('schemaVersion inválido na ficha.');
 
       Temp.FNome := JRaiz.Get('Nome', 'Sem Nome');
-      Temp.FVidaMax := JRaiz.Get('VidaMax', 1);
-      if Temp.FVidaMax < 1 then Temp.FVidaMax := 1;
-      Temp.FVidaAtual := JRaiz.Get('VidaAtual', 1);
-      if Temp.FVidaAtual < 0 then Temp.FVidaAtual := 0;
-      if Temp.FVidaAtual > Temp.FVidaMax then Temp.FVidaAtual := Temp.FVidaMax;
+      Temp.SetVidaMax(JRaiz.Get('VidaMax', 1));
+      Temp.SetVidaAtual(JRaiz.Get('VidaAtual', 1));
+      Temp.SetSanidadeMax(JRaiz.Get('SanMax', 1));
+      Temp.SetSanidadeAtual(JRaiz.Get('SanAtual', 1));
 
-      Temp.FSanidadeMax := JRaiz.Get('SanMax', 1);
-      if Temp.FSanidadeMax < 1 then Temp.FSanidadeMax := 1;
-      Temp.FSanidadeAtual := JRaiz.Get('SanAtual', 1);
-      if Temp.FSanidadeAtual < 0 then Temp.FSanidadeAtual := 0;
-      if Temp.FSanidadeAtual > Temp.FSanidadeMax then Temp.FSanidadeAtual := Temp.FSanidadeMax;
+      if JRaiz.Find('Identidade', JIdentidade) then
+      begin
+        Temp.FJogador := JIdentidade.Get('Jogador', '');
+        Temp.FTendencia := JIdentidade.Get('Tendencia', 'Neutro');
+        Temp.FPotencial := JIdentidade.Get('Potencial', '');
+        Temp.SetCorpo(JIdentidade.Get('Corpo', 0));
+        Temp.SetMovimento(JIdentidade.Get('Movimento', 9));
+        Temp.FAflicoes := JIdentidade.Get('Aflicoes', '');
+        Temp.SetContadorEnlouquecendoSessao(JIdentidade.Get('ContadorEnlouquecendoSessao', 0));
+      end;
+
+      if JRaiz.Find('Condicoes', JArrayCond) then
+      begin
+        for i := 0 to JArrayCond.Count - 1 do
+          if TextoParaCondicao(JArrayCond.Strings[i], CondTemp) then
+            Temp.DefinirCondicao(CondTemp, True);
+      end;
 
       if JRaiz.Find('Atributos', JAtributos) then
       begin
@@ -499,12 +788,26 @@ type
         end;
       end;
 
+      if JRaiz.Find('Historico', JArrayHist) then
+      begin
+        for i := 0 to JArrayHist.Count - 1 do
+          Temp.FHistorico.Add(JArrayHist.Strings[i]);
+      end;
+
       // Commit atômico: só substitui Self depois que tudo foi validado
       FNome := Temp.FNome;
+      FJogador := Temp.FJogador;
+      FTendencia := Temp.FTendencia;
+      FPotencial := Temp.FPotencial;
+      FCorpo := Temp.FCorpo;
+      FMovimento := Temp.FMovimento;
       FVidaAtual := Temp.FVidaAtual;
       FVidaMax := Temp.FVidaMax;
       FSanidadeAtual := Temp.FSanidadeAtual;
       FSanidadeMax := Temp.FSanidadeMax;
+      FCondicoes := Temp.FCondicoes;
+      FAflicoes := Temp.FAflicoes;
+      FContadorEnlouquecendoSessao := Temp.FContadorEnlouquecendoSessao;
 
       Armadura.CON := Temp.Armadura.CON;
       Armadura.PER := Temp.Armadura.PER;
@@ -564,6 +867,8 @@ type
       for i := 0 to Temp.FDocumentos.Count - 1 do
         FDocumentos.Add(Temp.FDocumentos[i]);
       Temp.FDocumentos.Clear;
+
+      FHistorico.Assign(Temp.FHistorico);
     finally
       if Assigned(JData) then JData.Free;
       Temp.Free;
@@ -629,30 +934,200 @@ type
 
   procedure TCobaia.ReceberDano(Qtd: Integer);
   begin
-    FVidaAtual := FVidaAtual - Qtd;
-    if FVidaAtual < 0 then FVidaAtual := 0;
+    if Qtd < 0 then Qtd := 0;
+    SetVidaAtual(FVidaAtual - Qtd);
+  end;
+
+  function TCobaia.AplicarDano(DanoBruto: Integer; Tipo: TTipoDano; const Motivo: string = ''): Integer;
+  var
+    Resistencia, DanoFinal: Integer;
+    Msg: string;
+  begin
+    if DanoBruto < 0 then DanoBruto := 0;
+
+    case Tipo of
+      tdConcussivo: Resistencia := Armadura.CON;
+      tdPerfurante: Resistencia := Armadura.PER;
+      tdCortante: Resistencia := Armadura.COR;
+      tdFisico: Resistencia := Armadura.FIS;
+      tdCerebral: Resistencia := Armadura.CRB;
+      tdIgnoraArmadura: Resistencia := 0;
+    end;
+
+    DanoFinal := DanoBruto - Resistencia;
+    if DanoFinal < 0 then DanoFinal := 0;
+
+    SetVidaAtual(FVidaAtual - DanoFinal);
+
+    if FVidaAtual = 0 then
+    begin
+      if TemCondicao(condEnlouquecido) then
+      begin
+        DefinirCondicao(condMorrendo, False);
+        DefinirCondicao(condMorto, True);
+      end
+      else
+        DefinirCondicao(condMorrendo, True);
+    end;
+
+    Msg := Format('Dano %s: bruto %d - res %d = %d PV (PV: %d/%d)',
+      [TipoDanoParaTexto(Tipo), DanoBruto, Resistencia, DanoFinal, FVidaAtual, FVidaMax]);
+    if Motivo <> '' then Msg := Msg + ' [' + Motivo + ']';
+    RegistrarHistorico(Msg);
+
+    Result := DanoFinal;
   end;
 
   procedure TCobaia.Curar(Qtd: Integer);
   begin
-    FVidaAtual := FVidaAtual + Qtd;
-    if FVidaAtual > FVidaMax then FVidaAtual := FVidaMax;
+    if Qtd < 0 then Qtd := 0;
+    SetVidaAtual(FVidaAtual + Qtd);
   end;
 
-  procedure TCobaia.PerderSanidade(Qtd: Integer; Tipo: TTipoTrauma);
+  procedure TCobaia.AplicarCura(Qtd: Integer; const Motivo: string = '');
+  var
+    Msg: string;
   begin
-    FSanidadeAtual := FSanidadeAtual - Qtd;
-    if FSanidadeAtual < 0 then FSanidadeAtual := 0;
+    if Qtd < 0 then Qtd := 0;
+    SetVidaAtual(FVidaAtual + Qtd);
+    if (FVidaAtual > 0) and TemCondicao(condMorrendo) and not TemCondicao(condMorto) then
+      DefinirCondicao(condMorrendo, False);
+
+    Msg := Format('Cura: +%d PV (PV: %d/%d)', [Qtd, FVidaAtual, FVidaMax]);
+    if Motivo <> '' then Msg := Msg + ' [' + Motivo + ']';
+    RegistrarHistorico(Msg);
+  end;
+
+  procedure TCobaia.PerderSanidade(Qtd: Integer; Tipo: TTipoTrauma; const Motivo: string = '');
+  var
+    Msg: string;
+  begin
+    if Qtd < 0 then Qtd := 0;
+    SetSanidadeAtual(FSanidadeAtual - Qtd);
+
+    if (FSanidadeAtual = 0) and not TemCondicao(condEnlouquecido) then
+    begin
+      if not TemCondicao(condEnlouquecendo) then
+      begin
+        Inc(FContadorEnlouquecendoSessao);
+        if FContadorEnlouquecendoSessao >= 3 then
+        begin
+          DefinirCondicao(condEnlouquecendo, False);
+          DefinirCondicao(condEnlouquecido, True);
+        end
+        else
+          DefinirCondicao(condEnlouquecendo, True);
+      end;
+    end;
+
+    Msg := Format('Perda PS (%s): -%d PS (PS: %d/%d)',
+      [TipoTraumaParaTexto(Tipo), Qtd, FSanidadeAtual, FSanidadeMax]);
+    if Motivo <> '' then Msg := Msg + ' [' + Motivo + ']';
+    RegistrarHistorico(Msg);
+  end;
+
+  procedure TCobaia.RecuperarSanidade(Qtd: Integer; const Motivo: string = '');
+  var
+    Msg: string;
+  begin
+    if Qtd < 0 then Qtd := 0;
+    SetSanidadeAtual(FSanidadeAtual + Qtd);
+    if (FSanidadeAtual > 0) and TemCondicao(condEnlouquecendo) then
+      DefinirCondicao(condEnlouquecendo, False);
+
+    Msg := Format('Recuperação PS: +%d PS (PS: %d/%d)', [Qtd, FSanidadeAtual, FSanidadeMax]);
+    if Motivo <> '' then Msg := Msg + ' [' + Motivo + ']';
+    RegistrarHistorico(Msg);
+  end;
+
+  procedure TCobaia.DefinirCondicao(Cond: TCondicao; Ativa: Boolean);
+  begin
+    if Ativa then
+      Include(FCondicoes, Cond)
+    else
+      Exclude(FCondicoes, Cond);
+  end;
+
+  function TCobaia.TemCondicao(Cond: TCondicao): Boolean;
+  begin
+    Result := Cond in FCondicoes;
   end;
 
   function TCobaia.CalcBom(ValorBase: Integer): Integer;
   begin
+    if ValorBase < 0 then ValorBase := 0;
     Result := ValorBase div 2;
   end;
 
   function TCobaia.CalcExtremo(ValorBase: Integer): Integer;
   begin
+    if ValorBase < 0 then ValorBase := 0;
     Result := ValorBase div 5;
+  end;
+
+  function TCobaia.ClassificarTeste(ValorPericia, Rolagem: Integer): TResultadoTeste;
+  begin
+    if Rolagem <= CalcExtremo(ValorPericia) then
+      Result := rtExtremo
+    else if Rolagem <= CalcBom(ValorPericia) then
+      Result := rtBom
+    else if Rolagem <= ValorPericia then
+      Result := rtNormal
+    else
+      Result := rtFracasso;
+  end;
+
+  function TCobaia.RolarPericia(const NomePericia: string; ValorPericia: Integer; ModDados: Integer = 0): TRolagemRegistro;
+  var
+    QtdDados, i, Escolhido: Integer;
+  begin
+    if ValorPericia < 0 then ValorPericia := 0;
+    QtdDados := 1 + Abs(ModDados);
+
+    Result.NomePericia := NomePericia;
+    Result.ValorAlvo := ValorPericia;
+    Result.BomAlvo := CalcBom(ValorPericia);
+    Result.ExtremoAlvo := CalcExtremo(ValorPericia);
+    Result.ModificadorDados := ModDados;
+    SetLength(Result.DadosRolados, QtdDados);
+
+    for i := 0 to QtdDados - 1 do
+      Result.DadosRolados[i] := Random(100) + 1;
+
+    Escolhido := Result.DadosRolados[0];
+    for i := 1 to QtdDados - 1 do
+    begin
+      if ModDados >= 0 then
+      begin
+        if Result.DadosRolados[i] < Escolhido then
+          Escolhido := Result.DadosRolados[i];
+      end
+      else
+      begin
+        if Result.DadosRolados[i] > Escolhido then
+          Escolhido := Result.DadosRolados[i];
+      end;
+    end;
+
+    Result.DadoEscolhido := Escolhido;
+    Result.Resultado := ClassificarTeste(ValorPericia, Escolhido);
+    RegistrarHistorico(FormatarRolagem(Result));
+  end;
+
+  function TCobaia.FormatarRolagem(const Reg: TRolagemRegistro): string;
+  var
+    i: Integer;
+    ListaDados: string;
+  begin
+    ListaDados := '';
+    for i := 0 to Length(Reg.DadosRolados) - 1 do
+    begin
+      if i > 0 then ListaDados := ListaDados + ', ';
+      ListaDados := ListaDados + IntToStr(Reg.DadosRolados[i]);
+    end;
+    Result := Format('[%s %d/%d/%d] d100(%s) -> %d: %s',
+      [Reg.NomePericia, Reg.ValorAlvo, Reg.BomAlvo, Reg.ExtremoAlvo,
+       ListaDados, Reg.DadoEscolhido, ResultadoTesteParaTexto(Reg.Resultado)]);
   end;
 
   function TCobaia.EspacoLivre(Larg, Alt, X, Y: Integer; ItemIgnorado: TItem): Boolean;
@@ -676,10 +1151,6 @@ type
 
     Result := True;
   end;
-
-
-
-
 
   end.
 
