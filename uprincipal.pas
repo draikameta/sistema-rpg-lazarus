@@ -1221,18 +1221,30 @@ begin
 end;
 
 procedure TForm1.btnCarregarClick(Sender: TObject);
+var
+  i: Integer;
+  Doc: TDocumento;
 begin
 
 if CobaiaPlayer = nil then Exit;
 
 if OpenDialog1.Execute then
 begin
-  CobaiaPlayer.CarregarDeArquivo(OpenDialog1.FileName);
+  try
+    CobaiaPlayer.CarregarDeArquivo(OpenDialog1.FileName);
+  except
+    on E: Exception do
+    begin
+      ShowMessage('Erro ao carregar ficha: ' + E.Message);
+      Exit;
+    end;
+  end;
 
   seVidaMax.Value := CobaiaPlayer.VidaMax;
   seVidaAtual.Value := CobaiaPlayer.VidaAtual;
   seSanMax.Value := CobaiaPlayer.SanidadeMax;
   seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+  AtualizarBarras;
 
     seInteligencia.Value      := CobaiaPlayer.Cog.Inteligencia;
     sePoder.Value             := CobaiaPlayer.Cog.Poder;
@@ -1282,6 +1294,19 @@ begin
     seResFIS.Value := CobaiaPlayer.Armadura.FIS;
     seResCRB.Value := CobaiaPlayer.Armadura.CRB;
 
+  lbDocumentos.Items.Clear;
+  CaminhosDocs.Clear;
+  imgDocumento.Picture.Clear;
+  for i := 0 to CobaiaPlayer.QuantidadeDocumentos - 1 do
+  begin
+    Doc := CobaiaPlayer.ObterDocumento(i);
+    if Doc <> nil then
+    begin
+      lbDocumentos.Items.Add(Doc.Titulo);
+      CaminhosDocs.Add(Doc.CaminhoArquivo);
+    end;
+  end;
+
   StringGrid1.Invalidate;
 
   ShowMessage('Ficha carregada!');
@@ -1305,6 +1330,8 @@ begin
 
     if Partes.Count = 2 then
     begin
+      if CobaiaPlayer <> nil then
+        CobaiaPlayer.AddDocumento(Partes[0], Partes[1]);
 
       lbDocumentos.Items.Add(Partes[0]);
 
@@ -1343,7 +1370,15 @@ procedure TForm1.btnReceberItemClick(Sender: TObject);
         NomeItem := Partes[0];
         Larg := StrToIntDef(Partes[1], 1);
         Alt := StrToIntDef(Partes[2], 1);
-        CorItem := StringToColor(Partes[3]);
+        try
+          CorItem := StringToColor(Partes[3]);
+        except
+          on E: Exception do
+          begin
+            ShowMessage('Cor inválida no código do item ("' + Partes[3] + '"). Use um nome de cor válido (ex: clRed, clBlue).');
+            Exit;
+          end;
+        end;
 
         if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
         begin

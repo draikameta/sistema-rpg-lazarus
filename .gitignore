@@ -5,3 +5,5 @@ lib/
 *.o
 *.or
 *.compiled
+/rpg
+/tests/test_ucore

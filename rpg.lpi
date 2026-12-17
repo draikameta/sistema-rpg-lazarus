@@ -47,11 +47,6 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Ucore"/>
       </Unit>
-      <Unit>
-        <Filename Value="uengine.pas"/>
-        <IsPartOfProject Value="True"/>
-        <UnitName Value="UEngine"/>
-      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
