@@ -235,6 +235,7 @@ type
     cbTipoTrauma: TComboBox;
     btnPerderPS: TButton;
     btnRecuperarPS: TButton;
+    pnlLateralBotoes: TPanel;
     btnNovo: TButton;
 
     pnlRolagem: TPanel;
@@ -728,6 +729,12 @@ begin
 
   Reg := CobaiaPlayer.RolarPericia(Lbl.Caption, Spin.Value, ModDados);
   lbResultadoRolagem.Caption := CobaiaPlayer.FormatarRolagem(Reg);
+  case Reg.Resultado of
+    rtExtremo: lbResultadoRolagem.Font.Color := $0050E080;
+    rtBom: lbResultadoRolagem.Font.Color := $00FFAA40;
+    rtNormal: lbResultadoRolagem.Font.Color := $00EAEAEA;
+    rtFracasso: lbResultadoRolagem.Font.Color := $005050FF;
+  end;
   AtualizarHistoricoUI;
 end;
 

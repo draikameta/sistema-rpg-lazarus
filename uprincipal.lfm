@@ -1,12 +1,14 @@
 object Form1: TForm1
   Left = 145
-  Height = 830
-  Top = 106
-  Width = 1640
-  Caption = 'Form1'
-  ClientHeight = 830
-  ClientWidth = 1640
-  Color = clGray
+  Height = 768
+  Top = 80
+  Width = 1360
+  Caption = 'OVS — O Verdadeiro Sofrimento'
+  ClientHeight = 768
+  ClientWidth = 1360
+  Color = 1447446
+  Constraints.MinHeight = 680
+  Constraints.MinWidth = 1024
   DesignTimePPI = 120
   KeyPreview = True
   Position = poScreenCenter
@@ -16,11 +18,12 @@ object Form1: TForm1
   OnKeyDown = FormKeyDown
   object pnlLateral: TPanel
     Left = 0
-    Height = 830
+    Height = 768
     Top = 0
     Width = 375
     Align = alLeft
-    ClientHeight = 830
+    BevelOuter = bvNone
+    ClientHeight = 768
     ClientWidth = 375
     Color = 1710618
     ParentBackground = False
@@ -28,220 +31,235 @@ object Form1: TForm1
     TabOrder = 0
     OnClick = pnlLateralClick
     object pbVital: TPaintBox
-      Left = 1
-      Height = 150
-      Top = 1
-      Width = 373
+      Left = 0
+      Height = 120
+      Top = 0
+      Width = 375
       Align = alTop
       OnPaint = pbVitalPaint
     end
     object Label1: TLabel
       Left = 10
       Height = 19
-      Top = 180
-      Width = 27
+      Top = 134
+      Width = 36
       Caption = 'Vida'
       Color = clRed
-      Font.Color = clRed
+      Font.Color = 5263615
       Font.Height = 19
+      Font.Style = [fsBold]
       ParentColor = False
       ParentFont = False
     end
     object pbVida: TProgressBar
-      Left = 80
-      Height = 19
-      Top = 180
-      Width = 125
+      Left = 86
+      Height = 18
+      Top = 136
+      Width = 120
       Smooth = True
       TabOrder = 0
     end
     object seVidaAtual: TSpinEdit
-      Left = 210
-      Height = 28
-      Top = 170
-      Width = 62
+      Left = 212
+      Height = 26
+      Top = 130
+      Width = 60
       TabOrder = 1
       OnChange = seVidaAtualChange
     end
     object Label2: TLabel
-      Left = 280
+      Left = 278
       Height = 20
-      Top = 180
+      Top = 134
       Width = 6
       Caption = '/'
+      Font.Color = 14474460
+      ParentFont = False
     end
     object seVidaMax: TSpinEdit
       Left = 290
-      Height = 28
-      Top = 170
-      Width = 62
+      Height = 26
+      Top = 130
+      Width = 60
       TabOrder = 2
       OnChange = seVidaMaxChange
     end
     object Label3: TLabel
       Left = 10
       Height = 19
-      Top = 215
-      Width = 55
+      Top = 170
+      Width = 70
       Caption = 'Sanidade'
       Color = clBlue
-      Font.Color = clBlue
+      Font.Color = 16755280
       Font.Height = 19
+      Font.Style = [fsBold]
       ParentColor = False
       ParentFont = False
     end
     object pbSanidade: TProgressBar
-      Left = 80
-      Height = 19
-      Top = 215
-      Width = 125
+      Left = 86
+      Height = 18
+      Top = 172
+      Width = 120
       Smooth = True
       TabOrder = 3
     end
     object seSanAtual: TSpinEdit
-      Left = 210
-      Height = 28
-      Top = 210
-      Width = 62
+      Left = 212
+      Height = 26
+      Top = 166
+      Width = 60
       TabOrder = 4
       OnChange = seSanAtualChange
     end
     object Label4: TLabel
-      Left = 280
+      Left = 278
       Height = 20
-      Top = 220
+      Top = 170
       Width = 6
       Caption = '/'
+      Font.Color = 14474460
+      ParentFont = False
     end
     object seSanMax: TSpinEdit
       Left = 290
-      Height = 28
-      Top = 210
-      Width = 62
+      Height = 26
+      Top = 166
+      Width = 60
       TabOrder = 5
       OnChange = seSanMaxChange
     end
     object paArmadura: TPanel
       Left = 10
-      Height = 125
-      Top = 259
+      Height = 94
+      Top = 218
       Width = 355
       BevelOuter = bvNone
-      ClientHeight = 125
+      ClientHeight = 94
       ClientWidth = 355
+      Color = 2105376
       ParentBackground = False
+      ParentColor = False
       TabOrder = 6
       object sArmadura: TShape
         Left = 0
-        Height = 125
+        Height = 94
         Top = 0
         Width = 355
         Align = alClient
         Brush.Style = bsClear
+        Pen.Color = 4210752
       end
       object laCON: TLabel
-        Left = 25
+        Left = 24
         Height = 20
-        Top = 40
+        Top = 14
         Width = 31
         Caption = 'CON'
-        Font.Color = clRed
+        Font.Color = 5263615
+        Font.Style = [fsBold]
         ParentFont = False
       end
       object seResCON: TSpinEdit
         Left = 10
-        Height = 28
-        Top = 70
-        Width = 62
+        Height = 26
+        Top = 44
+        Width = 60
         TabOrder = 0
         OnChange = seResCONChange
       end
       object laPER: TLabel
         Left = 300
         Height = 20
-        Top = 40
+        Top = 14
         Width = 25
         Caption = 'PER'
-        Font.Color = clRed
+        Font.Color = 5263615
+        Font.Style = [fsBold]
         ParentFont = False
       end
       object seResPER: TSpinEdit
-        Left = 290
-        Height = 28
-        Top = 70
-        Width = 62
+        Left = 286
+        Height = 26
+        Top = 44
+        Width = 60
         TabOrder = 1
         OnChange = seResPERChange
       end
       object laCOR: TLabel
         Left = 230
         Height = 20
-        Top = 40
+        Top = 14
         Width = 29
         Caption = 'COR'
-        Font.Color = clRed
+        Font.Color = 5263615
+        Font.Style = [fsBold]
         ParentFont = False
       end
       object seResCOR: TSpinEdit
-        Left = 220
-        Height = 28
-        Top = 70
-        Width = 62
+        Left = 217
+        Height = 26
+        Top = 44
+        Width = 60
         TabOrder = 2
         OnChange = seResCORChange
       end
       object laFIS: TLabel
-        Left = 170
+        Left = 166
         Height = 20
-        Top = 40
+        Top = 14
         Width = 19
         Caption = 'FIS'
-        Font.Color = clRed
+        Font.Color = 5263615
+        Font.Style = [fsBold]
         ParentFont = False
       end
       object seResFIS: TSpinEdit
-        Left = 150
-        Height = 28
-        Top = 70
-        Width = 62
+        Left = 148
+        Height = 26
+        Top = 44
+        Width = 60
         TabOrder = 3
         OnChange = seResFISChange
       end
       object laCRB: TLabel
-        Left = 100
+        Left = 96
         Height = 20
-        Top = 40
+        Top = 14
         Width = 27
         Caption = 'CRB'
-        Font.Color = clRed
+        Font.Color = 5263615
+        Font.Style = [fsBold]
         ParentFont = False
       end
       object seResCRB: TSpinEdit
-        Left = 80
-        Height = 28
-        Top = 70
-        Width = 62
+        Left = 79
+        Height = 26
+        Top = 44
+        Width = 60
         TabOrder = 4
         OnChange = seResCRBChange
       end
     end
     object laArmaduras: TLabel
-      Left = 20
-      Height = 20
-      Top = 240
-      Width = 72
+      Left = 14
+      Height = 18
+      Top = 198
+      Width = 82
       Caption = 'Armaduras'
-      Font.Color = clRed
+      Font.Color = 5263615
+      Font.Style = [fsBold]
       ParentFont = False
-      Transparent = False
+      Transparent = True
     end
     object gbIdentidade: TGroupBox
       Left = 10
-      Height = 185
-      Top = 392
+      Height = 166
+      Top = 320
       Width = 355
       Caption = 'Identidade'
-      ClientHeight = 165
+      ClientHeight = 146
       ClientWidth = 351
       Font.Color = clWhite
       ParentFont = False
@@ -249,7 +267,7 @@ object Form1: TForm1
       object laNome: TLabel
         Left = 8
         Height = 18
-        Top = 8
+        Top = 6
         Width = 40
         Caption = 'Nome:'
         Font.Color = clWhite
@@ -257,8 +275,8 @@ object Form1: TForm1
       end
       object edNome: TEdit
         Left = 68
-        Height = 26
-        Top = 4
+        Height = 25
+        Top = 2
         Width = 270
         Font.Color = clBlack
         ParentFont = False
@@ -268,7 +286,7 @@ object Form1: TForm1
       object laJogador: TLabel
         Left = 8
         Height = 18
-        Top = 40
+        Top = 36
         Width = 50
         Caption = 'Jogador:'
         Font.Color = clWhite
@@ -276,8 +294,8 @@ object Form1: TForm1
       end
       object edJogador: TEdit
         Left = 68
-        Height = 26
-        Top = 36
+        Height = 25
+        Top = 32
         Width = 120
         Font.Color = clBlack
         ParentFont = False
@@ -287,7 +305,7 @@ object Form1: TForm1
       object laTendencia: TLabel
         Left = 196
         Height = 18
-        Top = 40
+        Top = 36
         Width = 34
         Caption = 'Tend:'
         Font.Color = clWhite
@@ -295,8 +313,8 @@ object Form1: TForm1
       end
       object cbTendencia: TComboBox
         Left = 234
-        Height = 26
-        Top = 36
+        Height = 25
+        Top = 32
         Width = 104
         Font.Color = clBlack
         ItemHeight = 18
@@ -316,7 +334,7 @@ object Form1: TForm1
       object laPotencial: TLabel
         Left = 8
         Height = 18
-        Top = 74
+        Top = 68
         Width = 58
         Caption = 'Potencial:'
         Font.Color = clWhite
@@ -324,8 +342,8 @@ object Form1: TForm1
       end
       object edPotencial: TEdit
         Left = 72
-        Height = 26
-        Top = 70
+        Height = 25
+        Top = 64
         Width = 266
         Font.Color = clBlack
         ParentFont = False
@@ -335,7 +353,7 @@ object Form1: TForm1
       object laCorpo: TLabel
         Left = 8
         Height = 18
-        Top = 112
+        Top = 102
         Width = 42
         Caption = 'Corpo:'
         Font.Color = clWhite
@@ -343,8 +361,8 @@ object Form1: TForm1
       end
       object seCorpo: TSpinEdit
         Left = 68
-        Height = 26
-        Top = 108
+        Height = 25
+        Top = 98
         Width = 62
         Font.Color = clBlack
         MaxValue = 3
@@ -356,7 +374,7 @@ object Form1: TForm1
       object laMovimento: TLabel
         Left = 156
         Height = 18
-        Top = 112
+        Top = 102
         Width = 68
         Caption = 'Mov (m):'
         Font.Color = clWhite
@@ -364,8 +382,8 @@ object Form1: TForm1
       end
       object seMovimento: TSpinEdit
         Left = 234
-        Height = 26
-        Top = 108
+        Height = 25
+        Top = 98
         Width = 62
         Font.Color = clBlack
         MaxValue = 50
@@ -377,11 +395,11 @@ object Form1: TForm1
     end
     object gbCombate: TGroupBox
       Left = 10
-      Height = 185
-      Top = 585
+      Height = 166
+      Top = 492
       Width = 355
       Caption = 'Dano, Cura e Sanidade'
-      ClientHeight = 165
+      ClientHeight = 146
       ClientWidth = 351
       Font.Color = clWhite
       ParentFont = False
@@ -389,7 +407,7 @@ object Form1: TForm1
       object laDano: TLabel
         Left = 8
         Height = 18
-        Top = 12
+        Top = 10
         Width = 34
         Caption = 'PV:'
         Font.Color = clWhite
@@ -397,8 +415,8 @@ object Form1: TForm1
       end
       object seQtdDano: TSpinEdit
         Left = 46
-        Height = 26
-        Top = 8
+        Height = 25
+        Top = 6
         Width = 58
         Font.Color = clBlack
         MaxValue = 999
@@ -408,8 +426,8 @@ object Form1: TForm1
       end
       object cbTipoDano: TComboBox
         Left = 110
-        Height = 26
-        Top = 8
+        Height = 25
+        Top = 6
         Width = 228
         Font.Color = clBlack
         ItemHeight = 18
@@ -429,8 +447,8 @@ object Form1: TForm1
       end
       object btnAplicarDano: TButton
         Left = 46
-        Height = 28
-        Top = 42
+        Height = 27
+        Top = 38
         Width = 140
         Caption = 'Aplicar Dano'
         TabOrder = 2
@@ -438,8 +456,8 @@ object Form1: TForm1
       end
       object btnCurarPV: TButton
         Left = 198
-        Height = 28
-        Top = 42
+        Height = 27
+        Top = 38
         Width = 140
         Caption = 'Curar PV'
         TabOrder = 3
@@ -448,7 +466,7 @@ object Form1: TForm1
       object laSanDelta: TLabel
         Left = 8
         Height = 18
-        Top = 88
+        Top = 78
         Width = 34
         Caption = 'PS:'
         Font.Color = clWhite
@@ -456,8 +474,8 @@ object Form1: TForm1
       end
       object seQtdSan: TSpinEdit
         Left = 46
-        Height = 26
-        Top = 84
+        Height = 25
+        Top = 74
         Width = 58
         Font.Color = clBlack
         MaxValue = 999
@@ -467,8 +485,8 @@ object Form1: TForm1
       end
       object cbTipoTrauma: TComboBox
         Left = 110
-        Height = 26
-        Top = 84
+        Height = 25
+        Top = 74
         Width = 228
         Font.Color = clBlack
         ItemHeight = 18
@@ -485,8 +503,8 @@ object Form1: TForm1
       end
       object btnPerderPS: TButton
         Left = 46
-        Height = 28
-        Top = 118
+        Height = 27
+        Top = 106
         Width = 140
         Caption = '- Sanidade (PS)'
         TabOrder = 6
@@ -494,47 +512,61 @@ object Form1: TForm1
       end
       object btnRecuperarPS: TButton
         Left = 198
-        Height = 28
-        Top = 118
+        Height = 27
+        Top = 106
         Width = 140
         Caption = '+ Sanidade (PS)'
         TabOrder = 7
         OnClick = btnRecuperarPSClick
       end
     end
-    object btnSalvar: TButton
-      Left = 14
-      Height = 31
-      Top = 784
-      Width = 94
-      Caption = 'Salvar'
-      TabOrder = 7
-      OnClick = btnSalvarClick
-    end
-    object btnCarregar: TButton
-      Left = 116
-      Height = 31
-      Top = 784
-      Width = 94
-      Caption = 'Carregar'
-      TabOrder = 8
-      OnClick = btnCarregarClick
-    end
-    object btnNovo: TButton
-      Left = 218
-      Height = 31
-      Top = 784
-      Width = 142
-      Caption = 'Novo Personagem'
+    object pnlLateralBotoes: TPanel
+      Left = 0
+      Height = 48
+      Top = 720
+      Width = 375
+      Align = alBottom
+      BevelOuter = bvNone
+      ClientHeight = 48
+      ClientWidth = 375
+      Color = 1315860
+      ParentBackground = False
+      ParentColor = False
       TabOrder = 11
-      OnClick = btnNovoClick
+      object btnSalvar: TButton
+        Left = 10
+        Height = 32
+        Top = 8
+        Width = 94
+        Caption = 'Salvar'
+        TabOrder = 0
+        OnClick = btnSalvarClick
+      end
+      object btnCarregar: TButton
+        Left = 112
+        Height = 32
+        Top = 8
+        Width = 94
+        Caption = 'Carregar'
+        TabOrder = 1
+        OnClick = btnCarregarClick
+      end
+      object btnNovo: TButton
+        Left = 214
+        Height = 32
+        Top = 8
+        Width = 148
+        Caption = 'Novo Personagem'
+        TabOrder = 2
+        OnClick = btnNovoClick
+      end
     end
   end
   object PageControl1: TPageControl
     Left = 375
-    Height = 830
+    Height = 768
     Top = 0
-    Width = 1265
+    Width = 985
     ActivePage = tsPericias
     Align = alClient
     TabIndex = 0
@@ -542,16 +574,20 @@ object Form1: TForm1
     OnChange = PageControl1Change
     object tsPericias: TTabSheet
       Caption = 'Perícias'
-      ClientHeight = 797
-      ClientWidth = 1257
+      ClientHeight = 735
+      ClientWidth = 977
       object pnlRolagem: TPanel
         Left = 0
         Height = 46
         Top = 0
-        Width = 1257
+        Width = 977
         Align = alTop
+        BevelOuter = bvNone
         ClientHeight = 46
-        ClientWidth = 1257
+        ClientWidth = 977
+        Color = 2105376
+        ParentBackground = False
+        ParentColor = False
         TabOrder = 1
         object laDicaRolagem: TLabel
           Left = 12
@@ -559,12 +595,15 @@ object Form1: TForm1
           Top = 14
           Width = 310
           Caption = 'Clique no nome de qualquer perícia para rolar 1d100:'
+          Font.Color = 15132390
+          ParentFont = False
         end
         object cbModRolagem: TComboBox
           Left = 340
           Height = 26
           Top = 10
-          Width = 220
+          Width = 215
+          Font.Color = clBlack
           ItemHeight = 18
           ItemIndex = 0
           Items.Strings = (
@@ -573,31 +612,37 @@ object Form1: TForm1
             'Desvantagem (2d100 pior)'
             '2x Desvantagem (3d100 pior)'
           )
+          ParentFont = False
           Style = csDropDownList
           TabOrder = 0
           Text = 'Normal (1d100)'
         end
         object lbResultadoRolagem: TLabel
-          Left = 580
+          Left = 570
           Height = 20
           Top = 13
-          Width = 200
+          Width = 395
+          Anchors = [akTop, akLeft, akRight]
+          AutoSize = False
           Caption = 'Última rolagem: nenhuma'
+          Font.Color = 15132390
           Font.Style = [fsBold]
           ParentFont = False
         end
       end
       object ScrollBox1: TScrollBox
         Left = 0
-        Height = 751
+        Height = 689
         Top = 46
-        Width = 1257
+        Width = 977
         HorzScrollBar.Page = 1232
         VertScrollBar.Page = 772
         Align = alClient
-        ClientHeight = 772
-        ClientWidth = 1232
+        ClientHeight = 685
+        ClientWidth = 973
+        Color = 1842204
         ParentBackground = False
+        ParentColor = False
         TabOrder = 0
         object gbCognicao: TGroupBox
           Left = 0
@@ -1971,16 +2016,18 @@ object Form1: TForm1
     end
     object tsInventario: TTabSheet
       Caption = 'Inventário'
-      ClientHeight = 797
-      ClientWidth = 1257
+      ClientHeight = 735
+      ClientWidth = 977
       object StringGrid1: TStringGrid
         Left = 0
-        Height = 797
+        Height = 735
         Top = 0
-        Width = 737
+        Width = 487
         Align = alClient
+        Color = 1579032
         DefaultColWidth = 62
         DefaultRowHeight = 62
+        FixedColor = 2368548
         FixedCols = 0
         FixedRows = 0
         RowCount = 10
@@ -1993,45 +2040,53 @@ object Form1: TForm1
         OnMouseUp = StringGrid1MouseUp
       end
       object pnlDetalhesItem: TPanel
-        Left = 737
-        Height = 797
+        Left = 487
+        Height = 735
         Top = 0
-        Width = 520
+        Width = 490
         Align = alRight
         BevelOuter = bvLowered
-        ClientHeight = 797
-        ClientWidth = 520
+        ClientHeight = 735
+        ClientWidth = 490
+        Color = 1973790
+        Font.Color = 15132390
+        ParentBackground = False
+        ParentColor = False
+        ParentFont = False
         TabOrder = 2
         object gbDetalhesItem: TGroupBox
-          Left = 14
-          Height = 520
-          Top = 14
-          Width = 492
+          Left = 12
+          Height = 500
+          Top = 12
+          Width = 466
           Caption = 'Item Selecionado (clique em um item na grade)'
-          ClientHeight = 500
-          ClientWidth = 488
+          ClientHeight = 480
+          ClientWidth = 462
+          Font.Color = 15132390
+          ParentFont = False
           TabOrder = 0
           object laItemNome: TLabel
             Left = 12
             Height = 20
-            Top = 14
+            Top = 12
             Width = 200
             Caption = 'Nenhum item selecionado'
+            Font.Color = 15132390
             Font.Style = [fsBold]
             ParentFont = False
           end
           object laItemTamanho: TLabel
             Left = 12
             Height = 18
-            Top = 42
+            Top = 38
             Width = 120
             Caption = 'Tamanho: -'
           end
           object chkItemEquipado: TCheckBox
-            Left = 250
+            Left = 240
             Height = 22
-            Top = 40
-            Width = 140
+            Top = 36
+            Width = 150
             Caption = 'Equipado / Em mãos'
             TabOrder = 0
             OnChange = chkItemEquipadoChange
@@ -2039,71 +2094,83 @@ object Form1: TForm1
           object laItemQtd: TLabel
             Left = 12
             Height = 18
-            Top = 80
+            Top = 74
             Width = 80
             Caption = 'Quantidade:'
           end
           object seItemQtd: TSpinEdit
-            Left = 105
+            Left = 102
             Height = 26
-            Top = 76
-            Width = 68
+            Top = 70
+            Width = 65
+            Font.Color = clBlack
             MaxValue = 999
+            ParentFont = False
             TabOrder = 1
             OnChange = seItemQtdChange
           end
           object laItemMun: TLabel
-            Left = 190
+            Left = 182
             Height = 18
-            Top = 80
-            Width = 95
+            Top = 74
+            Width = 100
             Caption = 'Munição (At/Mx):'
           end
           object seItemMunAtual: TSpinEdit
-            Left = 305
+            Left = 294
             Height = 26
-            Top = 76
+            Top = 70
             Width = 65
+            Font.Color = clBlack
             MaxValue = 999
+            ParentFont = False
             TabOrder = 2
             OnChange = seItemMunAtualChange
           end
           object seItemMunMax: TSpinEdit
-            Left = 382
+            Left = 368
             Height = 26
-            Top = 76
+            Top = 70
             Width = 65
+            Font.Color = clBlack
             MaxValue = 999
+            ParentFont = False
             TabOrder = 3
             OnChange = seItemMunMaxChange
           end
           object laItemImg: TLabel
             Left = 12
             Height = 18
-            Top = 120
+            Top = 112
             Width = 120
             Caption = 'Imagem (assets/itens/):'
           end
           object edItemImg: TEdit
             Left = 12
             Height = 26
-            Top = 142
-            Width = 460
+            Top = 134
+            Width = 434
+            Color = 2368548
+            Font.Color = 15790320
+            ParentFont = False
             TabOrder = 4
             OnChange = edItemImgChange
           end
           object laItemDesc: TLabel
             Left = 12
             Height = 18
-            Top = 182
+            Top = 172
             Width = 70
             Caption = 'Descrição:'
           end
           object mmItemDesc: TMemo
             Left = 12
-            Height = 160
-            Top = 204
-            Width = 460
+            Height = 150
+            Top = 194
+            Width = 434
+            Color = 2368548
+            Font.Color = 15790320
+            ParentFont = False
             ScrollBars = ssVertical
             TabOrder = 5
             OnChange = mmItemDescChange
@@ -2111,26 +2178,26 @@ object Form1: TForm1
           object btnUsarItem: TButton
             Left = 12
             Height = 32
-            Top = 384
-            Width = 145
+            Top = 360
+            Width = 138
             Caption = 'Usar / Consumir'
             TabOrder = 6
             OnClick = btnUsarItemClick
           end
           object btnRecarregarItem: TButton
-            Left = 169
+            Left = 160
             Height = 32
-            Top = 384
-            Width = 145
+            Top = 360
+            Width = 138
             Caption = 'Recarregar Munição'
             TabOrder = 7
             OnClick = btnRecarregarItemClick
           end
           object btnDescartarSel: TButton
-            Left = 326
+            Left = 308
             Height = 32
-            Top = 384
-            Width = 145
+            Top = 360
+            Width = 138
             Caption = 'Descartar Item'
             TabOrder = 8
             OnClick = btnDescartarSelClick
@@ -2138,24 +2205,27 @@ object Form1: TForm1
           object lbItemFeedback: TLabel
             Left = 12
             Height = 18
-            Top = 432
-            Width = 450
+            Top = 412
+            Width = 434
+            AutoSize = False
             Caption = 'Dica: arraste para mover; R ou Espaço enquanto segura para girar.'
           end
         end
         object gbAcoesMedicas: TGroupBox
-          Left = 14
-          Height = 140
-          Top = 548
-          Width = 492
+          Left = 12
+          Height = 134
+          Top = 524
+          Width = 466
           Caption = 'Primeiros Socorros (OVS)'
-          ClientHeight = 120
-          ClientWidth = 488
+          ClientHeight = 114
+          ClientWidth = 462
+          Font.Color = 15132390
+          ParentFont = False
           TabOrder = 1
           object btnTorniquete: TButton
             Left = 12
             Height = 34
-            Top = 16
+            Top = 14
             Width = 340
             Caption = 'Torniquete Improvisado (-1 COR, remove Sangrando)'
             TabOrder = 0
@@ -2164,18 +2234,19 @@ object Form1: TForm1
           object laTorniqueteDica: TLabel
             Left = 12
             Height = 36
-            Top = 60
-            Width = 460
+            Top = 56
+            Width = 434
             Caption = 'Rasga a roupa para estancar sangramento (custa -1 de Armadura Cortante até o fim da cena; requer COR >= 1).'
             WordWrap = True
           end
         end
       end
       object btnReceberItem: TButton
-        Left = 60
-        Height = 31
-        Top = 754
-        Width = 130
+        Left = 16
+        Height = 32
+        Top = 690
+        Width = 145
+        Anchors = [akLeft, akBottom]
         Caption = 'Receber Item'
         TabOrder = 1
         OnClick = btnReceberItemClick
@@ -2183,37 +2254,45 @@ object Form1: TForm1
     end
     object tsDocumentos: TTabSheet
       Caption = 'Documentos/Anotações'
-      ClientHeight = 797
-      ClientWidth = 1257
+      ClientHeight = 735
+      ClientWidth = 977
       object lbDocumentos: TListBox
         Left = 0
-        Height = 797
+        Height = 735
         Top = 0
-        Width = 300
+        Width = 260
         Align = alLeft
+        Color = 1710618
+        Font.Color = 15132390
         ItemHeight = 0
+        ParentFont = False
         TabOrder = 0
         OnClick = lbDocumentosClick
       end
       object imgDocumento: TImage
-        Left = 300
-        Height = 797
+        Left = 260
+        Height = 735
         Top = 0
-        Width = 537
+        Width = 337
         Align = alClient
         Center = True
         Proportional = True
         Stretch = True
       end
       object pnlAnotacoes: TPanel
-        Left = 837
-        Height = 797
+        Left = 597
+        Height = 735
         Top = 0
-        Width = 420
+        Width = 380
         Align = alRight
         BevelOuter = bvLowered
-        ClientHeight = 797
-        ClientWidth = 420
+        ClientHeight = 735
+        ClientWidth = 380
+        Color = 1973790
+        Font.Color = 15132390
+        ParentBackground = False
+        ParentColor = False
+        ParentFont = False
         TabOrder = 2
         object laAnotacoes: TLabel
           Left = 12
@@ -2226,9 +2305,13 @@ object Form1: TForm1
         end
         object mmAnotacoes: TMemo
           Left = 12
-          Height = 350
+          Height = 310
           Top = 36
-          Width = 396
+          Width = 356
+          Anchors = [akTop, akLeft, akRight]
+          Color = 2368548
+          Font.Color = 15790320
+          ParentFont = False
           ScrollBars = ssVertical
           TabOrder = 0
           OnChange = mmAnotacoesChange
@@ -2236,7 +2319,7 @@ object Form1: TForm1
         object laDiario: TLabel
           Left = 12
           Height = 18
-          Top = 400
+          Top = 360
           Width = 180
           Caption = 'Diário do Personagem:'
           Font.Style = [fsBold]
@@ -2244,19 +2327,24 @@ object Form1: TForm1
         end
         object mmDiario: TMemo
           Left = 12
-          Height = 365
-          Top = 424
-          Width = 396
+          Height = 335
+          Top = 384
+          Width = 356
+          Anchors = [akTop, akLeft, akRight, akBottom]
+          Color = 2368548
+          Font.Color = 15790320
+          ParentFont = False
           ScrollBars = ssVertical
           TabOrder = 1
           OnChange = mmDiarioChange
         end
       end
       object btnReceberDoc: TButton
-        Left = 60
-        Height = 31
-        Top = 750
+        Left = 40
+        Height = 32
+        Top = 690
         Width = 175
+        Anchors = [akLeft, akBottom]
         Caption = 'Carregar Documento'
         TabOrder = 1
         OnClick = btnReceberDocClick
@@ -2264,21 +2352,22 @@ object Form1: TForm1
     end
     object tsEstado: TTabSheet
       Caption = 'Estado & Histórico'
-      ClientHeight = 797
-      ClientWidth = 1257
+      ClientHeight = 735
+      ClientWidth = 977
       object gbCondicoes: TGroupBox
-        Left = 16
-        Height = 250
-        Top = 16
-        Width = 1220
+        Left = 0
+        Height = 230
+        Top = 0
+        Width = 977
+        Align = alTop
         Caption = 'Condições, Enlouquecimento e Aflições'
-        ClientHeight = 230
-        ClientWidth = 1216
+        ClientHeight = 210
+        ClientWidth = 973
         TabOrder = 0
         object chkIncauto: TCheckBox
           Left = 16
           Height = 22
-          Top = 16
+          Top = 14
           Width = 80
           Caption = 'Incauto'
           TabOrder = 0
@@ -2287,7 +2376,7 @@ object Form1: TForm1
         object chkAflito: TCheckBox
           Left = 180
           Height = 22
-          Top = 16
+          Top = 14
           Width = 70
           Caption = 'Aflito'
           TabOrder = 1
@@ -2296,7 +2385,7 @@ object Form1: TForm1
         object chkEnlouquecendo: TCheckBox
           Left = 340
           Height = 22
-          Top = 16
+          Top = 14
           Width = 130
           Caption = 'Enlouquecendo'
           TabOrder = 2
@@ -2305,7 +2394,7 @@ object Form1: TForm1
         object chkEnlouquecido: TCheckBox
           Left = 520
           Height = 22
-          Top = 16
+          Top = 14
           Width = 120
           Caption = 'Enlouquecido'
           TabOrder = 3
@@ -2314,7 +2403,7 @@ object Form1: TForm1
         object chkMorrendo: TCheckBox
           Left = 700
           Height = 22
-          Top = 16
+          Top = 14
           Width = 100
           Caption = 'Morrendo'
           TabOrder = 4
@@ -2323,7 +2412,7 @@ object Form1: TForm1
         object chkMorto: TCheckBox
           Left = 16
           Height = 22
-          Top = 52
+          Top = 48
           Width = 70
           Caption = 'Morto'
           TabOrder = 5
@@ -2332,7 +2421,7 @@ object Form1: TForm1
         object chkAgarrado: TCheckBox
           Left = 180
           Height = 22
-          Top = 52
+          Top = 48
           Width = 90
           Caption = 'Agarrado'
           TabOrder = 6
@@ -2341,7 +2430,7 @@ object Form1: TForm1
         object chkSufocado: TCheckBox
           Left = 340
           Height = 22
-          Top = 52
+          Top = 48
           Width = 90
           Caption = 'Sufocado'
           TabOrder = 7
@@ -2350,7 +2439,7 @@ object Form1: TForm1
         object chkDerrubado: TCheckBox
           Left = 520
           Height = 22
-          Top = 52
+          Top = 48
           Width = 100
           Caption = 'Derrubado'
           TabOrder = 8
@@ -2359,7 +2448,7 @@ object Form1: TForm1
         object chkSangrando: TCheckBox
           Left = 700
           Height = 22
-          Top = 52
+          Top = 48
           Width = 100
           Caption = 'Sangrando'
           TabOrder = 9
@@ -2368,14 +2457,14 @@ object Form1: TForm1
         object laEnlouquecendoCount: TLabel
           Left = 16
           Height = 18
-          Top = 100
+          Top = 92
           Width = 220
           Caption = 'Vezes Enlouquecendo na sessão (3ª = automático):'
         end
         object seEnlouquecendoSessao: TSpinEdit
           Left = 330
           Height = 26
-          Top = 96
+          Top = 88
           Width = 65
           MaxValue = 10
           TabOrder = 10
@@ -2384,42 +2473,52 @@ object Form1: TForm1
         object laAflicoes: TLabel
           Left = 16
           Height = 18
-          Top = 144
+          Top = 132
           Width = 150
           Caption = 'Aflições Permanentes:'
         end
         object edAflicoes: TEdit
           Left = 16
           Height = 26
-          Top = 168
-          Width = 1180
+          Top = 156
+          Width = 940
+          Anchors = [akTop, akLeft, akRight]
+          Color = 2368548
+          Font.Color = 15790320
+          ParentFont = False
           TabOrder = 11
           OnChange = edAflicoesChange
         end
       end
       object gbHistorico: TGroupBox
-        Left = 16
-        Height = 495
-        Top = 280
-        Width = 1220
+        Left = 0
+        Height = 505
+        Top = 230
+        Width = 977
+        Align = alClient
         Caption = 'Histórico de Rolagens, Dano e Sanidade'
-        ClientHeight = 475
-        ClientWidth = 1216
+        ClientHeight = 485
+        ClientWidth = 973
         TabOrder = 1
         object mmHistorico: TMemo
-          Left = 12
-          Height = 420
-          Top = 8
-          Width = 1190
+          Left = 0
+          Height = 447
+          Top = 0
+          Width = 973
+          Align = alClient
+          Color = 1579032
+          Font.Color = 14474460
+          ParentFont = False
           ReadOnly = True
           ScrollBars = ssVertical
           TabOrder = 0
         end
         object btnLimparHistorico: TButton
-          Left = 12
-          Height = 30
-          Top = 436
-          Width = 150
+          Left = 0
+          Height = 38
+          Top = 447
+          Width = 973
+          Align = alBottom
           Caption = 'Limpar Histórico'
           TabOrder = 1
           OnClick = btnLimparHistoricoClick
