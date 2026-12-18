@@ -36,6 +36,16 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="upersonagens_data"/>
       </Unit>
+      <Unit>
+        <Filename Value="../utemas_personagem.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="utemas_personagem"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../ucloud.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ucloud"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

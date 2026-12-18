@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo, upersonagens_data;
+  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud;
 
 var
   Passos, Falhas: Integer;
@@ -778,6 +778,127 @@ begin
   end;
 end;
 
+procedure TestEtapa4TemasECloud;
+var
+  Cat: TGerenciadorCatalogoMesa;
+  Tpl: TPersonagemTemplate;
+  Tema: TTemaPersonagemOVS;
+  Atm: TAtmosferaPersonagem;
+  P: TParticulaAtmosfera;
+  C: TCobaia;
+  JsonStr, Cod1, Cod2, Html: string;
+  JData, JCod: TJSONData;
+  Resumo: TCloudFichaResumo;
+  CodItem: TCloudCodigoItem;
+  Cfg: TFirebaseConfigOVS;
+  i, k: Integer;
+begin
+  WriteLn('Running TestEtapa4TemasECloud...');
+
+  Tema := ObterTemaPersonagem('', '');
+  AssertTrue(Tema.Efeito = efNenhum, 'Tema padrao Efugio usa efNenhum');
+
+  AssertTrue(ObterTemaPersonagem('katya-ivanev', '').Efeito = efNeve, 'Katya usa efNeve');
+  AssertTrue(ObterTemaPersonagem('alan-batista', '').Efeito = efBolhasAlquimia, 'Alan usa efBolhasAlquimia');
+  AssertTrue(ObterTemaPersonagem('bento-bismark', '').Efeito = efBrasasSagradas, 'Bento usa efBrasasSagradas');
+  AssertTrue(ObterTemaPersonagem('daisuke-satou', 'Ira').Efeito = efPetalaSangue, 'Daisuke Ira usa efPetalaSangue');
+  AssertTrue(ObterTemaPersonagem('daisuke-satou', 'Redenção').Efeito = efPetalaSakura, 'Daisuke Redencao usa efPetalaSakura');
+
+  Cat := TGerenciadorCatalogoMesa.Create;
+  try
+    PopularCatalogoEfugio(Cat);
+    AssertEqInt(15, Cat.QuantidadeTemplates, 'Catalogo oficial possui 15 personagens');
+    for i := 0 to Cat.QuantidadeTemplates - 1 do
+    begin
+      Tpl := Cat.ObterTemplate(i);
+      Tema := ObterTemaPersonagem(Tpl.Id, '');
+      AssertTrue(Tema.NomeTema <> '', 'Tema possui nome para ' + Tpl.Id);
+      AssertTrue(Tema.Efeito <> efNenhum, 'Tema possui efeito proprio para ' + Tpl.Id);
+    end;
+  finally
+    Cat.Free;
+  end;
+
+  Atm := TAtmosferaPersonagem.Create;
+  try
+    Atm.Configurar(ObterTemaPersonagem('katya-ivanev', ''));
+    for k := 1 to 10 do
+      Atm.Avancar(0.05);
+    AssertTrue(Atm.ContarParticulas > 0, 'Atmosfera gera particulas apos configuracao');
+    for k := 0 to Atm.ContarParticulas - 1 do
+    begin
+      P := Atm.ObterParticula(k);
+      AssertTrue((P.X >= 0.0) and (P.X <= 1.0) and (P.Y >= 0.0) and (P.Y <= 1.0),
+        'Particula dentro dos limites normalizados [0..1]');
+    end;
+  finally
+    Atm.Free;
+  end;
+
+  Cod1 := GerarCodigoAleatorioOVS;
+  Cod2 := GerarCodigoAleatorioOVS;
+  AssertTrue(Pos('OVS-', Cod1) = 1, 'Codigo aleatorio comeca com OVS-');
+  AssertEqInt(13, Length(Cod1), 'Codigo aleatorio possui 13 caracteres (OVS-XXXX-XXXX)');
+  AssertTrue(Cod1 <> Cod2, 'Codigos gerados em sequencia nao se repetem');
+
+  C := TCobaia.Create('Katya Demo', 12, 16);
+  try
+    C.PersonagemId := 'katya-ivanev';
+    C.DefinirRetratoOverride('/tmp/katya_ferida.png', 'Ferido');
+    JsonStr := CodificarFichaParaFirestoreJSON('mesa-demo', 'uid-demo', '', 'Mestre',
+      '2026-12-18T18:00:00Z', '2026-12-18T18:00:00Z', C);
+    JData := GetJSON(JsonStr);
+    try
+      AssertTrue((JData <> nil) and (JData is TJSONObject), 'Ficha codificada gera JSON objeto valido');
+      AssertTrue(DecodificarFichaResumoFirestore(TJSONObject(JData), Resumo),
+        'DecodificarFichaResumoFirestore decodifica payload gerado');
+      AssertEqStr('Katya Demo', Resumo.Nome, 'Roundtrip cloud preserva Nome');
+      AssertEqStr('katya-ivanev', Resumo.PersonagemId, 'Roundtrip cloud preserva PersonagemId');
+      AssertEqInt(12, Resumo.VidaAtual, 'Roundtrip cloud preserva VidaAtual');
+      AssertEqInt(12, Resumo.VidaMax, 'Roundtrip cloud preserva VidaMax');
+      AssertEqInt(16, Resumo.SanidadeMax, 'Roundtrip cloud preserva SanidadeMax');
+      AssertEqInt(1, Resumo.RetratoRevisao, 'Roundtrip cloud preserva RetratoRevisao');
+      AssertEqStr('Ferido', Resumo.RetratoEstado, 'Roundtrip cloud preserva RetratoEstado');
+    finally
+      JData.Free;
+    end;
+  finally
+    C.Free;
+  end;
+
+  JCod := GetJSON(
+    '{"name":"projects/p/databases/d/documents/mesas/m1/codigos_itens/OVS-TEST-9999",' +
+    '"updateTime":"2026-12-18T18:00:00Z",' +
+    '"fields":{"codigo":{"stringValue":"OVS-TEST-9999"},"mesaId":{"stringValue":"m1"},' +
+    '"nomeItem":{"stringValue":"Rifle Tatico"},"largura":{"integerValue":"4"},' +
+    '"altura":{"integerValue":"1"},"cor":{"integerValue":"65280"},' +
+    '"imagemArquivo":{"stringValue":"assets/itens/rifle.png"},"descricao":{"stringValue":"Precisao"},' +
+    '"quantidade":{"integerValue":"1"},"municaoAtual":{"integerValue":"20"},' +
+    '"municaoMax":{"integerValue":"30"},"resgatado":{"booleanValue":false}}}');
+  try
+    AssertTrue(DecodificarCodigoItemFirestore(TJSONObject(JCod), CodItem),
+      'DecodificarCodigoItemFirestore decodifica payload valido');
+    AssertEqStr('OVS-TEST-9999', CodItem.Codigo, 'Codigo decodificado corretamente');
+    AssertEqStr('Rifle Tatico', CodItem.NomeItem, 'NomeItem decodificado');
+    AssertEqInt(4, CodItem.Largura, 'Largura decodificada');
+    AssertEqInt(1, CodItem.Altura, 'Altura decodificada');
+    AssertTrue(not CodItem.Resgatado, 'Resgatado False decodificado');
+  finally
+    JCod.Free;
+  end;
+
+  Cfg := Default(TFirebaseConfigOVS);
+  Cfg.ApiKey := 'AIzaTestKey123';
+  Cfg.AuthDomain := 'quadratic-invention-x5zxv.firebaseapp.com';
+  Cfg.ProjectId := 'quadratic-invention-x5zxv';
+  Cfg.DatabaseId := 'efugio-ovs-db';
+  Html := MontarHTMLPopupLoginGoogle(Cfg, 'nonce123', 48721);
+  AssertTrue(Pos('AIzaTestKey123', Html) > 0, 'HTML popup contem apiKey');
+  AssertTrue(Pos('quadratic-invention-x5zxv.firebaseapp.com', Html) > 0, 'HTML popup contem authDomain');
+  AssertTrue(Pos('nonce123', Html) > 0, 'HTML popup contem state nonce');
+  AssertTrue(Pos('/callback', Html) > 0, 'HTML popup contem endpoint /callback');
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -790,6 +911,7 @@ begin
   TestEtapa1CatalogoEMaleta;
   TestEtapa2PersonagensData;
   TestEtapa35RetratoCobaia;
+  TestEtapa4TemasECloud;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

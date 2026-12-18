@@ -7,7 +7,8 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
   StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
-  Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui, uretrato_ui;
+  Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui,
+  uretrato_ui, utemas_personagem, ucloud, ucloud_ui;
 
 type
 
@@ -459,7 +460,22 @@ type
     FPicEmblemaDark: TPicture;
     FPicEmblemaWatermark: TPicture;
     FRetratoCarregadoPath: string;
+    FTemaAtual: TTemaPersonagemOVS;
+    FAtmosfera: TAtmosferaPersonagem;
+    FAnimTickAtm: Integer;
+    FModoDemoChar: string;
+    FModoDemoCaminho: string;
+    FCloudCliente: TCloudClienteOVS;
+    FPainelCloud: TPanelCloudOVS;
+    FtsCloud: TTabSheet;
+    tmrCloudSync: TTimer;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
+    procedure OnCloudCobaiaAtualizada(Sender: TObject);
+    procedure OnCloudConexaoMudou(Sender: TObject);
+    procedure tmrCloudSyncTimer(Sender: TObject);
+    procedure AplicarTemaPersonagemAtual;
+    procedure InicializarCloudOVS;
+    procedure ScrollBoxPericiasPaint(Sender: TObject);
     procedure PnlLateralPaint(Sender: TObject);
     procedure pbRetratoCobaiaPaint(Sender: TObject);
     procedure pbRetratoCobaiaClick(Sender: TObject);
@@ -499,25 +515,39 @@ implementation
 
 {$R *.lfm}
 
-function ColDarkBg: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
-function ColSidebar: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
-function ColCard: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
-function ColCardHdr: TColor; inline; begin Result := RGBToColor(30, 31, 36); end;
-function ColWell: TColor; inline; begin Result := RGBToColor(11, 12, 14); end;
-function ColHover: TColor; inline; begin Result := RGBToColor(39, 40, 46); end;
-function ColBorder: TColor; inline; begin Result := RGBToColor(46, 47, 54); end;
-function ColBorderHi: TColor; inline; begin Result := RGBToColor(78, 80, 88); end;
+var
+  GColDarkBg: TColor = $000D0B0A;
+  GColSidebar: TColor = $0013100F;
+  GColCard: TColor = $001B1716;
+  GColCardHdr: TColor = $00241F1E;
+  GColWell: TColor = $000E0C0B;
+  GColHover: TColor = $002E2827;
+  GColBorder: TColor = $00362F2E;
+  GColBorderHi: TColor = $0058504E;
+  GColCrimson: TColor = $002A1CDA;
+  GColCrimsonBright: TColor = $003A2EF2;
+  GColCrimsonDark: TColor = $00120C4C;
+  GColCrimsonText: TColor = $005C52F2;
+
+function ColDarkBg: TColor; inline; begin Result := GColDarkBg; end;
+function ColSidebar: TColor; inline; begin Result := GColSidebar; end;
+function ColCard: TColor; inline; begin Result := GColCard; end;
+function ColCardHdr: TColor; inline; begin Result := GColCardHdr; end;
+function ColWell: TColor; inline; begin Result := GColWell; end;
+function ColHover: TColor; inline; begin Result := GColHover; end;
+function ColBorder: TColor; inline; begin Result := GColBorder; end;
+function ColBorderHi: TColor; inline; begin Result := GColBorderHi; end;
 function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
 function ColTxtMuted: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
 function ColTxtDim: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
-function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
-function ColCrimsonBright: TColor; inline; begin Result := RGBToColor(242, 46, 58); end;
-function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
-function ColCrimsonText: TColor; inline; begin Result := RGBToColor(242, 82, 92); end;
+function ColCrimson: TColor; inline; begin Result := GColCrimson; end;
+function ColCrimsonBright: TColor; inline; begin Result := GColCrimsonBright; end;
+function ColCrimsonDark: TColor; inline; begin Result := GColCrimsonDark; end;
+function ColCrimsonText: TColor; inline; begin Result := GColCrimsonText; end;
 function ColSanBlue: TColor; inline; begin Result := RGBToColor(70, 152, 224); end;
 function ColSanDark: TColor; inline; begin Result := RGBToColor(20, 48, 76); end;
-function ColBrass: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
-function ColBrassDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
+function ColBrass: TColor; inline; begin Result := GColCrimson; end;
+function ColBrassDark: TColor; inline; begin Result := GColCrimsonDark; end;
 function ColGreen: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
 function ColGreenDark: TColor; inline; begin Result := RGBToColor(20, 62, 38); end;
 function ColCyan: TColor; inline; begin Result := RGBToColor(92, 182, 236); end;
@@ -537,7 +567,179 @@ begin
     EnsureRange(Round(B1 + (B2 - B1) * T), 0, 255));
 end;
 
+procedure AplicarPaletaTema(const ATema: TTemaPersonagemOVS);
+var
+  F: Double;
+begin
+  F := EnsureRange(ATema.IntensidadeFundo, 0.0, 0.45);
+  GColDarkBg := MixColor(RGBToColor(10, 11, 13), ATema.CorFundoTinta, F);
+  GColSidebar := MixColor(RGBToColor(15, 16, 19), ATema.CorFundoTinta, F * 0.85);
+  GColCard := MixColor(RGBToColor(22, 23, 27), ATema.CorFundoTinta, F * 0.70);
+  GColCardHdr := MixColor(RGBToColor(30, 31, 36), ATema.CorFundoTinta, F * 0.65);
+  GColWell := MixColor(RGBToColor(11, 12, 14), ATema.CorFundoTinta, F * 0.75);
+  GColHover := MixColor(RGBToColor(39, 40, 46), ATema.CorFundoTinta, F * 0.55);
+  GColBorder := MixColor(RGBToColor(46, 47, 54), ATema.CorAcentoEscuro, 0.25);
+  GColBorderHi := MixColor(RGBToColor(78, 80, 88), ATema.CorAcento, 0.22);
+  GColCrimson := ATema.CorAcento;
+  GColCrimsonBright := ATema.CorAcentoVivo;
+  GColCrimsonDark := ATema.CorAcentoEscuro;
+  GColCrimsonText := ATema.CorAcentoTexto;
+end;
+
 { TForm1 }
+
+procedure TForm1.AplicarTemaPersonagemAtual;
+var
+  Pid, Cam: string;
+begin
+  Pid := '';
+  Cam := '';
+  if CobaiaPlayer <> nil then
+  begin
+    Pid := CobaiaPlayer.PersonagemId;
+    Cam := CobaiaPlayer.CaminhoEscolhido;
+  end
+  else if FModoDemoChar <> '' then
+  begin
+    Pid := FModoDemoChar;
+    Cam := FModoDemoCaminho;
+  end;
+
+  FTemaAtual := ObterTemaPersonagem(Pid, Cam);
+  AplicarPaletaTema(FTemaAtual);
+  if Assigned(FAtmosfera) then
+    FAtmosfera.Configurar(FTemaAtual);
+
+  AplicarTemaVisual;
+
+  if laTesteCognicao <> nil then laTesteCognicao.Font.Color := ColCrimsonText;
+  if laTesteFisico <> nil then laTesteFisico.Font.Color := ColCrimsonText;
+  if laTesteDiligencia <> nil then laTesteDiligencia.Font.Color := ColCrimsonText;
+  if lbTesteInterpessoal <> nil then lbTesteInterpessoal.Font.Color := ColCrimsonText;
+  if laTesteBatalha <> nil then laTesteBatalha.Font.Color := ColCrimsonText;
+  if laTesteGeral <> nil then laTesteGeral.Font.Color := ColCrimsonText;
+
+  if Assigned(FtsCatalogo) then FtsCatalogo.Color := ColDarkBg;
+  if Assigned(FtsCloud) then FtsCloud.Color := ColDarkBg;
+  if Assigned(FPainelCloud) then
+    FPainelCloud.AplicarTema(FTemaAtual);
+
+  if pbTopNav <> nil then pbTopNav.Invalidate;
+  if pnlLateral <> nil then pnlLateral.Invalidate;
+  if pbRetratoCobaia <> nil then pbRetratoCobaia.Invalidate;
+  if pbVital <> nil then pbVital.Invalidate;
+  if pbVida <> nil then pbVida.Invalidate;
+  if pbSanidade <> nil then pbSanidade.Invalidate;
+  if pbMaleta <> nil then pbMaleta.Invalidate;
+  if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+  if pnlRolagem <> nil then pnlRolagem.Invalidate;
+  if ScrollBox1 <> nil then ScrollBox1.Invalidate;
+  if pnlPericiasRoot <> nil then pnlPericiasRoot.Invalidate;
+  if gbCognicao <> nil then gbCognicao.Invalidate;
+  if gbFisico <> nil then gbFisico.Invalidate;
+  if gbDiligencia <> nil then gbDiligencia.Invalidate;
+  if gbInterpessoal <> nil then gbInterpessoal.Invalidate;
+  if gbBatalha <> nil then gbBatalha.Invalidate;
+  if gbGeral <> nil then gbGeral.Invalidate;
+  if paArmadura <> nil then paArmadura.Invalidate;
+  if gbIdentidade <> nil then gbIdentidade.Invalidate;
+  if gbCombate <> nil then gbCombate.Invalidate;
+  if gbDetalhesItem <> nil then gbDetalhesItem.Invalidate;
+  if gbAcoesMedicas <> nil then gbAcoesMedicas.Invalidate;
+  if pnlDocsLista <> nil then pnlDocsLista.Invalidate;
+  if pnlAnotacoes <> nil then pnlAnotacoes.Invalidate;
+  if gbCondicoes <> nil then gbCondicoes.Invalidate;
+  if gbHistorico <> nil then gbHistorico.Invalidate;
+  if Assigned(FPainelCatalogo) then FPainelCatalogo.Invalidate;
+end;
+
+procedure TForm1.ScrollBoxPericiasPaint(Sender: TObject);
+begin
+  if ScrollBox1 = nil then Exit;
+  ScrollBox1.Canvas.Brush.Color := ColDarkBg;
+  ScrollBox1.Canvas.FillRect(ScrollBox1.ClientRect);
+  if Assigned(FAtmosfera) then
+    FAtmosfera.Desenhar(ScrollBox1.Canvas, ScrollBox1.ClientRect, 0.90);
+end;
+
+procedure TForm1.OnCloudCobaiaAtualizada(Sender: TObject);
+begin
+  AtualizarRetratoCobaiaUI(True);
+  SincronizarUIComCobaia;
+end;
+
+procedure TForm1.OnCloudConexaoMudou(Sender: TObject);
+begin
+  if Assigned(FPainelCloud) and Assigned(tmrCloudSync) then
+    tmrCloudSync.Enabled := FCloudCliente.ConectadoNaMesa and FPainelCloud.AutoSync;
+  if pbTopNav <> nil then
+    pbTopNav.Invalidate;
+  if Assigned(FPainelCatalogo) then
+    FPainelCatalogo.Invalidate;
+end;
+
+procedure TForm1.tmrCloudSyncTimer(Sender: TObject);
+var
+  Atualizou: Boolean;
+  MsgErroCloud: string;
+begin
+  if (FCloudCliente = nil) or (not FCloudCliente.ConectadoNaMesa) then Exit;
+  if (FPainelCloud <> nil) and (not FPainelCloud.AutoSync) then Exit;
+
+  if CobaiaPlayer <> nil then
+  begin
+    Atualizou := False;
+    if FCloudCliente.BuscarAtualizacaoPortrait(FCloudCliente.MesaAtualId,
+      FCloudCliente.Sessao.Uid, CobaiaPlayer,
+      IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'cache_retratos',
+      Atualizou, MsgErroCloud) and Atualizou then
+    begin
+      AtualizarRetratoCobaiaUI(True);
+      if pbTopNav <> nil then
+        pbTopNav.Invalidate;
+    end;
+  end;
+
+  if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
+    FPainelCloud.ExecutarSincronizacaoCompleta(True);
+end;
+
+procedure TForm1.InicializarCloudOVS;
+begin
+  if FCloudCliente = nil then
+  begin
+    FCloudCliente := TCloudClienteOVS.Create;
+    FCloudCliente.CarregarConfiguracao('');
+    FCloudCliente.CarregarSessaoLocal;
+  end;
+
+  if (FtsCloud = nil) and Assigned(PageControl1) then
+  begin
+    FtsCloud := TTabSheet.Create(PageControl1);
+    FtsCloud.PageControl := PageControl1;
+    FtsCloud.Caption := 'Cloud';
+    FtsCloud.Color := ColDarkBg;
+  end;
+
+  if (FPainelCloud = nil) and Assigned(FtsCloud) then
+  begin
+    FPainelCloud := TPanelCloudOVS.Create(FtsCloud);
+    FPainelCloud.Parent := FtsCloud;
+    FPainelCloud.Align := alClient;
+    FPainelCloud.Configurar(FCloudCliente, CobaiaPlayer, FCatalogoMesa);
+    FPainelCloud.OnCobaiaAtualizada := @OnCloudCobaiaAtualizada;
+    FPainelCloud.OnConexaoMudou := @OnCloudConexaoMudou;
+    FPainelCloud.AplicarTema(FTemaAtual);
+  end;
+
+  if tmrCloudSync = nil then
+  begin
+    tmrCloudSync := TTimer.Create(Self);
+    tmrCloudSync.Interval := 5000;
+    tmrCloudSync.OnTimer := @tmrCloudSyncTimer;
+    tmrCloudSync.Enabled := False;
+  end;
+end;
 
 procedure TForm1.AtualizarBarras;
 begin
@@ -748,6 +950,10 @@ begin
 end;
 
 procedure TForm1.OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
+var
+  MsgErroCloud: string;
+  Tpl: TPersonagemTemplate;
+  Cat: TCategoriaCatalogo;
 begin
   if NovaCobaia = nil then Exit;
   ItemSelecionado := nil;
@@ -755,6 +961,25 @@ begin
   ItemAlvoMenu := nil;
   FreeAndNil(CobaiaPlayer);
   CobaiaPlayer := NovaCobaia;
+
+  if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
+  begin
+    Cat := catNormal;
+    if Assigned(FCatalogoMesa) then
+    begin
+      Tpl := FCatalogoMesa.BuscarTemplate(CobaiaPlayer.PersonagemId);
+      if Tpl <> nil then
+        Cat := Tpl.Categoria;
+    end;
+    FCloudCliente.ConfirmarEscolhaNuvem(FCloudCliente.MesaAtualId,
+      CobaiaPlayer.PersonagemId, CobaiaPlayer.Jogador,
+      Cat, CobaiaPlayer.Nome, CobaiaPlayer.CaminhoEscolhido,
+      CobaiaPlayer.FobiaEscolhida, MsgErroCloud);
+    if Assigned(FPainelCatalogo) then
+      FPainelCatalogo.Invalidate;
+  end;
+
+  AtualizarRetratoCobaiaUI(True);
   SincronizarUIComCobaia;
   AtualizarDetalhesItemUI;
   OrganizarLayoutPericias;
@@ -890,6 +1115,10 @@ begin
   seEsquivaChange(nil); seLutaChange(nil); seModoRajadaChange(nil); seTesteBatalhaChange(nil);
   seCuriosidadesChange(nil); seMecanicaChange(nil); seSobrevivenciaChange(nil);
   seSorteChange(nil); seLinguagemChange(nil); seTesteGeralChange(nil);
+
+  AplicarTemaPersonagemAtual;
+  if Assigned(FPainelCloud) then
+    FPainelCloud.AtualizarReferenciaCobaia(CobaiaPlayer);
 end;
 
 procedure TForm1.laPericiaClick(Sender: TObject);
@@ -898,6 +1127,7 @@ var
   Spin: TSpinEdit;
   ModDados: Integer;
   Reg: TRolagemRegistro;
+  MsgErroCloud: string;
 begin
   if (CobaiaPlayer = nil) or not (Sender is TLabel) then Exit;
   Lbl := TLabel(Sender);
@@ -924,6 +1154,8 @@ begin
   end;
   pnlRolagem.Invalidate;
   AtualizarHistoricoUI;
+  if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
+    FCloudCliente.PublicarRolagem(FCloudCliente.MesaAtualId, CobaiaPlayer, Reg, MsgErroCloud);
 end;
 
 procedure TForm1.edNomeChange(Sender: TObject);
@@ -1669,7 +1901,8 @@ end;
 procedure TForm1.FormCreate(Sender: TObject);
 var
   It: TItem;
-  i, Sep, TabReq, WReq, HReq: Integer;
+  Tpl: TPersonagemTemplate;
+  i, Sep, TabReq, WReq, HReq, VagaX, VagaY: Integer;
   Arg, Val: string;
 begin
   Randomize;
@@ -1685,6 +1918,12 @@ begin
   FTemRolagem := False;
   FRetratoHover := False;
   FRetratoCarregadoPath := '';
+  FAnimTickAtm := 0;
+  FModoDemoChar := '';
+  FModoDemoCaminho := '';
+  FTemaAtual := ObterTemaPadraoEfugio;
+  FAtmosfera := TAtmosferaPersonagem.Create;
+  FAtmosfera.Configurar(FTemaAtual);
 
   FPicRetratoAtual := TPicture.Create;
   FPicEmblemaIcone := TPicture.Create;
@@ -1731,6 +1970,12 @@ begin
   pbRetratoCobaia.OnMouseLeave := @pbRetratoCobaiaMouseLeave;
   pnlLateral.OnPaint := @PnlLateralPaint;
 
+  if ScrollBox1 <> nil then
+  begin
+    ScrollBox1.DoubleBuffered := True;
+    ScrollBox1.OnPaint := @ScrollBoxPericiasPaint;
+  end;
+
   ConfigurarCliquesPericias;
   AplicarTemaVisual;
 
@@ -1746,12 +1991,14 @@ begin
   FPainelCatalogo.Configurar(FCatalogoMesa, puJogador);
   FPainelCatalogo.OnFichaInstanciada := @OnCatalogoFichaInstanciada;
 
+  InicializarCloudOVS;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
   AtualizarDetalhesItemUI;
 
-  // Optional CLI args for testing/previewing specific tabs and window sizes
+  // Optional CLI args for testing/previewing specific tabs, themes and window sizes
   for i := 1 to ParamCount do
   begin
     Arg := ParamStr(i);
@@ -1782,9 +2029,50 @@ begin
     begin
       if CobaiaPlayer <> nil then
         CobaiaPlayer.RetratoArquivo := Copy(Arg, 17, 512);
+      AtualizarRetratoCobaiaUI(True);
       SincronizarUIComCobaia;
+    end
+    else if Pos('--demo-char=', Arg) = 1 then
+      FModoDemoChar := Trim(Copy(Arg, 13, 80))
+    else if Pos('--demo-path=', Arg) = 1 then
+      FModoDemoCaminho := Trim(Copy(Arg, 13, 80));
+  end;
+
+  if FModoDemoChar <> '' then
+  begin
+    Tpl := FCatalogoMesa.BuscarTemplate(FModoDemoChar);
+    if Tpl <> nil then
+    begin
+      Tpl.AplicarEmCobaia(CobaiaPlayer, 'Demo OVS', '', FModoDemoCaminho, '');
+      if CobaiaPlayer.QuantidadeItens = 0 then
+      begin
+        if CobaiaPlayer.EncontrarVaga(2, 1, VagaX, VagaY) then
+        begin
+          CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, VagaX, VagaY, RGBToColor(62, 74, 90), 'assets/itens/pistola.png');
+          It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
+          if It <> nil then begin It.Equipado := True; It.MunicaoAtual := 12; It.MunicaoMax := 15; end;
+        end;
+        if CobaiaPlayer.EncontrarVaga(2, 2, VagaX, VagaY) then
+        begin
+          CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, VagaX, VagaY, RGBToColor(46, 92, 66), 'assets/itens/kit-medico.png');
+          It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
+          if It <> nil then It.Quantidade := 2;
+        end;
+        if CobaiaPlayer.EncontrarVaga(4, 1, VagaX, VagaY) then
+        begin
+          CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, VagaX, VagaY, RGBToColor(96, 68, 46), 'assets/itens/escopeta.png');
+          It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
+          if It <> nil then begin It.MunicaoAtual := 4; It.MunicaoMax := 6; end;
+        end;
+      end;
+      AtualizarRetratoCobaiaUI(True);
+      SincronizarUIComCobaia;
+      ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
+      AtualizarDetalhesItemUI;
     end;
   end;
+
+  AplicarTemaPersonagemAtual;
 
   OrganizarLayoutLateral;
   OrganizarLayoutPericias;
@@ -1797,6 +2085,9 @@ end;
 
 procedure TForm1.FormDestroy(Sender: TObject);
 begin
+  if Assigned(tmrCloudSync) then tmrCloudSync.Enabled := False;
+  if Assigned(FCloudCliente) then FCloudCliente.Free;
+  if Assigned(FAtmosfera) then FAtmosfera.Free;
   LimparCacheImagens;
   CacheImagensItens.Free;
   if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
@@ -2012,6 +2303,9 @@ begin
       StretchDraw(Classes.Rect(DX, DY, DX + DrawW, DY + DrawH), PicUso.Graphic);
     end;
 
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(pbRetratoCobaia.Canvas, ImgR, 0.45);
+
     // Retículas carmim nos cantos internos do portrait
     Pen.Color := ColCrimsonBright;
     MoveTo(3, 9); LineTo(3, 3); LineTo(9, 3);
@@ -2194,6 +2488,12 @@ begin
   pbMaleta.Invalidate;
   if (PageControl1.ActivePageIndex = 4) and Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
+  if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
+  begin
+    FPainelCloud.AplicarTema(FTemaAtual);
+    if FCloudCliente.ConectadoNaMesa then
+      FPainelCloud.ExecutarSincronizacaoCompleta(True);
+  end;
 end;
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
@@ -2203,8 +2503,31 @@ begin
   if DeslocamentoX > pbVital.Width then
     DeslocamentoX := 0;
 
+  Inc(FAnimTickAtm);
+  if Assigned(FAtmosfera) then
+    FAtmosfera.Avancar(0.05);
+
   tmrPulso.Interval := 50;
   pbVital.Invalidate;
+
+  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) and ((FAnimTickAtm mod 2) = 0) then
+  begin
+    if pbRetratoCobaia <> nil then
+      pbRetratoCobaia.Invalidate;
+    case PageControl1.ActivePageIndex of
+      0:
+        begin
+          if pnlRolagem <> nil then pnlRolagem.Invalidate;
+          if ((FAnimTickAtm mod 3) = 0) and (ScrollBox1 <> nil) then
+            ScrollBox1.Invalidate;
+        end;
+      1: if pbMaleta <> nil then pbMaleta.Invalidate;
+      2: if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+    end;
+  end;
+
+  if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
+    FPainelCloud.ProcessarTickLogin;
 end;
 
 procedure TForm1.pbVitalPaint(Sender: TObject);
@@ -2228,6 +2551,8 @@ begin
     // Fundo e grade
     Brush.Color := RGBToColor(7, 8, 10);
     FillRect(0, 0, W, H);
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(pbVital.Canvas, Classes.Rect(0, 0, W, H), 0.55);
 
     Pen.Color := RGBToColor(20, 22, 26);
     Pen.Width := 1;
@@ -2384,8 +2709,8 @@ begin
     begin
       Atual := CobaiaPlayer.VidaAtual;
       MaxVal := Max(1, CobaiaPlayer.VidaMax);
-      CorFill := ColCrimson;
-      CorDark := ColCrimsonDark;
+      CorFill := RGBToColor(214, 34, 48);
+      CorDark := RGBToColor(78, 14, 22);
     end
     else
     begin
@@ -2397,8 +2722,8 @@ begin
   end
   else
   begin
-    CorFill := ColCrimson;
-    CorDark := ColCrimsonDark;
+    CorFill := RGBToColor(214, 34, 48);
+    CorDark := RGBToColor(78, 14, 22);
   end;
 
   Frac := EnsureRange(Atual / MaxVal, 0.0, 1.0);
@@ -2450,29 +2775,31 @@ var
   W: Integer;
 begin
   W := pbTopNav.Width;
-  if W >= 960 then
-    Result := Min(164, (W - 250) div 5)
-  else if W >= 740 then
-    Result := Max(112, (W - 140) div 5)
+  if W >= 980 then
+    Result := Min(138, (W - 246) div 6)
+  else if W >= 800 then
+    Result := Max(102, (W - 150) div 6)
   else
-    Result := Max(104, (W - 115) div 5);
+    Result := Max(96, (W - 102) div 6);
 end;
 
 procedure TForm1.pbTopNavPaint(Sender: TObject);
 const
-  TabTitles: array[0..4] of string = (
+  TabTitles: array[0..5] of string = (
     '01  PERÍCIAS',
     '02  MALETA',
     '03  DOCUMENTOS',
     '04  ESTADO & LOG',
-    '05  CATÁLOGO'
+    '05  CATÁLOGO',
+    '06  CLOUD'
   );
-  TabTitlesCompact: array[0..4] of string = (
+  TabTitlesCompact: array[0..5] of string = (
     '01 PERÍCIAS',
     '02 MALETA',
-    '03 DOCUMENTOS',
-    '04 ESTADO & LOG',
-    '05 CATÁLOGO'
+    '03 DOCS',
+    '04 ESTADO',
+    '05 CATÁLOGO',
+    '06 CLOUD'
   );
 var
   W, H, i, TabW, X0, X1, ActiveIdx, FontH, RemW: Integer;
@@ -2503,12 +2830,12 @@ begin
     TS.Clipping := True;
     TS.EndEllipsis := True;
 
-    if TabW < 132 then
+    if TabW < 118 then
       FontH := -10
     else
-      FontH := -12;
+      FontH := -11;
 
-    for i := 0 to 4 do
+    for i := 0 to 5 do
     begin
       X0 := i * TabW;
       X1 := X0 + TabW;
@@ -2516,9 +2843,9 @@ begin
 
       if i = ActiveIdx then
       begin
-        Brush.Color := MixColor(ColCard, ColCrimson, 0.10);
+        Brush.Color := MixColor(ColCard, ColCrimson, 0.12);
         FillRect(R);
-        // Crimson top bar + active bottom underline
+        // Accent top bar + active bottom underline
         Brush.Color := ColCrimsonBright;
         FillRect(Classes.Rect(X0, 0, X1, 3));
         Brush.Color := ColCrimson;
@@ -2546,7 +2873,7 @@ begin
       Font.Name := 'Segoe UI';
       Font.Height := FontH;
       Font.Style := [fsBold];
-      if TabW < 132 then
+      if TabW < 118 then
         TxtAba := TabTitlesCompact[i]
       else
         TxtAba := TabTitles[i];
@@ -2555,7 +2882,7 @@ begin
     end;
 
     // Right HUD subject summary & condition pill
-    RemW := W - (5 * TabW);
+    RemW := W - (6 * TabW);
     if (CobaiaPlayer <> nil) and (RemW >= 92) then
     begin
       CondTxt := 'NORMAL';
@@ -2600,13 +2927,13 @@ begin
       if RemW > 235 then
       begin
         StatusBadge := Format('%s  •  CRP %d  •  MOV %dm', [CondTxt, CobaiaPlayer.Corpo, CobaiaPlayer.Movimento]);
-        R := Classes.Rect(Max(5 * TabW + 10, W - 245), 9, W - 12, H - 9);
+        R := Classes.Rect(Max(6 * TabW + 10, W - 245), 9, W - 12, H - 9);
         Font.Height := -11;
       end
       else
       begin
         StatusBadge := CondTxt;
-        R := Classes.Rect(5 * TabW + 8, 9, W - 8, H - 9);
+        R := Classes.Rect(6 * TabW + 8, 9, W - 8, H - 9);
         Font.Height := -10;
       end;
 
@@ -2636,7 +2963,7 @@ begin
   if Button <> mbLeft then Exit;
   TabW := LarguraAbaTopNav;
   Idx := X div TabW;
-  if (Idx >= 0) and (Idx <= 4) and (Idx < PageControl1.PageCount) then
+  if (Idx >= 0) and (Idx <= 5) and (Idx < PageControl1.PageCount) then
   begin
     PageControl1.ActivePageIndex := Idx;
     pbTopNav.Invalidate;
@@ -2652,6 +2979,12 @@ begin
       if CobaiaPlayer <> nil then
         FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
       FPainelCatalogo.AtualizarLayout;
+    end
+    else if (Idx = 5) and Assigned(FPainelCloud) then
+    begin
+      FPainelCloud.AplicarTema(FTemaAtual);
+      if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
+        FPainelCloud.ExecutarSincronizacaoCompleta(True);
     end;
   end;
 end;
@@ -2662,7 +2995,7 @@ var
 begin
   TabW := LarguraAbaTopNav;
   NewHover := X div TabW;
-  if (NewHover < 0) or (NewHover > 4) then
+  if (NewHover < 0) or (NewHover > 5) then
     NewHover := -1;
   if NewHover <> FTabHoverIdx then
   begin
@@ -2841,6 +3174,8 @@ begin
     // Header band
     Brush.Color := ColCardHdr;
     FillRect(1, 1, W - 1, 28);
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(P.Canvas, Classes.Rect(4, 2, W - 4, 27), 0.35);
     Brush.Color := Accent;
     FillRect(1, 1, 4, 28);
 
@@ -2932,6 +3267,8 @@ begin
   begin
     Brush.Color := ColSidebar;
     FillRect(0, 0, W, H);
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(pnlRolagem.Canvas, Classes.Rect(0, 0, W, H), 0.70);
 
     Pen.Color := ColBorder;
     MoveTo(0, H - 1);
@@ -2969,6 +3306,8 @@ begin
     Brush.Color := RGBToColor(10, 11, 13);
     Pen.Color := ColBorder;
     Rectangle(R);
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(pnlDocViewer.Canvas, R, 0.85);
 
     // Corner viewfinder reticles
     Pen.Color := ColCrimson;
@@ -3413,6 +3752,8 @@ begin
   begin
     Brush.Color := ColDarkBg;
     FillRect(0, 0, W, H);
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Desenhar(pbMaleta.Canvas, Classes.Rect(0, 0, W, H), 1.0);
 
     // Subtle workbench crosshairs
     Pen.Color := RGBToColor(24, 25, 30);
@@ -4545,7 +4886,7 @@ end;
 
 procedure TForm1.btnReceberItemClick(Sender: TObject);
 var
-  CodigoMestre: string;
+  CodigoMestre, ItemCriado, MsgErroCloud: string;
   Partes: TStringList;
   NomeItem, ImgItem: string;
   Larg, Alt, VagaX, VagaY: Integer;
@@ -4553,8 +4894,31 @@ var
 begin
   if CobaiaPlayer = nil then Exit;
 
-  CodigoMestre := InputBox('Carregamento de item', 'Cole o código do item recebido:', '');
-  if Trim(CodigoMestre) = '' then Exit;
+  CodigoMestre := Trim(InputBox('Carregamento de item',
+    'Cole o código único OVS-XXXX-XXXX ou Nome|L|A|Cor:', ''));
+  if CodigoMestre = '' then Exit;
+
+  if Pos('OVS-', UpperCase(CodigoMestre)) = 1 then
+  begin
+    if (FCloudCliente = nil) or (not FCloudCliente.ConectadoNaMesa) then
+    begin
+      ShowMessage('Conecte-se à mesa na aba "06  CLOUD" antes de resgatar códigos únicos OVS-.');
+      Exit;
+    end;
+    if FCloudCliente.ResgatarCodigoItemUnico(FCloudCliente.MesaAtualId, UpperCase(CodigoMestre),
+      CobaiaPlayer, ItemCriado, MsgErroCloud) then
+    begin
+      if CobaiaPlayer.QuantidadeItens > 0 then
+        ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(CobaiaPlayer.QuantidadeItens - 1);
+      AtualizarDetalhesItemUI;
+      pbMaleta.Invalidate;
+      AtualizarHistoricoUI;
+      lbItemFeedback.Caption := Format('Código resgatado na nuvem: %s!', [ItemCriado]);
+    end
+    else
+      ShowMessage('Não foi possível resgatar o código: ' + MsgErroCloud);
+    Exit;
+  end;
 
   Partes := TStringList.Create;
   try
@@ -4601,7 +4965,7 @@ begin
     end
     else
     begin
-      ShowMessage('Código inválido! Formato: Nome|Largura|Altura|Cor ou Nome|Largura|Altura|Cor|assets/itens/item.png');
+      ShowMessage('Código inválido! Use OVS-XXXX-XXXX ou Nome|Largura|Altura|Cor[|assets/itens/item.png]');
     end;
   finally
     Partes.Free;

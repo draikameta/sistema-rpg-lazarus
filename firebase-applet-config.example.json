@@ -1,0 +1,11 @@
+{
+  "apiKey": "SEU_FIREBASE_API_KEY",
+  "appId": "1:000000000000:web:0000000000000000",
+  "authDomain": "seu-projeto.firebaseapp.com",
+  "messagingSenderId": "000000000000",
+  "projectId": "seu-projeto",
+  "projectNumber": "000000000000",
+  "storageBucket": "seu-projeto.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "efugio-ovs-db"
+}

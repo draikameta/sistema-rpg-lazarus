@@ -8,3 +8,6 @@ lib/
 /rpg
 /tests/test_ucore
 docs_local/
+.firebaserc
+firebase-applet-config.json
+firestore.rules
