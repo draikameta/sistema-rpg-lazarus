@@ -731,6 +731,53 @@ begin
   end;
 end;
 
+procedure TestEtapa35RetratoCobaia;
+var
+  C, Carregada: TCobaia;
+  TempArq: string;
+begin
+  WriteLn('Running TestEtapa35RetratoCobaia...');
+  AssertTrue(FileExists('assets/marca/efugio_emblema.png'), 'Asset oficial efugio_emblema.png existe');
+  AssertTrue(FileExists('assets/marca/efugio_emblema_dark.png'), 'Asset oficial efugio_emblema_dark.png existe');
+  AssertTrue(FileExists('assets/marca/efugio_emblema_solido.png'), 'Asset oficial efugio_emblema_solido.png existe');
+  AssertTrue(FileExists('assets/marca/efugio_watermark.png'), 'Asset oficial efugio_watermark.png existe');
+
+  TempArq := GetTempFileName('', 'ovs_retrato_');
+  C := TCobaia.Create('Talar', 13, 18);
+  Carregada := TCobaia.Create('Temp', 1, 1);
+  try
+    C.RetratoArquivo := 'assets/retratos/talar.png';
+    AssertEqInt(0, C.RetratoRevisao, 'RetratoRevisao inicial 0');
+    AssertEqStr('assets/retratos/talar.png', C.ObterRetratoEfetivo, 'ObterRetratoEfetivo usa padrao inicialmente');
+
+    C.DefinirRetratoOverride('/tmp/custom_ferido.png', 'Ferido', 'https://cdn.example/ferido.png');
+    AssertEqInt(1, C.RetratoRevisao, 'RetratoRevisao incrementado para 1');
+    AssertEqStr('/tmp/custom_ferido.png', C.ObterRetratoEfetivo, 'ObterRetratoEfetivo usa custom override');
+    AssertEqStr('Ferido', C.RetratoEstado, 'RetratoEstado salvo');
+    AssertEqStr('https://cdn.example/ferido.png', C.RetratoRemotoUrl, 'RetratoRemotoUrl salvo');
+
+    C.SalvarEmArquivo(TempArq);
+    Carregada.CarregarDeArquivo(TempArq);
+    AssertEqInt(1, Carregada.RetratoRevisao, 'Roundtrip preserva RetratoRevisao');
+    AssertEqStr('/tmp/custom_ferido.png', Carregada.RetratoCustomCaminho, 'Roundtrip preserva RetratoCustomCaminho');
+    AssertEqStr('Ferido', Carregada.RetratoEstado, 'Roundtrip preserva RetratoEstado');
+    AssertEqStr('https://cdn.example/ferido.png', Carregada.RetratoRemotoUrl, 'Roundtrip preserva RetratoRemotoUrl');
+    AssertEqStr('/tmp/custom_ferido.png', Carregada.ObterRetratoEfetivo, 'Roundtrip preserva ObterRetratoEfetivo');
+
+    Carregada.LimparRetratoOverride;
+    AssertEqInt(2, Carregada.RetratoRevisao, 'LimparRetratoOverride incrementa RetratoRevisao para 2');
+    AssertEqStr('', Carregada.RetratoCustomCaminho, 'LimparRetratoOverride limpa custom path');
+    AssertEqStr('', Carregada.RetratoEstado, 'LimparRetratoOverride limpa estado');
+    AssertEqStr('', Carregada.RetratoRemotoUrl, 'LimparRetratoOverride limpa URL remota');
+    AssertEqStr('assets/retratos/talar.png', Carregada.ObterRetratoEfetivo, 'LimparRetratoOverride volta para RetratoArquivo');
+  finally
+    C.Free;
+    Carregada.Free;
+    if FileExists(TempArq) then
+      DeleteFile(TempArq);
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -742,6 +789,7 @@ begin
   TestFatias5a6;
   TestEtapa1CatalogoEMaleta;
   TestEtapa2PersonagensData;
+  TestEtapa35RetratoCobaia;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

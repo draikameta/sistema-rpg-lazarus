@@ -6,8 +6,8 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
-  StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, Ucore, Types,
-  upersonagens_catalogo, upersonagens_data, ucatalogo_ui;
+  StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
+  Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui, uretrato_ui;
 
 type
 
@@ -452,7 +452,22 @@ type
     FCatalogoMesa: TGerenciadorCatalogoMesa;
     FPainelCatalogo: TPanelCatalogoOVS;
     FtsCatalogo: TTabSheet;
+    pbRetratoCobaia: TPaintBox;
+    FRetratoHover: Boolean;
+    FPicRetratoAtual: TPicture;
+    FPicEmblemaIcone: TPicture;
+    FPicEmblemaDark: TPicture;
+    FPicEmblemaWatermark: TPicture;
+    FRetratoCarregadoPath: string;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
+    procedure PnlLateralPaint(Sender: TObject);
+    procedure pbRetratoCobaiaPaint(Sender: TObject);
+    procedure pbRetratoCobaiaClick(Sender: TObject);
+    procedure pbRetratoCobaiaMouseEnter(Sender: TObject);
+    procedure pbRetratoCobaiaMouseLeave(Sender: TObject);
+    procedure CarregarAssetsMarca;
+    procedure AtualizarRetratoCobaiaUI(Forcar: Boolean = False);
+    procedure OrganizarLayoutLateral;
     procedure AtualizarBarras;
     procedure AtualizarTituloJanela;
     procedure AtualizarHistoricoUI;
@@ -484,27 +499,29 @@ implementation
 
 {$R *.lfm}
 
-function ColDarkBg: TColor; inline; begin Result := RGBToColor(16, 18, 20); end;
-function ColSidebar: TColor; inline; begin Result := RGBToColor(21, 23, 26); end;
-function ColCard: TColor; inline; begin Result := RGBToColor(28, 31, 36); end;
-function ColCardHdr: TColor; inline; begin Result := RGBToColor(35, 39, 46); end;
-function ColWell: TColor; inline; begin Result := RGBToColor(19, 21, 25); end;
-function ColHover: TColor; inline; begin Result := RGBToColor(44, 49, 58); end;
-function ColBorder: TColor; inline; begin Result := RGBToColor(52, 57, 66); end;
-function ColBorderHi: TColor; inline; begin Result := RGBToColor(86, 94, 108); end;
-function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(236, 234, 228); end;
-function ColTxtMuted: TColor; inline; begin Result := RGBToColor(150, 156, 164); end;
-function ColTxtDim: TColor; inline; begin Result := RGBToColor(102, 108, 118); end;
-function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 62, 68); end;
-function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(92, 24, 28); end;
-function ColSanBlue: TColor; inline; begin Result := RGBToColor(64, 158, 232); end;
-function ColSanDark: TColor; inline; begin Result := RGBToColor(22, 54, 86); end;
-function ColBrass: TColor; inline; begin Result := RGBToColor(198, 156, 78); end;
-function ColBrassDark: TColor; inline; begin Result := RGBToColor(78, 58, 24); end;
-function ColGreen: TColor; inline; begin Result := RGBToColor(72, 196, 120); end;
-function ColGreenDark: TColor; inline; begin Result := RGBToColor(24, 68, 42); end;
-function ColCyan: TColor; inline; begin Result := RGBToColor(88, 190, 245); end;
-function ColAmber: TColor; inline; begin Result := RGBToColor(235, 178, 68); end;
+function ColDarkBg: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
+function ColSidebar: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
+function ColCard: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
+function ColCardHdr: TColor; inline; begin Result := RGBToColor(30, 31, 36); end;
+function ColWell: TColor; inline; begin Result := RGBToColor(11, 12, 14); end;
+function ColHover: TColor; inline; begin Result := RGBToColor(39, 40, 46); end;
+function ColBorder: TColor; inline; begin Result := RGBToColor(46, 47, 54); end;
+function ColBorderHi: TColor; inline; begin Result := RGBToColor(78, 80, 88); end;
+function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
+function ColTxtMuted: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
+function ColTxtDim: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
+function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
+function ColCrimsonBright: TColor; inline; begin Result := RGBToColor(242, 46, 58); end;
+function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
+function ColCrimsonText: TColor; inline; begin Result := RGBToColor(242, 82, 92); end;
+function ColSanBlue: TColor; inline; begin Result := RGBToColor(70, 152, 224); end;
+function ColSanDark: TColor; inline; begin Result := RGBToColor(20, 48, 76); end;
+function ColBrass: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
+function ColBrassDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
+function ColGreen: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
+function ColGreenDark: TColor; inline; begin Result := RGBToColor(20, 62, 38); end;
+function ColCyan: TColor; inline; begin Result := RGBToColor(92, 182, 236); end;
+function ColAmber: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
 
 function MixColor(C1, C2: TColor; T: Double): TColor;
 var
@@ -529,6 +546,8 @@ begin
   pbSanidade.Invalidate;
   pbTopNav.Invalidate;
   pbVital.Invalidate;
+  if pbRetratoCobaia <> nil then
+    pbRetratoCobaia.Invalidate;
 end;
 
 procedure TForm1.seVidaAtualChange(Sender: TObject);
@@ -590,9 +609,9 @@ end;
 procedure TForm1.AtualizarTituloJanela;
 begin
   if CobaiaPlayer <> nil then
-    Caption := 'OVS — O Verdadeiro Sofrimento | ' + CobaiaPlayer.Nome
+    Caption := 'EFÚGIO // OVS — Instalação Mar Negro | ' + CobaiaPlayer.Nome
   else
-    Caption := 'OVS — O Verdadeiro Sofrimento';
+    Caption := 'EFÚGIO // OVS — Instalação Mar Negro';
 end;
 
 procedure TForm1.AtualizarHistoricoUI;
@@ -625,6 +644,8 @@ begin
   end;
   pbTopNav.Invalidate;
   pbVital.Invalidate;
+  if pbRetratoCobaia <> nil then
+    pbRetratoCobaia.Invalidate;
 end;
 
 function TForm1.ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
@@ -690,7 +711,7 @@ begin
     Lbl.Font.Style := Lbl.Font.Style - [fsUnderline];
     if (Lbl = laTesteCognicao) or (Lbl = laTesteFisico) or (Lbl = laTesteDiligencia) or
        (Lbl = lbTesteInterpessoal) or (Lbl = laTesteBatalha) or (Lbl = laTesteGeral) then
-      Lbl.Font.Color := ColBrass
+      Lbl.Font.Color := ColCrimsonText
     else
       Lbl.Font.Color := ColTxtPrimary;
   end;
@@ -778,7 +799,9 @@ begin
     seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
     if Assigned(FPainelCatalogo) and (Trim(CobaiaPlayer.Jogador) <> '') then
       FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
+    AtualizarRetratoCobaiaUI;
     AtualizarBarras;
+    gbIdentidade.Invalidate;
 
     seResCON.Value := CobaiaPlayer.Armadura.CON;
     seResPER.Value := CobaiaPlayer.Armadura.PER;
@@ -1324,6 +1347,10 @@ var
 begin
   Color := ColDarkBg;
   Font.Color := ColTxtPrimary;
+  pnlLateral.Color := ColSidebar;
+  pnlLateralBotoes.Color := ColSidebar;
+  pnlTopNav.Color := ColSidebar;
+  pnlMainArea.Color := ColDarkBg;
   ScrollBox1.Color := ColDarkBg;
   ScrollBox1.HorzScrollBar.Visible := False;
   pnlPericiasRoot.Color := ColDarkBg;
@@ -1334,6 +1361,12 @@ begin
   pnlEstadoRoot.Color := ColDarkBg;
 
   AplicarTemaControle(Self);
+
+  if Label1 <> nil then Label1.Font.Color := ColCrimsonText;
+  if Label3 <> nil then Label3.Font.Color := ColSanBlue;
+  if laCRB <> nil then laCRB.Font.Color := ColSanBlue;
+  if laDano <> nil then laDano.Font.Color := ColCrimsonText;
+  if laSanDelta <> nil then laSanDelta.Font.Color := ColSanBlue;
 
   // Regular skill labels
   SkillLbls[0] := laInteligencia; SkillLbls[1] := laPoder; SkillLbls[2] := laPsicologia;
@@ -1368,7 +1401,7 @@ begin
     if TesteLbls[i] <> nil then
     begin
       TesteLbls[i].Transparent := True;
-      TesteLbls[i].Font.Color := ColBrass;
+      TesteLbls[i].Font.Color := ColCrimsonText;
       TesteLbls[i].Font.Style := [fsBold];
       TesteLbls[i].ParentFont := False;
     end;
@@ -1650,6 +1683,13 @@ begin
   FMaletaHoverRow := -1;
   FHoverSkillLbl := nil;
   FTemRolagem := False;
+  FRetratoHover := False;
+  FRetratoCarregadoPath := '';
+
+  FPicRetratoAtual := TPicture.Create;
+  FPicEmblemaIcone := TPicture.Create;
+  FPicEmblemaDark := TPicture.Create;
+  FPicEmblemaWatermark := TPicture.Create;
 
   CobaiaPlayer := TCobaia.Create('Cobaia #07', 12, 12);
   CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, 0, 0, RGBToColor(62, 74, 90), 'assets/itens/pistola.png');
@@ -1679,6 +1719,17 @@ begin
 
   CaminhosDocs := TStringList.Create;
   CacheImagensItens := TStringList.Create;
+
+  CarregarAssetsMarca;
+
+  pbRetratoCobaia := TPaintBox.Create(pnlLateral);
+  pbRetratoCobaia.Parent := pnlLateral;
+  pbRetratoCobaia.Cursor := crHandPoint;
+  pbRetratoCobaia.OnPaint := @pbRetratoCobaiaPaint;
+  pbRetratoCobaia.OnClick := @pbRetratoCobaiaClick;
+  pbRetratoCobaia.OnMouseEnter := @pbRetratoCobaiaMouseEnter;
+  pbRetratoCobaia.OnMouseLeave := @pbRetratoCobaiaMouseLeave;
+  pnlLateral.OnPaint := @PnlLateralPaint;
 
   ConfigurarCliquesPericias;
   AplicarTemaVisual;
@@ -1726,9 +1777,16 @@ begin
           Height := HReq;
         end;
       end;
+    end
+    else if Pos('--demo-portrait=', Arg) = 1 then
+    begin
+      if CobaiaPlayer <> nil then
+        CobaiaPlayer.RetratoArquivo := Copy(Arg, 17, 512);
+      SincronizarUIComCobaia;
     end;
   end;
 
+  OrganizarLayoutLateral;
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
@@ -1741,11 +1799,300 @@ procedure TForm1.FormDestroy(Sender: TObject);
 begin
   LimparCacheImagens;
   CacheImagensItens.Free;
+  if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
+  if Assigned(FPicEmblemaIcone) then FPicEmblemaIcone.Free;
+  if Assigned(FPicEmblemaDark) then FPicEmblemaDark.Free;
+  if Assigned(FPicEmblemaWatermark) then FPicEmblemaWatermark.Free;
   if Assigned(FCatalogoMesa) then
     FCatalogoMesa.Free;
   if Assigned(CobaiaPlayer) then
     CobaiaPlayer.Free;
   CaminhosDocs.Free;
+end;
+
+procedure TForm1.CarregarAssetsMarca;
+  procedure CarregarAsset(Pic: TPicture; const Rel: string);
+  var
+    Cand: string;
+  begin
+    if Pic = nil then Exit;
+    Pic.Clear;
+    Cand := '';
+    if CobaiaPlayer <> nil then
+      Cand := CobaiaPlayer.ResolverCaminhoAsset(Rel);
+    if (Cand = '') or (not FileExists(Cand)) then
+      Cand := ExtractFilePath(ParamStr(0)) + StringReplace(Rel, '/', PathDelim, [rfReplaceAll]);
+    if (Cand = '') or (not FileExists(Cand)) then
+      Cand := GetCurrentDir + PathDelim + StringReplace(Rel, '/', PathDelim, [rfReplaceAll]);
+    if FileExists(Cand) then
+    begin
+      try
+        Pic.LoadFromFile(Cand);
+      except
+        Pic.Clear;
+      end;
+    end;
+  end;
+begin
+  CarregarAsset(FPicEmblemaIcone, 'assets/marca/efugio_emblema_solido.png');
+  CarregarAsset(FPicEmblemaDark, 'assets/marca/efugio_emblema_dark.png');
+  CarregarAsset(FPicEmblemaWatermark, 'assets/marca/efugio_watermark.png');
+end;
+
+procedure TForm1.AtualizarRetratoCobaiaUI(Forcar: Boolean = False);
+var
+  Caminho, Resolvido: string;
+begin
+  if FPicRetratoAtual = nil then Exit;
+  Caminho := '';
+  if CobaiaPlayer <> nil then
+    Caminho := Trim(CobaiaPlayer.ObterRetratoEfetivo);
+
+  if (not Forcar) and SameText(Caminho, FRetratoCarregadoPath) then
+  begin
+    if pbRetratoCobaia <> nil then
+      pbRetratoCobaia.Invalidate;
+    Exit;
+  end;
+
+  FRetratoCarregadoPath := Caminho;
+  FPicRetratoAtual.Clear;
+
+  if Caminho <> '' then
+  begin
+    Resolvido := '';
+    if FileExists(Caminho) then
+      Resolvido := Caminho
+    else if CobaiaPlayer <> nil then
+      Resolvido := CobaiaPlayer.ResolverCaminhoAsset(Caminho);
+    if (Resolvido = '') or (not FileExists(Resolvido)) then
+      Resolvido := ExtractFilePath(ParamStr(0)) + StringReplace(Caminho, '/', PathDelim, [rfReplaceAll]);
+    if (Resolvido = '') or (not FileExists(Resolvido)) then
+      Resolvido := GetCurrentDir + PathDelim + StringReplace(Caminho, '/', PathDelim, [rfReplaceAll]);
+
+    if FileExists(Resolvido) then
+    begin
+      try
+        FPicRetratoAtual.LoadFromFile(Resolvido);
+      except
+        FPicRetratoAtual.Clear;
+      end;
+    end;
+  end;
+
+  if pbRetratoCobaia <> nil then
+    pbRetratoCobaia.Invalidate;
+end;
+
+procedure TForm1.OrganizarLayoutLateral;
+begin
+  if pnlLateral = nil then Exit;
+
+  if pbRetratoCobaia <> nil then
+    pbRetratoCobaia.SetBounds(8, 4, 104, 104);
+
+  pbVital.Align := alNone;
+  pbVital.SetBounds(118, 0, Max(120, pnlLateral.ClientWidth - 118), 112);
+
+  Label1.Top := 121;
+  pbVida.Top := 121;
+  seVidaAtual.Top := 118;
+  Label2.Top := 121;
+  seVidaMax.Top := 118;
+
+  Label3.Top := 149;
+  pbSanidade.Top := 149;
+  seSanAtual.Top := 146;
+  Label4.Top := 149;
+  seSanMax.Top := 146;
+
+  paArmadura.SetBounds(10, 174, 350, 86);
+  laCON.Top := 32; seResCON.Top := 52;
+  laCRB.Top := 32; seResCRB.Top := 52;
+  laFIS.Top := 32; seResFIS.Top := 52;
+  laCOR.Top := 32; seResCOR.Top := 52;
+  laPER.Top := 32; seResPER.Top := 52;
+
+  gbIdentidade.SetBounds(10, 266, 350, 172);
+  laNome.Top := 38; edNome.Top := 34;
+  laJogador.Top := 69; edJogador.Top := 65; laTendencia.Top := 69; cbTendencia.Top := 65;
+  laPotencial.Top := 100; edPotencial.Top := 96;
+  laCorpo.Top := 131; seCorpo.Top := 127; laMovimento.Top := 131; seMovimento.Top := 127;
+
+  gbCombate.SetBounds(10, 444, 350, 180);
+  laDano.Top := 38; seQtdDano.Top := 34; cbTipoDano.Top := 34;
+  btnAplicarDano.Top := 64; btnCurarPV.Top := 64;
+  laSanDelta.Top := 108; seQtdSan.Top := 104; cbTipoTrauma.Top := 104;
+  btnPerderPS.Top := 134; btnRecuperarPS.Top := 134;
+
+  pnlLateralBotoes.Height := 46;
+  btnSalvar.Top := 6;
+  btnCarregar.Top := 6;
+  btnNovo.Top := 6;
+end;
+
+procedure TForm1.PnlLateralPaint(Sender: TObject);
+var
+  W, H: Integer;
+begin
+  W := pnlLateral.ClientWidth;
+  H := pnlLateral.ClientHeight;
+  with pnlLateral.Canvas do
+  begin
+    Brush.Color := ColSidebar;
+    FillRect(0, 0, W, H);
+
+    Brush.Color := RGBToColor(7, 8, 10);
+    FillRect(0, 0, W, 112);
+
+    Pen.Color := ColBorder;
+    MoveTo(0, 112);
+    LineTo(W, 112);
+    MoveTo(W - 1, 0);
+    LineTo(W - 1, H);
+  end;
+end;
+
+procedure TForm1.pbRetratoCobaiaPaint(Sender: TObject);
+var
+  W, H, AreaW, AreaH, DrawW, DrawH, DX, DY: Integer;
+  PicUso: TPicture;
+  ImgR, TagR: TRect;
+  BdrCol, TagTxtCol: TColor;
+  EmObito, Critico, TemRetrato: Boolean;
+  TagTxt: string;
+  TS: TTextStyle;
+begin
+  if pbRetratoCobaia = nil then Exit;
+  W := pbRetratoCobaia.Width;
+  H := pbRetratoCobaia.Height;
+  if (W <= 4) or (H <= 4) then Exit;
+
+  EmObito := (CobaiaPlayer <> nil) and
+    (CobaiaPlayer.TemCondicao(condMorto) or ((CobaiaPlayer.VidaAtual <= 0) and (CobaiaPlayer.VidaMax > 0)));
+  Critico := (CobaiaPlayer <> nil) and
+    ((CobaiaPlayer.VidaAtual <= 1) or CobaiaPlayer.TemCondicao(condMorrendo));
+
+  if FRetratoHover then
+    BdrCol := ColCrimsonBright
+  else if EmObito or Critico then
+    BdrCol := ColCrimson
+  else
+    BdrCol := ColCrimsonDark;
+
+  TemRetrato := (FPicRetratoAtual <> nil) and (FPicRetratoAtual.Graphic <> nil) and (not FPicRetratoAtual.Graphic.Empty);
+  if TemRetrato then
+    PicUso := FPicRetratoAtual
+  else
+    PicUso := FPicEmblemaDark;
+
+  with pbRetratoCobaia.Canvas do
+  begin
+    Brush.Color := ColWell;
+    Pen.Color := BdrCol;
+    Rectangle(0, 0, W, H);
+
+    ImgR := Classes.Rect(3, 3, W - 3, H - 18);
+    if (PicUso <> nil) and (PicUso.Width > 0) and (PicUso.Height > 0) then
+    begin
+      AreaW := ImgR.Right - ImgR.Left;
+      AreaH := ImgR.Bottom - ImgR.Top;
+      if (PicUso.Width * AreaH) >= (AreaW * PicUso.Height) then
+      begin
+        DrawW := AreaW;
+        DrawH := Max(1, Round(AreaW * (PicUso.Height / PicUso.Width)));
+      end
+      else
+      begin
+        DrawH := AreaH;
+        DrawW := Max(1, Round(AreaH * (PicUso.Width / PicUso.Height)));
+      end;
+      DX := ImgR.Left + (AreaW - DrawW) div 2;
+      DY := ImgR.Top + (AreaH - DrawH) div 2;
+      StretchDraw(Classes.Rect(DX, DY, DX + DrawW, DY + DrawH), PicUso.Graphic);
+    end;
+
+    // Retículas carmim nos cantos internos do portrait
+    Pen.Color := ColCrimsonBright;
+    MoveTo(3, 9); LineTo(3, 3); LineTo(9, 3);
+    MoveTo(W - 9, 3); LineTo(W - 3, 3); LineTo(W - 3, 9);
+    MoveTo(3, H - 24); LineTo(3, H - 18); LineTo(9, H - 18);
+    MoveTo(W - 9, H - 18); LineTo(W - 3, H - 18); LineTo(W - 3, H - 24);
+
+    TagR := Classes.Rect(2, H - 17, W - 2, H - 2);
+    Brush.Color := RGBToColor(10, 10, 13);
+    FillRect(TagR);
+    Pen.Color := ColCrimson;
+    MoveTo(TagR.Left, TagR.Top);
+    LineTo(TagR.Right, TagR.Top);
+
+    TagTxtCol := ColCrimsonText;
+    if FRetratoHover then
+      TagTxt := 'TROCAR RETRATO'
+    else if (CobaiaPlayer <> nil) and (Trim(CobaiaPlayer.RetratoEstado) <> '') then
+      TagTxt := UTF8UpperCase(Trim(CobaiaPlayer.RetratoEstado))
+    else if EmObito then
+      TagTxt := 'ÓBITO'
+    else if Critico then
+      TagTxt := 'CRÍTICO'
+    else if (CobaiaPlayer <> nil) and CobaiaPlayer.TemCondicao(condEnlouquecido) then
+    begin
+      TagTxt := 'ENLOUQUECIDO';
+      TagTxtCol := ColSanBlue;
+    end
+    else if TemRetrato then
+    begin
+      TagTxt := 'RETRATO // OVS';
+      TagTxtCol := ColTxtMuted;
+    end
+    else
+      TagTxt := 'EFÚGIO // OVS';
+
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -9;
+    Font.Style := [fsBold];
+    Font.Color := TagTxtCol;
+    TS := TextStyle;
+    TS.Alignment := taCenter;
+    TS.Layout := tlCenter;
+    TS.SingleLine := True;
+    TS.Clipping := True;
+    TS.EndEllipsis := True;
+    TextRect(TagR, TagR.Left + 2, TagR.Top, TagTxt, TS);
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.pbRetratoCobaiaClick(Sender: TObject);
+begin
+  if CobaiaPlayer = nil then Exit;
+  if ExecutarDialogoPortraitOVS(Self, CobaiaPlayer, ExtractFilePath(ParamStr(0)), FPicEmblemaDark) then
+  begin
+    CobaiaPlayer.RegistrarHistorico('Portrait da cobaia atualizado');
+    AtualizarRetratoCobaiaUI(True);
+    SincronizarUIComCobaia;
+  end;
+end;
+
+procedure TForm1.pbRetratoCobaiaMouseEnter(Sender: TObject);
+begin
+  if not FRetratoHover then
+  begin
+    FRetratoHover := True;
+    if pbRetratoCobaia <> nil then
+      pbRetratoCobaia.Invalidate;
+  end;
+end;
+
+procedure TForm1.pbRetratoCobaiaMouseLeave(Sender: TObject);
+begin
+  if FRetratoHover then
+  begin
+    FRetratoHover := False;
+    if pbRetratoCobaia <> nil then
+      pbRetratoCobaia.Invalidate;
+  end;
 end;
 
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -1776,10 +2123,14 @@ end;
 
 procedure TForm1.FormResize(Sender: TObject);
 begin
+  OrganizarLayoutLateral;
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
+  pnlLateral.Invalidate;
+  if pbRetratoCobaia <> nil then
+    pbRetratoCobaia.Invalidate;
   pbTopNav.Invalidate;
   pbMaleta.Invalidate;
 end;
@@ -1875,10 +2226,10 @@ begin
   with pbVital.Canvas do
   begin
     // Fundo e grade
-    Brush.Color := RGBToColor(7, 9, 11);
+    Brush.Color := RGBToColor(7, 8, 10);
     FillRect(0, 0, W, H);
 
-    Pen.Color := RGBToColor(20, 26, 28);
+    Pen.Color := RGBToColor(20, 22, 26);
     Pen.Width := 1;
 
     for X := 0 to (W div 20) do
@@ -1939,12 +2290,15 @@ begin
     end;
 
     // HUD corner telemetry
+    if (FPicEmblemaIcone <> nil) and (FPicEmblemaIcone.Graphic <> nil) and (not FPicEmblemaIcone.Graphic.Empty) then
+      StretchDraw(Classes.Rect(8, 4, 22, 18), FPicEmblemaIcone.Graphic);
+
     Brush.Style := bsClear;
     Font.Name := 'Segoe UI';
     Font.Height := -10;
     Font.Style := [fsBold];
     Font.Color := ColTxtMuted;
-    TextOut(10, 6, 'MONITOR VITAL // OVS');
+    TextOut(26, 5, 'VITAL // OVS');
 
     if CobaiaPlayer <> nil then
     begin
@@ -2162,11 +2516,12 @@ begin
 
       if i = ActiveIdx then
       begin
-        Brush.Color := ColCard;
+        Brush.Color := MixColor(ColCard, ColCrimson, 0.10);
         FillRect(R);
-        // Brass top bar + active bottom underline
-        Brush.Color := ColBrass;
+        // Crimson top bar + active bottom underline
+        Brush.Color := ColCrimsonBright;
         FillRect(Classes.Rect(X0, 0, X1, 3));
+        Brush.Color := ColCrimson;
         FillRect(Classes.Rect(X0, H - 3, X1, H));
         Font.Color := ColTxtPrimary;
       end
@@ -2329,7 +2684,7 @@ procedure TForm1.CardPanelPaint(Sender: TObject);
 var
   P: TPanel;
   W, H: Integer;
-  Titulo: string;
+  Titulo, RubTxt: string;
   Accent: TColor;
 begin
   if not (Sender is TPanel) then Exit;
@@ -2338,7 +2693,7 @@ begin
   H := P.ClientHeight;
 
   Titulo := 'PAINEL';
-  Accent := ColBrass;
+  Accent := ColCrimson;
   if P = paArmadura then
   begin
     Titulo := 'RESISTÊNCIAS DE ARMADURA';
@@ -2346,42 +2701,42 @@ begin
   end
   else if P = gbIdentidade then
   begin
-    Titulo := 'IDENTIFICAÇÃO DA COBAIA';
-    Accent := ColBrass;
+    Titulo := 'DOSSIÊ DA COBAIA';
+    Accent := ColCrimson;
   end
   else if P = gbCombate then
   begin
-    Titulo := 'DANO, CURA & SANIDADE';
-    Accent := ColCrimson;
+    Titulo := 'TRAUMA CLÍNICO — PV & PS';
+    Accent := ColCrimsonBright;
   end
   else if P = gbDetalhesItem then
   begin
-    Titulo := 'INSPETOR DE EQUIPAMENTO';
-    Accent := ColBrass;
+    Titulo := 'EXAME DE EQUIPAMENTO';
+    Accent := ColCrimson;
   end
   else if P = gbAcoesMedicas then
   begin
-    Titulo := 'PRIMEIROS SOCORROS (OVS)';
+    Titulo := 'PROTOCOLO MÉDICO (OVS)';
     Accent := ColGreen;
   end
   else if P = pnlDocsLista then
   begin
-    Titulo := 'ARQUIVOS & MANUSCRITOS';
-    Accent := ColSanBlue;
+    Titulo := 'ARQUIVOS DA INSTALAÇÃO';
+    Accent := ColBorderHi;
   end
   else if P = pnlAnotacoes then
   begin
-    Titulo := 'CADERNO DE CAMPO & PISTAS';
-    Accent := ColBrass;
+    Titulo := 'CADERNO DE CAMPO // MAR NEGRO';
+    Accent := ColCrimson;
   end
   else if P = gbCondicoes then
   begin
-    Titulo := 'CONDIÇÕES CLÍNICAS & AFLIÇÕES';
-    Accent := ColCrimson;
+    Titulo := 'QUADRO CLÍNICO & AFLIÇÕES';
+    Accent := ColCrimsonBright;
   end
   else if P = gbHistorico then
   begin
-    Titulo := 'REGISTRO DE EVENTOS DA SESSÃO';
+    Titulo := 'REGISTRO DO EXPERIMENTO';
     Accent := ColTxtMuted;
   end;
 
@@ -2413,6 +2768,13 @@ begin
     Font.Style := [fsBold];
     Font.Color := ColTxtPrimary;
     TextOut(12, 7, Titulo);
+
+    if (P = gbIdentidade) and (CobaiaPlayer <> nil) then
+    begin
+      RubTxt := Format('₽ %d', [CobaiaPlayer.Rublos]);
+      Font.Color := ColAmber;
+      TextOut(W - TextWidth(RubTxt) - 10, 7, RubTxt);
+    end;
     Brush.Style := bsSolid;
   end;
 end;
@@ -2435,7 +2797,7 @@ begin
   NumRows := Max(0, P.Tag);
 
   Titulo := 'PERÍCIAS';
-  Accent := ColBrass;
+  Accent := ColCrimson;
   if P = gbCognicao then
   begin
     Titulo := '01 // COGNIÇÃO';
@@ -2454,17 +2816,17 @@ begin
   else if P = gbInterpessoal then
   begin
     Titulo := '04 // INTERPESSOAL';
-    Accent := ColBrass;
+    Accent := ColBorderHi;
   end
   else if P = gbBatalha then
   begin
     Titulo := '05 // BATALHA';
-    Accent := ColCrimson;
+    Accent := ColCrimsonBright;
   end
   else if P = gbGeral then
   begin
     Titulo := '06 // GERAL';
-    Accent := ColTxtMuted;
+    Accent := ColCrimson;
   end;
 
   SpinX := W - 156;
@@ -2590,7 +2952,7 @@ end;
 
 procedure TForm1.DocViewerPaint(Sender: TObject);
 var
-  W, H,Pad: Integer;
+  W, H, Pad, MarcaSize, MarcaX, MarcaY: Integer;
   R: TRect;
   TS: TTextStyle;
 begin
@@ -2604,12 +2966,12 @@ begin
     FillRect(0, 0, W, H);
 
     R := Classes.Rect(Pad, Pad, W - Pad, H - Pad);
-    Brush.Color := RGBToColor(12, 14, 17);
+    Brush.Color := RGBToColor(10, 11, 13);
     Pen.Color := ColBorder;
     Rectangle(R);
 
     // Corner viewfinder reticles
-    Pen.Color := ColBrassDark;
+    Pen.Color := ColCrimson;
     MoveTo(R.Left + 8, R.Top + 24); LineTo(R.Left + 8, R.Top + 8); LineTo(R.Left + 24, R.Top + 8);
     MoveTo(R.Right - 24, R.Top + 8); LineTo(R.Right - 8, R.Top + 8); LineTo(R.Right - 8, R.Top + 24);
     MoveTo(R.Left + 8, R.Bottom - 24); LineTo(R.Left + 8, R.Bottom - 8); LineTo(R.Left + 24, R.Bottom - 8);
@@ -2617,21 +2979,34 @@ begin
 
     if (imgDocumento.Picture = nil) or (imgDocumento.Picture.Graphic = nil) or imgDocumento.Picture.Graphic.Empty then
     begin
+      if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
+      begin
+        MarcaSize := Min(220, Min(R.Right - R.Left - 40, R.Bottom - R.Top - 40));
+        if MarcaSize > 24 then
+        begin
+          MarcaX := R.Left + ((R.Right - R.Left) - MarcaSize) div 2;
+          MarcaY := R.Top + ((R.Bottom - R.Top) - MarcaSize) div 2;
+          StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
+        end;
+      end;
+
       Brush.Style := bsClear;
       TS := TextStyle;
       TS.Alignment := taCenter;
       TS.Layout := tlCenter;
+      TS.Wordbreak := True;
+      TS.SingleLine := False;
       Font.Name := 'Segoe UI';
-      Font.Height := -13;
-      Font.Style := [fsBold];
-      Font.Color := ColTxtMuted;
-      TextRect(Classes.Rect(R.Left + 16, H div 2 - 26, R.Right - 16, H div 2), 0, 0,
-        'NENHUM DOCUMENTO EM EXIBIÇÃO', TS);
       Font.Height := -11;
+      Font.Style := [fsBold];
+      Font.Color := ColCrimsonText;
+      TextRect(Classes.Rect(R.Left + 16, H div 2 - 40, R.Right - 16, H div 2 - 2), 0, 0,
+        'ARQUIVO CLASSIFICADO // MAR NEGRO', TS);
+      Font.Height := -10;
       Font.Style := [];
       Font.Color := ColTxtDim;
-      TextRect(Classes.Rect(R.Left + 16, H div 2 + 2, R.Right - 16, H div 2 + 26), 0, 0,
-        'Selecione um item na lista ou use "+ Carregar Documento"', TS);
+      TextRect(Classes.Rect(R.Left + 16, H div 2 + 2, R.Right - 16, H div 2 + 44), 0, 0,
+        'Selecione um documento na lista ou use "+ Carregar Documento"', TS);
       Brush.Style := bsSolid;
     end;
   end;
@@ -2990,7 +3365,8 @@ end;
 
 procedure TForm1.pbMaletaPaint(Sender: TObject);
 var
-  GridCols, GridRows, W, H, C, R, i, UsedSlots, CellX, CellY, DropC, DropR: Integer;
+  GridCols, GridRows, W, H, C, R, i, UsedSlots, RublosVal, CellX, CellY, DropC, DropR: Integer;
+  MarcaSize, MarcaX, MarcaY: Integer;
   TrayRect, CellRect, ItemRect, DestRect, BadgeRect, GhostRect, ClipR: TRect;
   Item, ItemHover: TItem;
   Pic: TPicture;
@@ -3007,10 +3383,12 @@ begin
   H := pbMaleta.Height;
   TS := pbMaleta.Canvas.TextStyle;
 
+  RublosVal := 0;
   if CobaiaPlayer <> nil then
   begin
     GridCols := CobaiaPlayer.MaletaColunas;
     GridRows := CobaiaPlayer.MaletaLinhas;
+    RublosVal := CobaiaPlayer.Rublos;
   end
   else
   begin
@@ -3037,29 +3415,29 @@ begin
     FillRect(0, 0, W, H);
 
     // Subtle workbench crosshairs
-    Pen.Color := RGBToColor(24, 27, 32);
+    Pen.Color := RGBToColor(24, 25, 30);
     MoveTo(16, 16); LineTo(42, 16); MoveTo(16, 16); LineTo(16, 42);
     MoveTo(W - 42, 16); LineTo(W - 16, 16); MoveTo(W - 16, 16); LineTo(W - 16, 42);
     MoveTo(16, H - 16); LineTo(42, H - 16); MoveTo(16, H - 42); LineTo(16, H - 16);
     MoveTo(W - 42, H - 16); LineTo(W - 16, H - 16); MoveTo(W - 16, H - 42); LineTo(W - 16, H - 16);
 
     // Outer attaché case shell
-    Brush.Color := RGBToColor(33, 37, 43);
+    Brush.Color := RGBToColor(26, 27, 32);
     Pen.Color := ColBorderHi;
     Rectangle(FMaletaCaseRect);
 
     // Case highlight & shadow bevel
-    Pen.Color := RGBToColor(68, 75, 86);
+    Pen.Color := RGBToColor(58, 60, 68);
     MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 2);
     LineTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Top + 1);
     LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
-    Pen.Color := RGBToColor(14, 16, 18);
+    Pen.Color := RGBToColor(8, 9, 11);
     MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 1);
     LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Bottom - 1);
     LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
 
     // Metallic corner guards
-    Brush.Color := RGBToColor(48, 54, 62);
+    Brush.Color := RGBToColor(38, 40, 46);
     Pen.Color := ColBorderHi;
     Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Top, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Top + 14);
     Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Top, FMaletaCaseRect.Right, FMaletaCaseRect.Top + 14);
@@ -3067,19 +3445,19 @@ begin
     Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Right, FMaletaCaseRect.Bottom);
 
     // Top suitcase clasp latches
-    Brush.Color := ColBrassDark;
-    Pen.Color := ColBrass;
+    Brush.Color := ColCrimsonDark;
+    Pen.Color := ColCrimsonBright;
     Rectangle(FMaletaCaseRect.Left + 62, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Left + 106, FMaletaCaseRect.Top + 7);
     Rectangle(FMaletaCaseRect.Right - 106, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Right - 62, FMaletaCaseRect.Top + 7);
 
-    // Case header stencil & slot counter (cleanly below clasps)
+    // Case header stencil & Rublos/slot counter
     Brush.Style := bsClear;
     Font.Name := 'Segoe UI';
     Font.Height := -10;
     Font.Style := [fsBold];
-    Font.Color := ColBrass;
-    TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA TÁTICA // OVS');
-    Txt := Format('%d / %d SLOTS', [UsedSlots, GridCols * GridRows]);
+    Font.Color := ColCrimsonText;
+    TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA DE CAMPO // EFÚGIO');
+    Txt := Format('₽ %d   •   %d / %d SLOTS', [RublosVal, UsedSlots, GridCols * GridRows]);
     Font.Color := ColTxtMuted;
     TextOut(FMaletaOriginX + FMaletaCellSize * GridCols - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
 
@@ -3100,8 +3478,8 @@ begin
     // Inner recessed foam tray
     TrayRect := Classes.Rect(FMaletaOriginX - 2, FMaletaOriginY - 2,
       FMaletaOriginX + FMaletaCellSize * GridCols + 2, FMaletaOriginY + FMaletaCellSize * GridRows + 2);
-    Brush.Color := RGBToColor(11, 13, 16);
-    Pen.Color := RGBToColor(58, 64, 74);
+    Brush.Color := RGBToColor(9, 10, 12);
+    Pen.Color := RGBToColor(54, 56, 64);
     Rectangle(TrayRect);
 
     // Draw all slots
@@ -3112,17 +3490,29 @@ begin
         CellY := FMaletaOriginY + R * FMaletaCellSize;
         CellRect := Classes.Rect(CellX + 1, CellY + 1, CellX + FMaletaCellSize - 1, CellY + FMaletaCellSize - 1);
 
-        Brush.Color := RGBToColor(18, 21, 26);
-        Pen.Color := RGBToColor(30, 35, 42);
+        Brush.Color := RGBToColor(15, 16, 20);
+        Pen.Color := RGBToColor(27, 28, 34);
         Rectangle(CellRect);
 
         // Micro crosshair inside each slot pocket
-        Pen.Color := RGBToColor(32, 37, 45);
+        Pen.Color := RGBToColor(30, 32, 38);
         MoveTo(CellX + FMaletaCellSize div 2 - 3, CellY + FMaletaCellSize div 2);
         LineTo(CellX + FMaletaCellSize div 2 + 4, CellY + FMaletaCellSize div 2);
         MoveTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 - 3);
         LineTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 + 4);
       end;
+
+    // Efúgio watermark in tray background
+    if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
+    begin
+      MarcaSize := Round(Min(TrayRect.Right - TrayRect.Left, TrayRect.Bottom - TrayRect.Top) * 0.72);
+      if MarcaSize > 24 then
+      begin
+        MarcaX := TrayRect.Left + ((TrayRect.Right - TrayRect.Left) - MarcaSize) div 2;
+        MarcaY := TrayRect.Top + ((TrayRect.Bottom - TrayRect.Top) - MarcaSize) div 2;
+        StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
+      end;
+    end;
 
     // Draw stored items as merged RE4 equipment blocks
     if CobaiaPlayer <> nil then
@@ -3140,7 +3530,7 @@ begin
             FMaletaOriginY + OrigemY * FMaletaCellSize + 2,
             FMaletaOriginX + (OrigemX + OrigemLarg) * FMaletaCellSize - 2,
             FMaletaOriginY + (OrigemY + OrigemAlt) * FMaletaCellSize - 2);
-          Brush.Color := RGBToColor(22, 26, 31);
+          Brush.Color := RGBToColor(22, 24, 29);
           Pen.Style := psDot;
           Pen.Color := ColBorderHi;
           Rectangle(ItemRect);
@@ -3154,14 +3544,14 @@ begin
           FMaletaOriginX + (Item.SlotX + Item.Largura) * FMaletaCellSize - 2,
           FMaletaOriginY + (Item.SlotY + Item.Altura) * FMaletaCellSize - 2);
 
-        TileCol := MixColor(RGBToColor(26, 30, 36), ColorToRGB(Item.Cor), 0.36);
+        TileCol := MixColor(RGBToColor(26, 28, 34), ColorToRGB(Item.Cor), 0.36);
         if Item = ItemHover then
           TileCol := MixColor(TileCol, ColTxtPrimary, 0.08);
 
         if Item = ItemSelecionado then
           BdrCol := ColAmber
         else if Item.Equipado then
-          BdrCol := ColBrass
+          BdrCol := ColCrimsonBright
         else if Item = ItemHover then
           BdrCol := ColTxtMuted
         else
@@ -3248,13 +3638,13 @@ begin
         if Item.Equipado then
         begin
           BadgeRect := Classes.Rect(ItemRect.Right - 32, ItemRect.Top + 4, ItemRect.Right - 4, ItemRect.Top + 17);
-          Brush.Color := ColBrass;
-          Pen.Color := MixColor(ColBrass, clWhite, 0.3);
+          Brush.Color := ColCrimsonBright;
+          Pen.Color := MixColor(ColCrimsonBright, clWhite, 0.30);
           Rectangle(BadgeRect);
           Brush.Style := bsClear;
           Font.Height := -9;
           Font.Style := [fsBold];
-          Font.Color := ColDarkBg;
+          Font.Color := ColTxtPrimary;
           TS.Alignment := taCenter;
           TS.Layout := tlCenter;
           TextRect(BadgeRect, BadgeRect.Left, BadgeRect.Top, 'EQP', TS);

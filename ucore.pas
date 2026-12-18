@@ -130,6 +130,10 @@ type
       FRublos: Integer;
       FPersonagemId: string;
       FRetratoArquivo: string;
+      FRetratoCustomCaminho: string;
+      FRetratoEstado: string;
+      FRetratoRemotoUrl: string;
+      FRetratoRevisao: Integer;
       FCaminhoEscolhido: string;
       FFobiaEscolhida: string;
 
@@ -235,6 +239,13 @@ type
         property Rublos: Integer read FRublos write SetRublos;
         property PersonagemId: string read FPersonagemId write FPersonagemId;
         property RetratoArquivo: string read FRetratoArquivo write FRetratoArquivo;
+        property RetratoCustomCaminho: string read FRetratoCustomCaminho write FRetratoCustomCaminho;
+        property RetratoEstado: string read FRetratoEstado write FRetratoEstado;
+        property RetratoRemotoUrl: string read FRetratoRemotoUrl write FRetratoRemotoUrl;
+        property RetratoRevisao: Integer read FRetratoRevisao write FRetratoRevisao;
+        function ObterRetratoEfetivo: string;
+        procedure DefinirRetratoOverride(const Caminho, Estado: string; const UrlRemota: string = '');
+        procedure LimparRetratoOverride;
         property CaminhoEscolhido: string read FCaminhoEscolhido write FCaminhoEscolhido;
         property FobiaEscolhida: string read FFobiaEscolhida write FFobiaEscolhida;
 
@@ -364,6 +375,10 @@ type
     FRublos := 0;
     FPersonagemId := '';
     FRetratoArquivo := '';
+    FRetratoCustomCaminho := '';
+    FRetratoEstado := '';
+    FRetratoRemotoUrl := '';
+    FRetratoRevisao := 0;
     FCaminhoEscolhido := '';
     FFobiaEscolhida := '';
     FUsaSanidade := True;
@@ -570,6 +585,30 @@ type
     FHistorico.Clear;
   end;
 
+  function TCobaia.ObterRetratoEfetivo: string;
+  begin
+    if Trim(FRetratoCustomCaminho) <> '' then
+      Result := Trim(FRetratoCustomCaminho)
+    else
+      Result := Trim(FRetratoArquivo);
+  end;
+
+  procedure TCobaia.DefinirRetratoOverride(const Caminho, Estado: string; const UrlRemota: string = '');
+  begin
+    FRetratoCustomCaminho := Trim(Caminho);
+    FRetratoEstado := Trim(Estado);
+    FRetratoRemotoUrl := Trim(UrlRemota);
+    Inc(FRetratoRevisao);
+  end;
+
+  procedure TCobaia.LimparRetratoOverride;
+  begin
+    FRetratoCustomCaminho := '';
+    FRetratoEstado := '';
+    FRetratoRemotoUrl := '';
+    Inc(FRetratoRevisao);
+  end;
+
   procedure TCobaia.LimparFicha(const NovoNome: string = 'Nova Cobaia');
   var
     i: Integer;
@@ -586,6 +625,10 @@ type
     FUsaSanidade := True;
     FPersonagemId := '';
     FRetratoArquivo := '';
+    FRetratoCustomCaminho := '';
+    FRetratoEstado := '';
+    FRetratoRemotoUrl := '';
+    FRetratoRevisao := 0;
     FCaminhoEscolhido := '';
     FFobiaEscolhida := '';
     FVidaMax := 10;
@@ -797,6 +840,10 @@ type
       JIdentidade.Add('UsaSanidade', FUsaSanidade);
       JIdentidade.Add('PersonagemId', FPersonagemId);
       JIdentidade.Add('RetratoArquivo', FRetratoArquivo);
+      JIdentidade.Add('RetratoCustomCaminho', FRetratoCustomCaminho);
+      JIdentidade.Add('RetratoEstado', FRetratoEstado);
+      JIdentidade.Add('RetratoRemotoUrl', FRetratoRemotoUrl);
+      JIdentidade.Add('RetratoRevisao', FRetratoRevisao);
       JIdentidade.Add('CaminhoEscolhido', FCaminhoEscolhido);
       JIdentidade.Add('FobiaEscolhida', FFobiaEscolhida);
       JRaiz.Add('Identidade', JIdentidade);
@@ -990,6 +1037,10 @@ type
         UsaSanTemp := JIdentidade.Get('UsaSanidade', True);
         Temp.FPersonagemId := JIdentidade.Get('PersonagemId', '');
         Temp.FRetratoArquivo := JIdentidade.Get('RetratoArquivo', '');
+        Temp.FRetratoCustomCaminho := JIdentidade.Get('RetratoCustomCaminho', '');
+        Temp.FRetratoEstado := JIdentidade.Get('RetratoEstado', '');
+        Temp.FRetratoRemotoUrl := JIdentidade.Get('RetratoRemotoUrl', '');
+        Temp.FRetratoRevisao := JIdentidade.Get('RetratoRevisao', 0);
         Temp.FCaminhoEscolhido := JIdentidade.Get('CaminhoEscolhido', '');
         Temp.FFobiaEscolhida := JIdentidade.Get('FobiaEscolhida', '');
       end;
@@ -1141,6 +1192,10 @@ type
       FUsaSanidade := Temp.FUsaSanidade;
       FPersonagemId := Temp.FPersonagemId;
       FRetratoArquivo := Temp.FRetratoArquivo;
+      FRetratoCustomCaminho := Temp.FRetratoCustomCaminho;
+      FRetratoEstado := Temp.FRetratoEstado;
+      FRetratoRemotoUrl := Temp.FRetratoRemotoUrl;
+      FRetratoRevisao := Temp.FRetratoRevisao;
       FCaminhoEscolhido := Temp.FCaminhoEscolhido;
       FFobiaEscolhida := Temp.FFobiaEscolhida;
       FVidaAtual := Temp.FVidaAtual;

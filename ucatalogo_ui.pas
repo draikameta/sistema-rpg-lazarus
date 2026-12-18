@@ -112,23 +112,26 @@ type
 
 implementation
 
-function ColDarkBg: TColor; inline; begin Result := RGBToColor(16, 18, 20); end;
-function ColSidebar: TColor; inline; begin Result := RGBToColor(21, 23, 26); end;
-function ColCard: TColor; inline; begin Result := RGBToColor(28, 31, 36); end;
-function ColCardHdr: TColor; inline; begin Result := RGBToColor(35, 39, 46); end;
-function ColWell: TColor; inline; begin Result := RGBToColor(19, 21, 25); end;
-function ColHover: TColor; inline; begin Result := RGBToColor(44, 49, 58); end;
-function ColBorder: TColor; inline; begin Result := RGBToColor(52, 57, 66); end;
-function ColBorderHi: TColor; inline; begin Result := RGBToColor(86, 94, 108); end;
-function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(236, 234, 228); end;
-function ColTxtMuted: TColor; inline; begin Result := RGBToColor(150, 156, 164); end;
-function ColTxtDim: TColor; inline; begin Result := RGBToColor(102, 108, 118); end;
-function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 62, 68); end;
-function ColSanBlue: TColor; inline; begin Result := RGBToColor(64, 158, 232); end;
-function ColBrass: TColor; inline; begin Result := RGBToColor(198, 156, 78); end;
-function ColBrassDark: TColor; inline; begin Result := RGBToColor(78, 58, 24); end;
-function ColGreen: TColor; inline; begin Result := RGBToColor(72, 196, 120); end;
-function ColAmber: TColor; inline; begin Result := RGBToColor(235, 178, 68); end;
+function ColDarkBg: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
+function ColSidebar: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
+function ColCard: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
+function ColCardHdr: TColor; inline; begin Result := RGBToColor(30, 31, 36); end;
+function ColWell: TColor; inline; begin Result := RGBToColor(11, 12, 14); end;
+function ColHover: TColor; inline; begin Result := RGBToColor(39, 40, 46); end;
+function ColBorder: TColor; inline; begin Result := RGBToColor(46, 47, 54); end;
+function ColBorderHi: TColor; inline; begin Result := RGBToColor(78, 80, 88); end;
+function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
+function ColTxtMuted: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
+function ColTxtDim: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
+function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
+function ColCrimsonBright: TColor; inline; begin Result := RGBToColor(242, 46, 58); end;
+function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
+function ColCrimsonText: TColor; inline; begin Result := RGBToColor(242, 82, 92); end;
+function ColSanBlue: TColor; inline; begin Result := RGBToColor(70, 152, 224); end;
+function ColBrass: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
+function ColBrassDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
+function ColGreen: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
+function ColAmber: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
 
 function MixColorCat(C1, C2: TColor; T: Double): TColor;
 var
@@ -1008,7 +1011,7 @@ begin
   else
     ColBonus := ColGreen;
 
-  ColDisp := ColBrass;
+  ColDisp := ColCrimsonText;
   PillW := Min(160, (W - 26) div 2);
   if PillW < 136 then
   begin
@@ -1135,7 +1138,7 @@ begin
 
     // Pills: Categoria, Dificuldade, Status
     Brush.Style := bsSolid;
-    if T.Categoria = catBonus then CatCol := ColBrass else CatCol := ColTxtMuted;
+    if T.Categoria = catBonus then CatCol := ColAmber else CatCol := ColTxtMuted;
     BadgeR := Classes.Rect(XInfo, 44, XInfo + 68, 63);
     Brush.Color := MixColorCat(ColWell, CatCol, 0.22);
     Pen.Color := CatCol;
@@ -1224,7 +1227,7 @@ begin
     Cols[0] := ColCrimson;
     if not T.UsaSanidade then Cols[1] := ColTxtMuted else Cols[1] := ColSanBlue;
     Cols[2] := ColTxtPrimary;
-    Cols[3] := ColBrass;
+    Cols[3] := ColTxtPrimary;
 
     BoxW := (W - 36) div 4;
     TS := TextStyle;
@@ -1307,14 +1310,14 @@ begin
       Conf := PersonagemConfirmadoParaJogador(T.Id);
 
       if IsSel then
-        CardFill := MixColorCat(ColCard, ColBrass, 0.12)
+        CardFill := MixColorCat(ColCard, ColCrimson, 0.14)
       else if IsHover then
         CardFill := ColHover
       else
         CardFill := ColCard;
 
       if IsSel then
-        BdrCol := ColBrass
+        BdrCol := ColCrimsonBright
       else if IsHover then
         BdrCol := ColBorderHi
       else
@@ -1327,7 +1330,7 @@ begin
       if IsSel then
       begin
         Brush.Style := bsClear;
-        Pen.Color := ColBrass;
+        Pen.Color := ColCrimsonBright;
         Rectangle(CardR.Left + 1, CardR.Top + 1, CardR.Right - 1, CardR.Bottom - 1);
         Brush.Style := bsSolid;
       end;
@@ -1358,7 +1361,7 @@ begin
       end;
 
       // Pill Categoria + Dificuldade
-      if T.Categoria = catBonus then CatCol := ColBrass else CatCol := ColTxtMuted;
+      if T.Categoria = catBonus then CatCol := ColAmber else CatCol := ColTxtMuted;
       PillR := Classes.Rect(CardR.Left + 94, CardR.Top + 13, CardR.Left + 150, CardR.Top + 29);
       Brush.Color := MixColorCat(ColWell, CatCol, 0.22);
       Pen.Color := CatCol;
@@ -1476,8 +1479,8 @@ begin
 
   if IsAtivo then
   begin
-    FillCol := MixColorCat(ColCardHdr, ColBrass, 0.28);
-    BdrCol := ColBrass;
+    FillCol := MixColorCat(ColCardHdr, ColCrimson, 0.28);
+    BdrCol := ColCrimsonBright;
     TxtCol := ColTxtPrimary;
   end
   else if IsHover then
@@ -1500,7 +1503,7 @@ begin
     Rectangle(0, 0, Btn.Width, Btn.Height);
     if IsAtivo then
     begin
-      Brush.Color := ColBrass;
+      Brush.Color := ColCrimsonBright;
       FillRect(Classes.Rect(1, Btn.Height - 3, Btn.Width - 1, Btn.Height - 1));
     end;
     Brush.Style := bsClear;
@@ -1540,20 +1543,20 @@ begin
   end
   else if IsDown then
   begin
-    FillCol := ColBrassDark;
-    BdrCol := ColBrass;
+    FillCol := ColCrimsonDark;
+    BdrCol := ColCrimsonBright;
     TxtCol := ColTxtPrimary;
   end
   else if IsHover then
   begin
-    FillCol := MixColorCat(ColCardHdr, ColBrass, 0.42);
-    BdrCol := ColAmber;
+    FillCol := MixColorCat(ColCrimsonDark, ColCrimson, 0.45);
+    BdrCol := ColCrimsonBright;
     TxtCol := clWhite;
   end
   else
   begin
-    FillCol := MixColorCat(ColCardHdr, ColBrass, 0.25);
-    BdrCol := ColBrass;
+    FillCol := MixColorCat(ColCrimsonDark, ColCrimson, 0.25);
+    BdrCol := ColCrimsonBright;
     TxtCol := ColTxtPrimary;
   end;
 
@@ -1564,7 +1567,7 @@ begin
     Rectangle(0, 0, FBtnConfirmar.Width, FBtnConfirmar.Height);
     if FBtnConfirmar.Enabled then
     begin
-      Brush.Color := ColBrass;
+      Brush.Color := ColCrimsonBright;
       FillRect(Classes.Rect(1, 1, 5, FBtnConfirmar.Height - 1));
     end;
     Brush.Style := bsClear;
