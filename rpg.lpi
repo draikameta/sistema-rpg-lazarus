@@ -57,6 +57,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="upersonagens_data"/>
       </Unit>
+      <Unit>
+        <Filename Value="ucatalogo_ui.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ucatalogo_ui"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

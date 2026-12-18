@@ -6,7 +6,8 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
-  StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, Ucore, Types;
+  StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, Ucore, Types,
+  upersonagens_catalogo, upersonagens_data, ucatalogo_ui;
 
 type
 
@@ -345,6 +346,7 @@ type
     procedure mmDiarioChange(Sender: TObject);
     procedure mmItemDescChange(Sender: TObject);
     procedure PageControl1Change(Sender: TObject);
+    function LarguraAbaTopNav: Integer;
     procedure pbVitalPaint(Sender: TObject);
     procedure pbTopNavPaint(Sender: TObject);
     procedure pbTopNavMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -447,6 +449,10 @@ type
     FHoverSkillLbl: TLabel;
     FUltimaRolagemTipo: TResultadoTeste;
     FTemRolagem: Boolean;
+    FCatalogoMesa: TGerenciadorCatalogoMesa;
+    FPainelCatalogo: TPanelCatalogoOVS;
+    FtsCatalogo: TTabSheet;
+    procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure AtualizarBarras;
     procedure AtualizarTituloJanela;
     procedure AtualizarHistoricoUI;
@@ -527,7 +533,7 @@ end;
 
 procedure TForm1.seVidaAtualChange(Sender: TObject);
 begin
-  if CobaiaPlayer = nil then Exit;
+  if (CobaiaPlayer = nil) or FSincronizandoUI then Exit;
 
   CobaiaPlayer.VidaAtual := seVidaAtual.Value;
 
@@ -536,21 +542,21 @@ end;
 
 procedure TForm1.seVidaMaxChange(Sender: TObject);
 begin
-  if CobaiaPlayer = nil then Exit;
+  if (CobaiaPlayer = nil) or FSincronizandoUI then Exit;
   CobaiaPlayer.VidaMax := seVidaMax.Value;
   AtualizarBarras;
 end;
 
 procedure TForm1.seSanAtualChange(Sender: TObject);
 begin
-  if CobaiaPlayer = nil then Exit;
+  if (CobaiaPlayer = nil) or FSincronizandoUI then Exit;
   CobaiaPlayer.SanidadeAtual := seSanAtual.Value;
   AtualizarBarras;
 end;
 
 procedure TForm1.seSanMaxChange(Sender: TObject);
 begin
-  if CobaiaPlayer = nil then Exit;
+  if (CobaiaPlayer = nil) or FSincronizandoUI then Exit;
   CobaiaPlayer.SanidadeMax := seSanMax.Value;
   AtualizarBarras;
 end;
@@ -720,6 +726,22 @@ begin
   end;
 end;
 
+procedure TForm1.OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
+begin
+  if NovaCobaia = nil then Exit;
+  ItemSelecionado := nil;
+  ItemSegurado := nil;
+  ItemAlvoMenu := nil;
+  FreeAndNil(CobaiaPlayer);
+  CobaiaPlayer := NovaCobaia;
+  SincronizarUIComCobaia;
+  AtualizarDetalhesItemUI;
+  OrganizarLayoutPericias;
+  CalcularGeometriaMaleta;
+  PageControl1.ActivePageIndex := 0;
+  pbTopNav.Invalidate;
+end;
+
 procedure TForm1.SincronizarUIComCobaia;
 var
   i: Integer;
@@ -737,10 +759,25 @@ begin
     seCorpo.Value := CobaiaPlayer.Corpo;
     seMovimento.Value := CobaiaPlayer.Movimento;
 
+    if not CobaiaPlayer.UsaSanidade then
+    begin
+      seSanMax.MinValue := 0;
+      seSanAtual.MinValue := 0;
+    end
+    else
+    begin
+      seSanMax.MinValue := 1;
+      seSanAtual.MinValue := 0;
+    end;
+    seSanMax.Enabled := CobaiaPlayer.UsaSanidade;
+    seSanAtual.Enabled := CobaiaPlayer.UsaSanidade;
+
     seVidaMax.Value := CobaiaPlayer.VidaMax;
     seVidaAtual.Value := CobaiaPlayer.VidaAtual;
     seSanMax.Value := CobaiaPlayer.SanidadeMax;
     seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+    if Assigned(FPainelCatalogo) and (Trim(CobaiaPlayer.Jogador) <> '') then
+      FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
     AtualizarBarras;
 
     seResCON.Value := CobaiaPlayer.Armadura.CON;
@@ -1645,6 +1682,19 @@ begin
 
   ConfigurarCliquesPericias;
   AplicarTemaVisual;
+
+  FCatalogoMesa := TGerenciadorCatalogoMesa.Create;
+  PopularCatalogoEfugio(FCatalogoMesa);
+  FtsCatalogo := TTabSheet.Create(PageControl1);
+  FtsCatalogo.PageControl := PageControl1;
+  FtsCatalogo.Caption := 'Catálogo';
+  FtsCatalogo.Color := ColDarkBg;
+  FPainelCatalogo := TPanelCatalogoOVS.Create(FtsCatalogo);
+  FPainelCatalogo.Parent := FtsCatalogo;
+  FPainelCatalogo.Align := alClient;
+  FPainelCatalogo.Configurar(FCatalogoMesa, puJogador);
+  FPainelCatalogo.OnFichaInstanciada := @OnCatalogoFichaInstanciada;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
@@ -1670,6 +1720,8 @@ begin
         HReq := StrToIntDef(Copy(Val, Sep + 1, 20), Height);
         if (WReq >= 800) and (HReq >= 600) then
         begin
+          Left := 0;
+          Top := 0;
           Width := WReq;
           Height := HReq;
         end;
@@ -1679,6 +1731,8 @@ begin
 
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
+  if Assigned(FPainelCatalogo) then
+    FPainelCatalogo.AtualizarLayout;
 
   tmrPulso.Enabled := True;
 end;
@@ -1687,6 +1741,8 @@ procedure TForm1.FormDestroy(Sender: TObject);
 begin
   LimparCacheImagens;
   CacheImagensItens.Free;
+  if Assigned(FCatalogoMesa) then
+    FCatalogoMesa.Free;
   if Assigned(CobaiaPlayer) then
     CobaiaPlayer.Free;
   CaminhosDocs.Free;
@@ -1722,6 +1778,8 @@ procedure TForm1.FormResize(Sender: TObject);
 begin
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
+  if Assigned(FPainelCatalogo) then
+    FPainelCatalogo.AtualizarLayout;
   pbTopNav.Invalidate;
   pbMaleta.Invalidate;
 end;
@@ -1783,6 +1841,8 @@ begin
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
   pbMaleta.Invalidate;
+  if (PageControl1.ActivePageIndex = 4) and Assigned(FPainelCatalogo) then
+    FPainelCatalogo.AtualizarLayout;
 end;
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
@@ -1941,6 +2001,27 @@ begin
   H := PB.Height;
   if (W <= 2) or (H <= 2) then Exit;
 
+  if (PB = pbSanidade) and (CobaiaPlayer <> nil) and (not CobaiaPlayer.UsaSanidade) then
+  begin
+    with PB.Canvas do
+    begin
+      Brush.Color := ColWell;
+      Pen.Color := ColBorderHi;
+      Rectangle(0, 0, W, H);
+      Brush.Style := bsClear;
+      Font.Name := 'Segoe UI';
+      Font.Height := -11;
+      Font.Style := [fsBold];
+      Font.Color := ColTxtMuted;
+      TS := TextStyle;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      TextRect(Classes.Rect(0, 0, W, H), 0, 0, 'N/A (SEM SANIDADE)', TS);
+      Brush.Style := bsSolid;
+    end;
+    Exit;
+  end;
+
   Atual := 0;
   MaxVal := 1;
   if CobaiaPlayer <> nil then
@@ -2010,25 +2091,46 @@ begin
   end;
 end;
 
+function TForm1.LarguraAbaTopNav: Integer;
+var
+  W: Integer;
+begin
+  W := pbTopNav.Width;
+  if W >= 960 then
+    Result := Min(164, (W - 250) div 5)
+  else if W >= 740 then
+    Result := Max(112, (W - 140) div 5)
+  else
+    Result := Max(104, (W - 115) div 5);
+end;
+
 procedure TForm1.pbTopNavPaint(Sender: TObject);
 const
-  TabTitles: array[0..3] of string = (
+  TabTitles: array[0..4] of string = (
     '01  PERÍCIAS',
     '02  MALETA',
     '03  DOCUMENTOS',
-    '04  ESTADO & LOG'
+    '04  ESTADO & LOG',
+    '05  CATÁLOGO'
+  );
+  TabTitlesCompact: array[0..4] of string = (
+    '01 PERÍCIAS',
+    '02 MALETA',
+    '03 DOCUMENTOS',
+    '04 ESTADO & LOG',
+    '05 CATÁLOGO'
   );
 var
-  W, H, i, TabW, X0, X1, ActiveIdx: Integer;
+  W, H, i, TabW, X0, X1, ActiveIdx, FontH, RemW: Integer;
   R: TRect;
   TS: TTextStyle;
-  StatusBadge, CondTxt: string;
+  StatusBadge, CondTxt, TxtAba: string;
   StatusCol: TColor;
 begin
   W := pbTopNav.Width;
   H := pbTopNav.Height;
   ActiveIdx := PageControl1.ActivePageIndex;
-  TabW := Min(195, Max(125, (W - 180) div 4));
+  TabW := LarguraAbaTopNav;
 
   with pbTopNav.Canvas do
   begin
@@ -2043,9 +2145,16 @@ begin
     TS := TextStyle;
     TS.Alignment := taCenter;
     TS.Layout := tlCenter;
+    TS.SingleLine := True;
+    TS.Clipping := True;
     TS.EndEllipsis := True;
 
-    for i := 0 to 3 do
+    if TabW < 132 then
+      FontH := -10
+    else
+      FontH := -12;
+
+    for i := 0 to 4 do
     begin
       X0 := i * TabW;
       X1 := X0 + TabW;
@@ -2080,14 +2189,19 @@ begin
 
       Brush.Style := bsClear;
       Font.Name := 'Segoe UI';
-      Font.Height := -12;
+      Font.Height := FontH;
       Font.Style := [fsBold];
-      TextRect(R, X0 + 6, 0, TabTitles[i], TS);
+      if TabW < 132 then
+        TxtAba := TabTitlesCompact[i]
+      else
+        TxtAba := TabTitles[i];
+      TextRect(R, X0 + 4, 0, TxtAba, TS);
       Brush.Style := bsSolid;
     end;
 
     // Right HUD subject summary & condition pill
-    if (CobaiaPlayer <> nil) and (W - (4 * TabW) > 130) then
+    RemW := W - (5 * TabW);
+    if (CobaiaPlayer <> nil) and (RemW >= 92) then
     begin
       CondTxt := 'NORMAL';
       StatusCol := ColGreen;
@@ -2128,14 +2242,18 @@ begin
         StatusCol := ColAmber;
       end;
 
-      if W - (4 * TabW) > 250 then
-        StatusBadge := Format('%s  •  CRP %d  •  MOV %dm', [CondTxt, CobaiaPlayer.Corpo, CobaiaPlayer.Movimento])
+      if RemW > 235 then
+      begin
+        StatusBadge := Format('%s  •  CRP %d  •  MOV %dm', [CondTxt, CobaiaPlayer.Corpo, CobaiaPlayer.Movimento]);
+        R := Classes.Rect(Max(5 * TabW + 10, W - 245), 9, W - 12, H - 9);
+        Font.Height := -11;
+      end
       else
+      begin
         StatusBadge := CondTxt;
-
-      R := Classes.Rect(W - 245, 9, W - 12, H - 9);
-      if R.Left < (4 * TabW + 10) then
-        R.Left := 4 * TabW + 10;
+        R := Classes.Rect(5 * TabW + 8, 9, W - 8, H - 9);
+        Font.Height := -10;
+      end;
 
       Brush.Color := ColWell;
       Pen.Color := StatusCol;
@@ -2143,11 +2261,13 @@ begin
 
       Brush.Style := bsClear;
       Font.Name := 'Segoe UI';
-      Font.Height := -11;
       Font.Style := [fsBold];
       Font.Color := StatusCol;
       TS.Alignment := taCenter;
       TS.Layout := tlCenter;
+      TS.SingleLine := True;
+      TS.Clipping := True;
+      TS.EndEllipsis := True;
       TextRect(R, R.Left + 4, R.Top, StatusBadge, TS);
       Brush.Style := bsSolid;
     end;
@@ -2159,9 +2279,9 @@ var
   TabW, Idx: Integer;
 begin
   if Button <> mbLeft then Exit;
-  TabW := Min(195, Max(125, (pbTopNav.Width - 180) div 4));
+  TabW := LarguraAbaTopNav;
   Idx := X div TabW;
-  if (Idx >= 0) and (Idx <= 3) and (Idx < PageControl1.PageCount) then
+  if (Idx >= 0) and (Idx <= 4) and (Idx < PageControl1.PageCount) then
   begin
     PageControl1.ActivePageIndex := Idx;
     pbTopNav.Invalidate;
@@ -2171,6 +2291,12 @@ begin
     begin
       CalcularGeometriaMaleta;
       pbMaleta.Invalidate;
+    end
+    else if (Idx = 4) and Assigned(FPainelCatalogo) then
+    begin
+      if CobaiaPlayer <> nil then
+        FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
+      FPainelCatalogo.AtualizarLayout;
     end;
   end;
 end;
@@ -2179,9 +2305,9 @@ procedure TForm1.pbTopNavMouseMove(Sender: TObject; Shift: TShiftState; X, Y: In
 var
   TabW, NewHover: Integer;
 begin
-  TabW := Min(195, Max(125, (pbTopNav.Width - 180) div 4));
+  TabW := LarguraAbaTopNav;
   NewHover := X div TabW;
-  if (NewHover < 0) or (NewHover > 3) then
+  if (NewHover < 0) or (NewHover > 4) then
     NewHover := -1;
   if NewHover <> FTabHoverIdx then
   begin
