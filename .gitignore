@@ -7,3 +7,4 @@ lib/
 *.compiled
 /rpg
 /tests/test_ucore
+docs_local/

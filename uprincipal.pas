@@ -2726,16 +2726,26 @@ begin
 end;
 
 procedure TForm1.CalcularGeometriaMaleta;
-const
-  GridCols = 5;
-  GridRows = 10;
 var
-  W, H, AvailW, AvailH, CaseW, CaseH: Integer;
+  GridCols, GridRows, W, H, AvailW, AvailH, CaseW, CaseH: Integer;
 begin
   if pbMaleta = nil then Exit;
   W := pbMaleta.Width;
   H := pbMaleta.Height;
   if (W < 80) or (H < 80) then Exit;
+
+  if CobaiaPlayer <> nil then
+  begin
+    GridCols := CobaiaPlayer.MaletaColunas;
+    GridRows := CobaiaPlayer.MaletaLinhas;
+  end
+  else
+  begin
+    GridCols := 5;
+    GridRows := 10;
+  end;
+  GridCols := EnsureRange(GridCols, 3, 12);
+  GridRows := EnsureRange(GridRows, 4, 12);
 
   AvailW := W - 76;
   AvailH := H - 96;
@@ -2755,20 +2765,32 @@ begin
 end;
 
 function TForm1.PontoParaSlotMaleta(X, Y: Integer; out Col, Row: Integer): Boolean;
+var
+  GridCols, GridRows: Integer;
 begin
   CalcularGeometriaMaleta;
   Col := -1;
   Row := -1;
   if FMaletaCellSize <= 0 then Exit(False);
   if (X < FMaletaOriginX) or (Y < FMaletaOriginY) then Exit(False);
+  if CobaiaPlayer <> nil then
+  begin
+    GridCols := CobaiaPlayer.MaletaColunas;
+    GridRows := CobaiaPlayer.MaletaLinhas;
+  end
+  else
+  begin
+    GridCols := 5;
+    GridRows := 10;
+  end;
   Col := (X - FMaletaOriginX) div FMaletaCellSize;
   Row := (Y - FMaletaOriginY) div FMaletaCellSize;
-  Result := (Col >= 0) and (Col < 5) and (Row >= 0) and (Row < 10);
+  Result := (Col >= 0) and (Col < GridCols) and (Row >= 0) and (Row < GridRows);
 end;
 
 procedure TForm1.ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
 var
-  MaxCol, MaxRow, OffC, OffR: Integer;
+  MaxCol, MaxRow, OffC, OffR, GridCols, GridRows: Integer;
 begin
   if Item = nil then
   begin
@@ -2776,8 +2798,18 @@ begin
     DropRow := HoverRow;
     Exit;
   end;
-  MaxCol := Max(0, 5 - Item.Largura);
-  MaxRow := Max(0, 10 - Item.Altura);
+  if CobaiaPlayer <> nil then
+  begin
+    GridCols := CobaiaPlayer.MaletaColunas;
+    GridRows := CobaiaPlayer.MaletaLinhas;
+  end
+  else
+  begin
+    GridCols := 5;
+    GridRows := 10;
+  end;
+  MaxCol := Max(0, GridCols - Item.Largura);
+  MaxRow := Max(0, GridRows - Item.Altura);
   OffC := Min(FMaletaDragOffCol, Max(0, Item.Largura - 1));
   OffR := Min(FMaletaDragOffRow, Max(0, Item.Altura - 1));
   DropCol := EnsureRange(HoverCol - OffC, 0, MaxCol);
@@ -2831,10 +2863,8 @@ begin
 end;
 
 procedure TForm1.pbMaletaPaint(Sender: TObject);
-const
-  ColLetters: array[0..4] of string = ('A', 'B', 'C', 'D', 'E');
 var
-  W, H, C, R, i, UsedSlots, CellX, CellY, DropC, DropR: Integer;
+  GridCols, GridRows, W, H, C, R, i, UsedSlots, CellX, CellY, DropC, DropR: Integer;
   TrayRect, CellRect, ItemRect, DestRect, BadgeRect, GhostRect, ClipR: TRect;
   Item, ItemHover: TItem;
   Pic: TPicture;
@@ -2851,10 +2881,23 @@ begin
   H := pbMaleta.Height;
   TS := pbMaleta.Canvas.TextStyle;
 
+  if CobaiaPlayer <> nil then
+  begin
+    GridCols := CobaiaPlayer.MaletaColunas;
+    GridRows := CobaiaPlayer.MaletaLinhas;
+  end
+  else
+  begin
+    GridCols := 5;
+    GridRows := 10;
+  end;
+  GridCols := EnsureRange(GridCols, 3, 12);
+  GridRows := EnsureRange(GridRows, 4, 12);
+
   UsedSlots := 0;
   if CobaiaPlayer <> nil then
-    for R := 0 to 9 do
-      for C := 0 to 4 do
+    for R := 0 to GridRows - 1 do
+      for C := 0 to GridCols - 1 do
         if CobaiaPlayer.ObterItemNaPosicao(C, R) <> nil then
           Inc(UsedSlots);
 
@@ -2910,34 +2953,34 @@ begin
     Font.Style := [fsBold];
     Font.Color := ColBrass;
     TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA TÁTICA // OVS');
-    Txt := Format('%d / 50 SLOTS', [UsedSlots]);
+    Txt := Format('%d / %d SLOTS', [UsedSlots, GridCols * GridRows]);
     Font.Color := ColTxtMuted;
-    TextOut(FMaletaOriginX + FMaletaCellSize * 5 - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
+    TextOut(FMaletaOriginX + FMaletaCellSize * GridCols - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
 
-    // Column letters A..E
+    // Column letters A..L
     Font.Height := -9;
     Font.Color := ColTxtDim;
-    for C := 0 to 4 do
-      TextOut(FMaletaOriginX + C * FMaletaCellSize + FMaletaCellSize div 2 - 3, FMaletaOriginY - 13, ColLetters[C]);
+    for C := 0 to GridCols - 1 do
+      TextOut(FMaletaOriginX + C * FMaletaCellSize + FMaletaCellSize div 2 - 3, FMaletaOriginY - 13, Chr(Ord('A') + C));
 
-    // Row numbers 1..10
-    for R := 0 to 9 do
+    // Row numbers 1..GridRows
+    for R := 0 to GridRows - 1 do
     begin
       Txt := IntToStr(R + 1);
-      TextOut(FMaletaOriginX - 15 - (Ord(R = 9) * 3), FMaletaOriginY + R * FMaletaCellSize + FMaletaCellSize div 2 - 6, Txt);
+      TextOut(FMaletaOriginX - 15 - (Ord(R >= 9) * 3), FMaletaOriginY + R * FMaletaCellSize + FMaletaCellSize div 2 - 6, Txt);
     end;
     Brush.Style := bsSolid;
 
     // Inner recessed foam tray
     TrayRect := Classes.Rect(FMaletaOriginX - 2, FMaletaOriginY - 2,
-      FMaletaOriginX + FMaletaCellSize * 5 + 2, FMaletaOriginY + FMaletaCellSize * 10 + 2);
+      FMaletaOriginX + FMaletaCellSize * GridCols + 2, FMaletaOriginY + FMaletaCellSize * GridRows + 2);
     Brush.Color := RGBToColor(11, 13, 16);
     Pen.Color := RGBToColor(58, 64, 74);
     Rectangle(TrayRect);
 
-    // Draw all 50 slots
-    for R := 0 to 9 do
-      for C := 0 to 4 do
+    // Draw all slots
+    for R := 0 to GridRows - 1 do
+      for C := 0 to GridCols - 1 do
       begin
         CellX := FMaletaOriginX + C * FMaletaCellSize;
         CellY := FMaletaOriginY + R * FMaletaCellSize;

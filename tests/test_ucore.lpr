@@ -3,7 +3,8 @@ program test_ucore;
 {$mode objfpc}{$H+}
 
 uses
-  Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner, Ucore;
+  Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
+  Ucore, upersonagens_catalogo;
 
 var
   Passos, Falhas: Integer;
@@ -434,6 +435,223 @@ begin
   end;
 end;
 
+procedure TestEtapa1CatalogoEMaleta;
+var
+  C, Carregada, V1Legada, FichaCol, FichaDai: TCobaia;
+  TempFile, Motivo: string;
+  G: TGerenciadorCatalogoMesa;
+  TBrit, TCol, TDai, TKat: TPersonagemTemplate;
+  CamIra, CamRed: TCaminhoVariante;
+  Pts: Integer;
+begin
+  WriteLn('Running TestEtapa1CatalogoEMaleta...');
+  TempFile := GetTempDir + 'test_ovs_etapa1.rpg';
+  C := TCobaia.Create('Cobaia Maleta', 12, 20);
+  Carregada := TCobaia.Create('Temp', 1, 1);
+  V1Legada := TCobaia.Create('TempV1', 1, 1);
+  G := TGerenciadorCatalogoMesa.Create;
+  FichaCol := nil;
+  FichaDai := nil;
+  try
+    // 1. Maleta dinamica, rublos, CodigoOrigem e CodigosResgatados (roundtrip v5)
+    AssertEqInt(5, C.MaletaColunas, 'Maleta padrao 5 colunas');
+    AssertEqInt(10, C.MaletaLinhas, 'Maleta padrao 10 linhas');
+    AssertTrue(C.RedimensionarMaleta(8, 8), 'Redimensionar maleta para 8x8');
+    AssertEqInt(8, C.MaletaColunas, 'MaletaColunas = 8');
+    AssertEqInt(8, C.MaletaLinhas, 'MaletaLinhas = 8');
+    AssertTrue(C.EspacoLivre(2, 2, 6, 6, nil), 'EspacoLivre em (6,6) na grade 8x8');
+    C.AddItem('Mochila Tatica', 2, 2, 6, 6, clOlive, '');
+    C.ObterItemPorIndice(0).CodigoOrigem := 'OVS-TEST-9999';
+    AssertTrue(not C.RedimensionarMaleta(5, 10), 'Nao pode encolher para 5x10 com item em (6,6)');
+    AssertEqInt(8, C.MaletaColunas, 'Mantem 8 colunas apos falha');
+    AssertEqInt(8, C.MaletaLinhas, 'Mantem 8 linhas apos falha');
+
+    C.Rublos := 750;
+    C.PersonagemId := 'joshua-prado';
+    C.RetratoArquivo := 'assets/retratos/joshua-prado.png';
+    C.CaminhoEscolhido := 'Padrão';
+    C.FobiaEscolhida := 'Escuro';
+
+    // 2. Controle anti-duplicacao de codigos (case-insensitive)
+    AssertTrue(C.RegistrarCodigoResgatado('ovs-test-9999'), 'Registrar primeiro codigo');
+    AssertTrue(C.JaResgatouCodigo('OVS-TEST-9999'), 'JaResgatouCodigo case-insensitive');
+    AssertTrue(not C.RegistrarCodigoResgatado('  OVS-TEST-9999  '), 'Bloquear reuso do mesmo codigo');
+    AssertTrue(not C.RegistrarCodigoResgatado(''), 'Bloquear codigo vazio');
+
+    // 5. Novos estados + roundtrip JSON
+    C.DefinirCondicao(condEnvenenado, True);
+    C.DefinirCondicao(condQueimando, True);
+    C.DefinirCondicao(condExausto, True);
+
+    C.SalvarEmArquivo(TempFile);
+    Carregada.CarregarDeArquivo(TempFile);
+    AssertEqInt(8, Carregada.MaletaColunas, 'Roundtrip v5 MaletaColunas = 8');
+    AssertEqInt(8, Carregada.MaletaLinhas, 'Roundtrip v5 MaletaLinhas = 8');
+    AssertEqInt(750, Carregada.Rublos, 'Roundtrip v5 Rublos = 750');
+    AssertEqStr('joshua-prado', Carregada.PersonagemId, 'Roundtrip v5 PersonagemId');
+    AssertEqStr('assets/retratos/joshua-prado.png', Carregada.RetratoArquivo, 'Roundtrip v5 RetratoArquivo');
+    AssertEqStr('Escuro', Carregada.FobiaEscolhida, 'Roundtrip v5 FobiaEscolhida');
+    AssertEqStr('OVS-TEST-9999', Carregada.ObterItemPorIndice(0).CodigoOrigem, 'Roundtrip v5 CodigoOrigem');
+    AssertTrue(Carregada.JaResgatouCodigo('ovs-test-9999'), 'Roundtrip v5 CodigosResgatados');
+    AssertTrue(Carregada.TemCondicao(condEnvenenado), 'Roundtrip v5 condEnvenenado');
+    AssertTrue(Carregada.TemCondicao(condQueimando), 'Roundtrip v5 condQueimando');
+    AssertTrue(Carregada.TemCondicao(condExausto), 'Roundtrip v5 condExausto');
+
+    // 3. UsaSanidade = False (Colombiano) e compatibilidade com v1 legado
+    C.LimparFicha('Colombiano');
+    C.UsaSanidade := False;
+    AssertEqInt(0, C.SanidadeMax, 'UsaSanidade=False zera SanidadeMax');
+    AssertEqInt(0, C.SanidadeAtual, 'UsaSanidade=False zera SanidadeAtual');
+    C.PerderSanidade(5, trSobrenatural, 'Teste sem sanidade');
+    AssertTrue(not C.TemCondicao(condEnlouquecendo), 'Sem sanidade nao ativa Enlouquecendo');
+    C.SalvarEmArquivo(TempFile);
+    Carregada.CarregarDeArquivo(TempFile);
+    AssertTrue(not Carregada.UsaSanidade, 'Roundtrip preserva UsaSanidade = False');
+    AssertEqInt(0, Carregada.SanidadeMax, 'Roundtrip UsaSanidade=False SanidadeMax = 0');
+
+    V1Legada.CarregarDeArquivo('tests/fixtures/referencia_v1.rpg');
+    AssertTrue(V1Legada.UsaSanidade, 'Fixture v1 continua com UsaSanidade = True');
+    AssertEqInt(5, V1Legada.MaletaColunas, 'Fixture v1 continua com MaletaColunas = 5');
+    AssertEqInt(10, V1Legada.MaletaLinhas, 'Fixture v1 continua com MaletaLinhas = 10');
+
+    // 4. TTipoPericia (Normal / Reduzida / Aumentada)
+    AssertEqInt(30, C.CalcBomTipo(60, tpNormal), 'tpNormal Bom(60)=30');
+    AssertEqInt(12, C.CalcExtremoTipo(60, tpNormal), 'tpNormal Extremo(60)=12');
+    AssertEqInt(0, C.CalcBomTipo(60, tpReduzida), 'tpReduzida Bom(60)=0');
+    AssertEqInt(0, C.CalcExtremoTipo(60, tpReduzida), 'tpReduzida Extremo(60)=0');
+    AssertEqInt(Ord(rtNormal), Ord(C.ClassificarTesteTipo(60, 10, tpReduzida)), 'tpReduzida rolagem 10 = Normal');
+    AssertEqInt(Ord(rtFracasso), Ord(C.ClassificarTesteTipo(60, 65, tpReduzida)), 'tpReduzida rolagem 65 = Fracasso');
+    AssertEqInt(30, C.CalcBomTipo(60, tpAumentada), 'tpAumentada Bom(60)=30');
+    AssertEqInt(20, C.CalcExtremoTipo(60, tpAumentada), 'tpAumentada Extremo(60)=20');
+    AssertEqInt(16, C.CalcExtremoTipo(50, tpAumentada), 'tpAumentada Extremo(50)=16');
+    AssertEqInt(15, C.CalcExtremoTipo(45, tpAumentada), 'tpAumentada Extremo(45)=15');
+    AssertEqInt(26, C.CalcExtremoTipo(80, tpAumentada), 'tpAumentada Extremo(80)=26');
+    AssertEqInt(Ord(rtExtremo), Ord(C.ClassificarTesteTipo(60, 19, tpAumentada)), 'tpAumentada rolagem 19 = Extremo');
+
+    // 6. Potencial Existente
+    C.LimparFicha('Potencial');
+    C.VidaMax := 10;
+    C.SanidadeMax := 10;
+    C.Corpo := 1;
+    C.Armadura.CON := 2;
+    C.Cog.Inteligencia := 50;
+    Pts := C.CalcularPotencialPontos(1); // 50 + 20 + 10 + 10 + 20 + 20 = 130
+    AssertEqInt(130, Pts, 'CalcularPotencialPontos = 130');
+    AssertEqStr('D - Médio Baixo', C.ClassificarPotencial(Pts), 'ClassificarPotencial 130 = D - Medio Baixo');
+
+    // 7. TGerenciadorCatalogoMesa (trava bonus, sem repeticao, morte, ???, spoilers, instanciacao)
+    TBrit := TPersonagemTemplate.Create;
+    TBrit.Id := 'o-britanico';
+    TBrit.NomeExibicao := 'O Britânico';
+    TBrit.NomeDefinivelPeloJogador := True;
+    TBrit.NomeSecretoMestre := 'Erik';
+    TBrit.Categoria := catNormal;
+    TBrit.Dificuldade := difIntermediario;
+    TBrit.RetratoArquivo := 'assets/retratos/o-britanico.png';
+    TBrit.ArmaduraOcultaNoCatalogo := True;
+    TBrit.ArmCON := 1; TBrit.ArmPER := 2; TBrit.ArmCOR := 1; TBrit.ArmFIS := 1; TBrit.ArmCRB := 2;
+    TBrit.VidaMax := 10; TBrit.SanidadeMax := 30;
+    G.AdicionarTemplate(TBrit);
+
+    TCol := TPersonagemTemplate.Create;
+    TCol.Id := 'colombiano';
+    TCol.NomeExibicao := 'Colombiano';
+    TCol.NomeDefinivelPeloJogador := True;
+    TCol.Categoria := catBonus;
+    TCol.Dificuldade := difDificil;
+    TCol.RetratoArquivo := 'assets/retratos/colombiano.png';
+    TCol.UsaSanidade := False;
+    TCol.VidaMax := 9;
+    TCol.ArmCON := 0; TCol.ArmPER := 0; TCol.ArmCOR := 1; TCol.ArmFIS := 1; TCol.ArmCRB := 4;
+    TCol.Corpo := 1; TCol.Movimento := 9;
+    TCol.AdicionarPericia('Intimidar', 'Interpessoal', 99);
+    G.AdicionarTemplate(TCol);
+
+    TDai := TPersonagemTemplate.Create;
+    TDai.Id := 'daisuke';
+    TDai.NomeExibicao := 'Daisuke Satou';
+    TDai.Categoria := catBonus;
+    TDai.Dificuldade := difMuitoFacil;
+    TDai.RetratoArquivo := 'assets/retratos/daisuke-casual.png';
+    TDai.ArmaduraOcultaNoCatalogo := True;
+    TDai.ExigeEscolhaCaminho := True;
+    TDai.VidaMax := 13; TDai.SanidadeMax := 30; TDai.Corpo := 1; TDai.Movimento := 15;
+    CamIra.Nome := 'Ira';
+    CamIra.Descricao := 'Vingança do clã';
+    CamIra.RetratoArquivo := 'assets/retratos/daisuke-kimono.png';
+    CamIra.ArmCON := 1; CamIra.ArmPER := 2; CamIra.ArmCOR := 2; CamIra.ArmFIS := 1; CamIra.ArmCRB := 2;
+    CamRed.Nome := 'Redenção';
+    CamRed.Descricao := 'Paz sem lâminas';
+    CamRed.RetratoArquivo := 'assets/retratos/daisuke-casual.png';
+    CamRed.ArmCON := 0; CamRed.ArmPER := 0; CamRed.ArmCOR := 1; CamRed.ArmFIS := 1; CamRed.ArmCRB := 3;
+    TDai.AdicionarCaminho(CamIra);
+    TDai.AdicionarCaminho(CamRed);
+    G.AdicionarTemplate(TDai);
+
+    TKat := TPersonagemTemplate.Create;
+    TKat.Id := 'katya';
+    TKat.NomeExibicao := 'Katya Ivanev';
+    TKat.Categoria := catBonus;
+    TKat.Dificuldade := difFacil;
+    TKat.VidaMax := 12; TKat.SanidadeMax := 20;
+    G.AdicionarTemplate(TKat);
+
+    // Visibilidade e spoilers Jogador vs Mestre
+    AssertEqStr('??? / ??? / ??? / ??? / ???', TBrit.TextoArmaduraParaUI(puJogador, False), 'Oculto ??? antes da escolha para jogador');
+    AssertEqStr('1/2/1/1/2', TBrit.TextoArmaduraParaUI(puJogador, True), 'Revelado apos confirmacao para jogador');
+    AssertEqStr('1/2/1/1/2', TBrit.TextoArmaduraParaUI(puMestre, False), 'Mestre sempre ve campos ???');
+    AssertTrue(not TBrit.PodeVerSpoilerMestre(puJogador), 'Spoiler do mestre bloqueado para jogador');
+    AssertTrue(TBrit.PodeVerSpoilerMestre(puMestre), 'Spoiler do mestre liberado para mestre');
+    AssertTrue(Pos('Erik', TBrit.TextoNomeParaUI(puJogador)) = 0, 'Nome secreto Erik nunca vaza para jogador');
+    AssertTrue(Pos('Erik', TBrit.TextoNomeParaUI(puMestre)) > 0, 'Nome secreto visivel para mestre');
+    AssertEqStr('N/A', TCol.TextoSanidadeParaUI(puJogador, False), 'Colombiano exibe N/A em sanidade');
+
+    // Escolhas e travas de mesa
+    AssertTrue(G.ConfirmarEscolha('colombiano', 'Joao', 'Mateo', '', '', Motivo), 'Confirmar Colombiano (1o bonus)');
+    AssertEqInt(1, G.ContarBonusUsados, 'ContarBonusUsados = 1');
+
+    // Bloqueia 2o bonus sem excecao
+    AssertTrue(not G.PodeEscolher('daisuke', 'Maria', Motivo), 'Bloqueia 2o bonus sem excecao do mestre');
+    // Bloqueia troca de personagem pelo mesmo jogador
+    AssertTrue(not G.PodeEscolher('o-britanico', 'Joao', Motivo), 'Bloqueia troca de personagem pelo mesmo jogador');
+    // Bloqueia repeticao do mesmo personagem por outro jogador
+    AssertTrue(not G.PodeEscolher('colombiano', 'Pedro', Motivo), 'Bloqueia repeticao do mesmo personagem');
+
+    // Libera excecao de bonus pelo mestre -> Daisuke exige caminho
+    G.PermitirExcecaoBonus := True;
+    AssertTrue(not G.ConfirmarEscolha('daisuke', 'Maria', '', '', '', Motivo), 'Exige caminho no Daisuke');
+    AssertTrue(G.ConfirmarEscolha('daisuke', 'Maria', '', 'Ira', '', Motivo), 'Confirma Daisuke no caminho Ira');
+
+    // Morte permanente bloqueia o personagem
+    AssertTrue(G.MarcarMortePermanente('katya'), 'Marca Katya como morta permanente');
+    AssertTrue(not G.PodeEscolher('katya', 'Lucas', Motivo), 'Personagem morto permanece bloqueado');
+
+    // Instanciacao separada do template
+    FichaCol := G.InstanciarFichaConfirmada('colombiano');
+    AssertTrue(FichaCol <> nil, 'Instanciou ficha do Colombiano');
+    AssertEqStr('Mateo', FichaCol.Nome, 'Nome personalizado do Colombiano');
+    AssertTrue(not FichaCol.UsaSanidade, 'Colombiano instanciado sem sanidade');
+    AssertEqInt(99, FichaCol.Int.Intimidar, 'Pericia Intimidar mapeada para 99');
+
+    FichaDai := G.InstanciarFichaConfirmada('daisuke');
+    AssertTrue(FichaDai <> nil, 'Instanciou ficha do Daisuke');
+    AssertEqStr('Ira', FichaDai.CaminhoEscolhido, 'Caminho Ira aplicado');
+    AssertEqStr('assets/retratos/daisuke-kimono.png', FichaDai.RetratoArquivo, 'Retrato do caminho Ira aplicado');
+    AssertEqInt(2, FichaDai.Armadura.PER, 'Armadura do caminho Ira aplicada');
+    // Mutar a ficha instanciada nao altera template
+    FichaDai.VidaAtual := 2;
+    AssertEqInt(13, TDai.VidaMax, 'Template preservado apos mutacao na instancia');
+  finally
+    if FileExists(TempFile) then DeleteFile(TempFile);
+    FichaCol.Free;
+    FichaDai.Free;
+    G.Free;
+    V1Legada.Free;
+    Carregada.Free;
+    C.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -443,6 +661,7 @@ begin
   TestTransactionalErrors;
   TestFatias2a4;
   TestFatias5a6;
+  TestEtapa1CatalogoEMaleta;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

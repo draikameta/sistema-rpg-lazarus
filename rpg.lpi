@@ -47,6 +47,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="Ucore"/>
       </Unit>
+      <Unit>
+        <Filename Value="upersonagens_catalogo.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="upersonagens_catalogo"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
