@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo;
+  Ucore, upersonagens_catalogo, upersonagens_data;
 
 var
   Passos, Falhas: Integer;
@@ -652,6 +652,85 @@ begin
   end;
 end;
 
+procedure TestEtapa2PersonagensData;
+var
+  G: TGerenciadorCatalogoMesa;
+  T: TPersonagemTemplate;
+  FichaAlan, FichaDaiRed: TCobaia;
+  i, QtdNormal, QtdBonus: Integer;
+  Motivo: string;
+begin
+  WriteLn('Running TestEtapa2PersonagensData...');
+  G := TGerenciadorCatalogoMesa.Create;
+  FichaAlan := nil;
+  FichaDaiRed := nil;
+  try
+    PopularCatalogoEfugio(G);
+    AssertEqInt(15, G.QuantidadeTemplates, 'Catalogo possui exatamente 15 personagens');
+
+    QtdNormal := 0;
+    QtdBonus := 0;
+    for i := 0 to G.QuantidadeTemplates - 1 do
+    begin
+      T := G.ObterTemplate(i);
+      if T.Categoria = catNormal then Inc(QtdNormal) else Inc(QtdBonus);
+      AssertTrue(FileExists(T.RetratoArquivo), 'Retrato existe no disco: ' + T.RetratoArquivo);
+      AssertTrue(Length(T.Pericias) >= 25, 'Pericias carregadas para ' + T.Id);
+    end;
+    AssertEqInt(10, QtdNormal, '10 personagens Normais');
+    AssertEqInt(5, QtdBonus, '5 personagens Bonus');
+
+    T := G.BuscarTemplate('colombiano');
+    AssertTrue(T <> nil, 'Colombiano encontrado');
+    AssertTrue(not T.UsaSanidade, 'Colombiano sem Sanidade');
+    AssertTrue(T.NomeDefinivelPeloJogador, 'Colombiano tem nome livre');
+
+    T := G.BuscarTemplate('o-britanico');
+    AssertTrue(T <> nil, 'O Britanico encontrado');
+    AssertEqStr('Erik', T.NomeSecretoMestre, 'Nome secreto Erik no mestre');
+    AssertTrue(Pos('Erik', T.TextoNomeParaUI(puJogador)) = 0, 'Erik oculto para jogador');
+
+    T := G.BuscarTemplate('wilhem-brew');
+    AssertTrue(T <> nil, 'Wilhem Brew encontrado');
+    AssertTrue(T.PericiasOcultasNoCatalogo, 'Wilhem com pericias ocultas ???');
+    AssertTrue(T.HabilidadesOcultasNoCatalogo, 'Wilhem com habilidades ocultas ???');
+
+    T := G.BuscarTemplate('talar');
+    AssertTrue(T <> nil, 'Talar encontrado');
+    AssertTrue(T.HabilidadesOcultasNoCatalogo, 'Talar com habilidades ocultas ???');
+
+    T := G.BuscarTemplate('bento-bismark');
+    AssertTrue(T <> nil, 'Bento Bismark encontrado');
+    AssertEqInt(16, Length(T.Marcas), 'Bento possui 16 marcas');
+
+    T := G.BuscarTemplate('daisuke-satou');
+    AssertTrue(T <> nil, 'Daisuke encontrado');
+    AssertEqInt(2, Length(T.Caminhos), 'Daisuke possui 2 caminhos');
+    AssertTrue(T.ArmaduraOcultaNoCatalogo, 'Daisuke armadura oculta antes da escolha');
+
+    // Instanciacao completa de Alan Batista e Daisuke Redencao
+    AssertTrue(G.ConfirmarEscolha('alan-batista', 'Renan', '', '', '', Motivo), 'Escolher Alan Batista');
+    FichaAlan := G.InstanciarFichaConfirmada('alan-batista');
+    AssertTrue(FichaAlan <> nil, 'Ficha Alan instanciada');
+    AssertEqInt(11, FichaAlan.VidaMax, 'Alan VidaMax 11');
+    AssertEqInt(14, FichaAlan.SanidadeMax, 'Alan SanidadeMax 14');
+    AssertEqInt(400, FichaAlan.Rublos, 'Alan Rublos 400');
+    AssertEqInt(80, FichaAlan.Cog.Inteligencia, 'Alan Inteligencia 80');
+
+    AssertTrue(G.ConfirmarEscolha('daisuke-satou', 'Gabriel', '', 'Redenção', '', Motivo), 'Escolher Daisuke Redencao');
+    FichaDaiRed := G.InstanciarFichaConfirmada('daisuke-satou');
+    AssertTrue(FichaDaiRed <> nil, 'Ficha Daisuke Redencao instanciada');
+    AssertEqStr('Redenção', FichaDaiRed.CaminhoEscolhido, 'Caminho Redencao');
+    AssertEqStr('assets/retratos/daisuke-casual.png', FichaDaiRed.RetratoArquivo, 'Retrato casual no caminho Redencao');
+    AssertEqInt(3, FichaDaiRed.Armadura.CRB, 'Armadura CRB 3 no caminho Redencao');
+    AssertEqInt(85, FichaDaiRed.Fis.Destreza, 'Daisuke Destreza 85');
+  finally
+    FichaAlan.Free;
+    FichaDaiRed.Free;
+    G.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -662,6 +741,7 @@ begin
   TestFatias2a4;
   TestFatias5a6;
   TestEtapa1CatalogoEMaleta;
+  TestEtapa2PersonagensData;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then
