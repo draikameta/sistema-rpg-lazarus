@@ -6,23 +6,24 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
-  StdCtrls, Spin, Grids, Buttons, Menus, Ucore, Types;
+  StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, Ucore, Types;
 
 type
 
   { TForm1 }
 
   TForm1 = class(TForm)
-    btnSalvar: TButton;
-    btnCarregar: TButton;
-    btnReceberItem: TButton;
-    btnReceberDoc: TButton;
-    gbCognicao: TGroupBox;
-    gbBatalha: TGroupBox;
-    gbGeral: TGroupBox;
-    gbInterpessoal: TGroupBox;
-    gbFisico: TGroupBox;
-    gbDiligencia: TGroupBox;
+    btnSalvar: TSpeedButton;
+    btnCarregar: TSpeedButton;
+    btnReceberItem: TSpeedButton;
+    btnNovoItemManual: TSpeedButton;
+    btnReceberDoc: TSpeedButton;
+    gbCognicao: TPanel;
+    gbBatalha: TPanel;
+    gbGeral: TPanel;
+    gbInterpessoal: TPanel;
+    gbFisico: TPanel;
+    gbDiligencia: TPanel;
     imgDocumento: TImage;
     laAtirarLeves: TLabel;
     laAtirarPesadas: TLabel;
@@ -149,10 +150,25 @@ type
     // estrutura
     PageControl1: TPageControl;
     paArmadura: TPanel;
-    pbSanidade: TProgressBar;
-    pbVida: TProgressBar;
+    pbSanidade: TPaintBox;
+    pbVida: TPaintBox;
     pbVital: TPaintBox;
+    pbTopNav: TPaintBox;
+    pbMaleta: TPaintBox;
     pnlLateral: TPanel;
+    pnlMainArea: TPanel;
+    pnlTopNav: TPanel;
+    pnlPericiasRoot: TPanel;
+    pnlInventarioRoot: TPanel;
+    pnlMaletaArea: TPanel;
+    pnlMaletaTopo: TPanel;
+    laMaletaDica: TLabel;
+    pnlDocsRoot: TPanel;
+    pnlDocsLista: TPanel;
+    pnlDocsBtnBar: TPanel;
+    pnlDocViewer: TPanel;
+    pnlEstadoRoot: TPanel;
+    pnlHistBtnBar: TPanel;
     pmInventario: TPopupMenu;
     SaveDialog1: TSaveDialog;
     ScrollBox1: TScrollBox;
@@ -210,7 +226,7 @@ type
     seMedicina: TSpinEdit;
     sePrimeirosSocorros: TSpinEdit;
 
-    gbIdentidade: TGroupBox;
+    gbIdentidade: TPanel;
     laNome: TLabel;
     edNome: TEdit;
     laJogador: TLabel;
@@ -224,49 +240,49 @@ type
     laMovimento: TLabel;
     seMovimento: TSpinEdit;
 
-    gbCombate: TGroupBox;
+    gbCombate: TPanel;
     laDano: TLabel;
     seQtdDano: TSpinEdit;
     cbTipoDano: TComboBox;
-    btnAplicarDano: TButton;
-    btnCurarPV: TButton;
+    btnAplicarDano: TSpeedButton;
+    btnCurarPV: TSpeedButton;
     laSanDelta: TLabel;
     seQtdSan: TSpinEdit;
     cbTipoTrauma: TComboBox;
-    btnPerderPS: TButton;
-    btnRecuperarPS: TButton;
+    btnPerderPS: TSpeedButton;
+    btnRecuperarPS: TSpeedButton;
     pnlLateralBotoes: TPanel;
-    btnNovo: TButton;
+    btnNovo: TSpeedButton;
 
     pnlRolagem: TPanel;
     laDicaRolagem: TLabel;
     cbModRolagem: TComboBox;
     lbResultadoRolagem: TLabel;
 
-    gbCondicoes: TGroupBox;
-    chkIncauto: TCheckBox;
-    chkAflito: TCheckBox;
-    chkEnlouquecendo: TCheckBox;
-    chkEnlouquecido: TCheckBox;
-    chkMorrendo: TCheckBox;
-    chkMorto: TCheckBox;
-    chkAgarrado: TCheckBox;
-    chkSufocado: TCheckBox;
-    chkDerrubado: TCheckBox;
-    chkSangrando: TCheckBox;
+    gbCondicoes: TPanel;
+    chkIncauto: TSpeedButton;
+    chkAflito: TSpeedButton;
+    chkEnlouquecendo: TSpeedButton;
+    chkEnlouquecido: TSpeedButton;
+    chkMorrendo: TSpeedButton;
+    chkMorto: TSpeedButton;
+    chkAgarrado: TSpeedButton;
+    chkSufocado: TSpeedButton;
+    chkDerrubado: TSpeedButton;
+    chkSangrando: TSpeedButton;
     laEnlouquecendoCount: TLabel;
     seEnlouquecendoSessao: TSpinEdit;
     laAflicoes: TLabel;
     edAflicoes: TEdit;
-    gbHistorico: TGroupBox;
+    gbHistorico: TPanel;
     mmHistorico: TMemo;
-    btnLimparHistorico: TButton;
+    btnLimparHistorico: TSpeedButton;
 
     pnlDetalhesItem: TPanel;
-    gbDetalhesItem: TGroupBox;
+    gbDetalhesItem: TPanel;
     laItemNome: TLabel;
     laItemTamanho: TLabel;
-    chkItemEquipado: TCheckBox;
+    chkItemEquipado: TSpeedButton;
     laItemQtd: TLabel;
     seItemQtd: TSpinEdit;
     laItemMun: TLabel;
@@ -276,12 +292,12 @@ type
     edItemImg: TEdit;
     laItemDesc: TLabel;
     mmItemDesc: TMemo;
-    btnUsarItem: TButton;
-    btnRecarregarItem: TButton;
-    btnDescartarSel: TButton;
+    btnUsarItem: TSpeedButton;
+    btnRecarregarItem: TSpeedButton;
+    btnDescartarSel: TSpeedButton;
     lbItemFeedback: TLabel;
-    gbAcoesMedicas: TGroupBox;
-    btnTorniquete: TButton;
+    gbAcoesMedicas: TPanel;
+    btnTorniquete: TSpeedButton;
     laTorniqueteDica: TLabel;
 
     pnlAnotacoes: TPanel;
@@ -297,6 +313,7 @@ type
     procedure btnDescartarSelClick(Sender: TObject);
     procedure btnLimparHistoricoClick(Sender: TObject);
     procedure btnNovoClick(Sender: TObject);
+    procedure btnNovoItemManualClick(Sender: TObject);
     procedure btnPerderPSClick(Sender: TObject);
     procedure btnRecarregarItemClick(Sender: TObject);
     procedure btnReceberDocClick(Sender: TObject);
@@ -316,7 +333,11 @@ type
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FormResize(Sender: TObject);
+    procedure ScrollBox1Resize(Sender: TObject);
     procedure laPericiaClick(Sender: TObject);
+    procedure SkillLabelMouseEnter(Sender: TObject);
+    procedure SkillLabelMouseLeave(Sender: TObject);
     procedure laResPERChange(Sender: TObject);
     procedure lbDocumentosClick(Sender: TObject);
     procedure miDescartarClick(Sender: TObject);
@@ -325,6 +346,23 @@ type
     procedure mmItemDescChange(Sender: TObject);
     procedure PageControl1Change(Sender: TObject);
     procedure pbVitalPaint(Sender: TObject);
+    procedure pbTopNavPaint(Sender: TObject);
+    procedure pbTopNavMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure pbTopNavMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure pbTopNavMouseLeave(Sender: TObject);
+    procedure pbBarraVitalPaint(Sender: TObject);
+    procedure CardPanelPaint(Sender: TObject);
+    procedure SkillCardPaint(Sender: TObject);
+    procedure pnlRolagemPaint(Sender: TObject);
+    procedure DocViewerPaint(Sender: TObject);
+    procedure TacticalButtonPaint(Sender: TObject);
+    procedure TogglePillPaint(Sender: TObject);
+    procedure ComboDarkDrawItem(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
+    procedure pbMaletaPaint(Sender: TObject);
+    procedure pbMaletaMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure pbMaletaMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure pbMaletaMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure pbMaletaMouseLeave(Sender: TObject);
     procedure pnlLateralClick(Sender: TObject);
     procedure seAparenciaChange(Sender: TObject);
     procedure seArremessoChange(Sender: TObject);
@@ -385,7 +423,6 @@ type
     procedure sePoderChange(Sender: TObject);
     procedure seAcrobaciaChange(Sender: TObject);
 
-
   private
     CobaiaPlayer: TCobaia;
     DeslocamentoX: Integer;
@@ -398,6 +435,18 @@ type
     CaminhosDocs: TStringList;
     CacheImagensItens: TStringList;
     FSincronizandoUI: Boolean;
+    FTabHoverIdx: Integer;
+    FMaletaCellSize: Integer;
+    FMaletaOriginX: Integer;
+    FMaletaOriginY: Integer;
+    FMaletaCaseRect: TRect;
+    FMaletaHoverCol: Integer;
+    FMaletaHoverRow: Integer;
+    FMaletaDragOffCol: Integer;
+    FMaletaDragOffRow: Integer;
+    FHoverSkillLbl: TLabel;
+    FUltimaRolagemTipo: TResultadoTeste;
+    FTemRolagem: Boolean;
     procedure AtualizarBarras;
     procedure AtualizarTituloJanela;
     procedure AtualizarHistoricoUI;
@@ -405,6 +454,15 @@ type
     procedure AtualizarDetalhesItemUI;
     procedure ConfigurarCliquesPericias;
     procedure SincronizarUIComCobaia;
+    procedure AplicarTemaVisual;
+    procedure AplicarTemaControle(Ctrl: TControl);
+    procedure OrganizarLayoutPericias;
+    procedure LayoutSkillCard(Card: TPanel; const Labels, BomLbls, ExtLbls: array of TLabel;
+      const Spins: array of TSpinEdit; CardLeft, CardTop, CardW, CardH: Integer);
+    procedure CalcularGeometriaMaleta;
+    function PontoParaSlotMaleta(X, Y: Integer; out Col, Row: Integer): Boolean;
+    procedure ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
+    procedure DesenharSilhuetaItem(Canv: TCanvas; const R: TRect; const Nome: string; CorBase: TColor);
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
@@ -420,17 +478,51 @@ implementation
 
 {$R *.lfm}
 
+function ColDarkBg: TColor; inline; begin Result := RGBToColor(16, 18, 20); end;
+function ColSidebar: TColor; inline; begin Result := RGBToColor(21, 23, 26); end;
+function ColCard: TColor; inline; begin Result := RGBToColor(28, 31, 36); end;
+function ColCardHdr: TColor; inline; begin Result := RGBToColor(35, 39, 46); end;
+function ColWell: TColor; inline; begin Result := RGBToColor(19, 21, 25); end;
+function ColHover: TColor; inline; begin Result := RGBToColor(44, 49, 58); end;
+function ColBorder: TColor; inline; begin Result := RGBToColor(52, 57, 66); end;
+function ColBorderHi: TColor; inline; begin Result := RGBToColor(86, 94, 108); end;
+function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(236, 234, 228); end;
+function ColTxtMuted: TColor; inline; begin Result := RGBToColor(150, 156, 164); end;
+function ColTxtDim: TColor; inline; begin Result := RGBToColor(102, 108, 118); end;
+function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 62, 68); end;
+function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(92, 24, 28); end;
+function ColSanBlue: TColor; inline; begin Result := RGBToColor(64, 158, 232); end;
+function ColSanDark: TColor; inline; begin Result := RGBToColor(22, 54, 86); end;
+function ColBrass: TColor; inline; begin Result := RGBToColor(198, 156, 78); end;
+function ColBrassDark: TColor; inline; begin Result := RGBToColor(78, 58, 24); end;
+function ColGreen: TColor; inline; begin Result := RGBToColor(72, 196, 120); end;
+function ColGreenDark: TColor; inline; begin Result := RGBToColor(24, 68, 42); end;
+function ColCyan: TColor; inline; begin Result := RGBToColor(88, 190, 245); end;
+function ColAmber: TColor; inline; begin Result := RGBToColor(235, 178, 68); end;
+
+function MixColor(C1, C2: TColor; T: Double): TColor;
+var
+  R1, G1, B1, R2, G2, B2: Byte;
+begin
+  if T <= 0 then Exit(C1);
+  if T >= 1 then Exit(C2);
+  RedGreenBlue(ColorToRGB(C1), R1, G1, B1);
+  RedGreenBlue(ColorToRGB(C2), R2, G2, B2);
+  Result := RGBToColor(
+    EnsureRange(Round(R1 + (R2 - R1) * T), 0, 255),
+    EnsureRange(Round(G1 + (G2 - G1) * T), 0, 255),
+    EnsureRange(Round(B1 + (B2 - B1) * T), 0, 255));
+end;
+
 { TForm1 }
 
 procedure TForm1.AtualizarBarras;
 begin
   if CobaiaPlayer = nil then Exit;
-
-  pbVida.Max := CobaiaPlayer.VidaMax;
-  pbVida.Position := CobaiaPlayer.VidaAtual;
-
-  pbSanidade.Max := CobaiaPlayer.SanidadeMax;
-  pbSanidade.Position := CobaiaPlayer.SanidadeAtual;
+  pbVida.Invalidate;
+  pbSanidade.Invalidate;
+  pbTopNav.Invalidate;
+  pbVital.Invalidate;
 end;
 
 procedure TForm1.seVidaAtualChange(Sender: TObject);
@@ -510,21 +602,23 @@ begin
   if CobaiaPlayer = nil then Exit;
   FSincronizandoUI := True;
   try
-    chkIncauto.Checked := CobaiaPlayer.TemCondicao(condIncauto);
-    chkAflito.Checked := CobaiaPlayer.TemCondicao(condAflito);
-    chkEnlouquecendo.Checked := CobaiaPlayer.TemCondicao(condEnlouquecendo);
-    chkEnlouquecido.Checked := CobaiaPlayer.TemCondicao(condEnlouquecido);
-    chkMorrendo.Checked := CobaiaPlayer.TemCondicao(condMorrendo);
-    chkMorto.Checked := CobaiaPlayer.TemCondicao(condMorto);
-    chkAgarrado.Checked := CobaiaPlayer.TemCondicao(condAgarrado);
-    chkSufocado.Checked := CobaiaPlayer.TemCondicao(condSufocado);
-    chkDerrubado.Checked := CobaiaPlayer.TemCondicao(condDerrubado);
-    chkSangrando.Checked := CobaiaPlayer.TemCondicao(condSangrando);
+    chkIncauto.Down := CobaiaPlayer.TemCondicao(condIncauto); chkIncauto.Invalidate;
+    chkAflito.Down := CobaiaPlayer.TemCondicao(condAflito); chkAflito.Invalidate;
+    chkEnlouquecendo.Down := CobaiaPlayer.TemCondicao(condEnlouquecendo); chkEnlouquecendo.Invalidate;
+    chkEnlouquecido.Down := CobaiaPlayer.TemCondicao(condEnlouquecido); chkEnlouquecido.Invalidate;
+    chkMorrendo.Down := CobaiaPlayer.TemCondicao(condMorrendo); chkMorrendo.Invalidate;
+    chkMorto.Down := CobaiaPlayer.TemCondicao(condMorto); chkMorto.Invalidate;
+    chkAgarrado.Down := CobaiaPlayer.TemCondicao(condAgarrado); chkAgarrado.Invalidate;
+    chkSufocado.Down := CobaiaPlayer.TemCondicao(condSufocado); chkSufocado.Invalidate;
+    chkDerrubado.Down := CobaiaPlayer.TemCondicao(condDerrubado); chkDerrubado.Invalidate;
+    chkSangrando.Down := CobaiaPlayer.TemCondicao(condSangrando); chkSangrando.Invalidate;
     seEnlouquecendoSessao.Value := CobaiaPlayer.ContadorEnlouquecendoSessao;
     edAflicoes.Text := CobaiaPlayer.Aflicoes;
   finally
     FSincronizandoUI := False;
   end;
+  pbTopNav.Invalidate;
+  pbVital.Invalidate;
 end;
 
 function TForm1.ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
@@ -568,6 +662,34 @@ begin
   else if Lbl = laTesteGeral then Result := seTesteGeral;
 end;
 
+procedure TForm1.SkillLabelMouseEnter(Sender: TObject);
+begin
+  if Sender is TLabel then
+  begin
+    FHoverSkillLbl := TLabel(Sender);
+    FHoverSkillLbl.Font.Color := ColAmber;
+    FHoverSkillLbl.Font.Style := FHoverSkillLbl.Font.Style + [fsUnderline];
+  end;
+end;
+
+procedure TForm1.SkillLabelMouseLeave(Sender: TObject);
+var
+  Lbl: TLabel;
+begin
+  if Sender is TLabel then
+  begin
+    Lbl := TLabel(Sender);
+    if FHoverSkillLbl = Lbl then
+      FHoverSkillLbl := nil;
+    Lbl.Font.Style := Lbl.Font.Style - [fsUnderline];
+    if (Lbl = laTesteCognicao) or (Lbl = laTesteFisico) or (Lbl = laTesteDiligencia) or
+       (Lbl = lbTesteInterpessoal) or (Lbl = laTesteBatalha) or (Lbl = laTesteGeral) then
+      Lbl.Font.Color := ColBrass
+    else
+      Lbl.Font.Color := ColTxtPrimary;
+  end;
+end;
+
 procedure TForm1.ConfigurarCliquesPericias;
 var
   Labels: array[0..35] of TLabel;
@@ -592,6 +714,8 @@ begin
     begin
       Labels[i].Cursor := crHandPoint;
       Labels[i].OnClick := @laPericiaClick;
+      Labels[i].OnMouseEnter := @SkillLabelMouseEnter;
+      Labels[i].OnMouseLeave := @SkillLabelMouseLeave;
     end;
   end;
 end;
@@ -679,13 +803,14 @@ begin
         CaminhosDocs.Add(Doc.CaminhoArquivo);
       end;
     end;
+    pnlDocViewer.Invalidate;
 
     mmAnotacoes.Text := CobaiaPlayer.Anotacoes;
     mmDiario.Text := CobaiaPlayer.Diario;
     ItemSelecionado := nil;
 
     AtualizarHistoricoUI;
-    StringGrid1.Invalidate;
+    pbMaleta.Invalidate;
   finally
     FSincronizandoUI := False;
   end;
@@ -728,13 +853,16 @@ begin
   end;
 
   Reg := CobaiaPlayer.RolarPericia(Lbl.Caption, Spin.Value, ModDados);
+  FTemRolagem := True;
+  FUltimaRolagemTipo := Reg.Resultado;
   lbResultadoRolagem.Caption := CobaiaPlayer.FormatarRolagem(Reg);
   case Reg.Resultado of
-    rtExtremo: lbResultadoRolagem.Font.Color := $0050E080;
-    rtBom: lbResultadoRolagem.Font.Color := $00FFAA40;
-    rtNormal: lbResultadoRolagem.Font.Color := $00EAEAEA;
-    rtFracasso: lbResultadoRolagem.Font.Color := $005050FF;
+    rtExtremo: lbResultadoRolagem.Font.Color := ColCyan;
+    rtBom: lbResultadoRolagem.Font.Color := ColGreen;
+    rtNormal: lbResultadoRolagem.Font.Color := ColTxtPrimary;
+    rtFracasso: lbResultadoRolagem.Font.Color := ColCrimson;
   end;
+  pnlRolagem.Invalidate;
   AtualizarHistoricoUI;
 end;
 
@@ -743,6 +871,7 @@ begin
   if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
   CobaiaPlayer.Nome := edNome.Text;
   AtualizarTituloJanela;
+  pbTopNav.Invalidate;
 end;
 
 procedure TForm1.edJogadorChange(Sender: TObject);
@@ -767,12 +896,14 @@ procedure TForm1.seCorpoChange(Sender: TObject);
 begin
   if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
   CobaiaPlayer.Corpo := seCorpo.Value;
+  pbTopNav.Invalidate;
 end;
 
 procedure TForm1.seMovimentoChange(Sender: TObject);
 begin
   if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
   CobaiaPlayer.Movimento := seMovimento.Value;
+  pbTopNav.Invalidate;
 end;
 
 procedure TForm1.btnAplicarDanoClick(Sender: TObject);
@@ -843,7 +974,10 @@ begin
      mtConfirmation, [mbYes, mbNo], 0) = mrYes then
   begin
     CobaiaPlayer.LimparFicha('Nova Cobaia');
-    lbResultadoRolagem.Caption := 'Última rolagem: nenhuma';
+    FTemRolagem := False;
+    lbResultadoRolagem.Caption := 'Clique em qualquer perícia abaixo para rolar 1d100';
+    lbResultadoRolagem.Font.Color := ColTxtMuted;
+    pnlRolagem.Invalidate;
     SincronizarUIComCobaia;
   end;
 end;
@@ -851,16 +985,20 @@ end;
 procedure TForm1.chkCondicaoChange(Sender: TObject);
 begin
   if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
-  CobaiaPlayer.DefinirCondicao(condIncauto, chkIncauto.Checked);
-  CobaiaPlayer.DefinirCondicao(condAflito, chkAflito.Checked);
-  CobaiaPlayer.DefinirCondicao(condEnlouquecendo, chkEnlouquecendo.Checked);
-  CobaiaPlayer.DefinirCondicao(condEnlouquecido, chkEnlouquecido.Checked);
-  CobaiaPlayer.DefinirCondicao(condMorrendo, chkMorrendo.Checked);
-  CobaiaPlayer.DefinirCondicao(condMorto, chkMorto.Checked);
-  CobaiaPlayer.DefinirCondicao(condAgarrado, chkAgarrado.Checked);
-  CobaiaPlayer.DefinirCondicao(condSufocado, chkSufocado.Checked);
-  CobaiaPlayer.DefinirCondicao(condDerrubado, chkDerrubado.Checked);
-  CobaiaPlayer.DefinirCondicao(condSangrando, chkSangrando.Checked);
+  CobaiaPlayer.DefinirCondicao(condIncauto, chkIncauto.Down);
+  CobaiaPlayer.DefinirCondicao(condAflito, chkAflito.Down);
+  CobaiaPlayer.DefinirCondicao(condEnlouquecendo, chkEnlouquecendo.Down);
+  CobaiaPlayer.DefinirCondicao(condEnlouquecido, chkEnlouquecido.Down);
+  CobaiaPlayer.DefinirCondicao(condMorrendo, chkMorrendo.Down);
+  CobaiaPlayer.DefinirCondicao(condMorto, chkMorto.Down);
+  CobaiaPlayer.DefinirCondicao(condAgarrado, chkAgarrado.Down);
+  CobaiaPlayer.DefinirCondicao(condSufocado, chkSufocado.Down);
+  CobaiaPlayer.DefinirCondicao(condDerrubado, chkDerrubado.Down);
+  CobaiaPlayer.DefinirCondicao(condSangrando, chkSangrando.Down);
+  if Sender is TSpeedButton then
+    TSpeedButton(Sender).Invalidate;
+  pbTopNav.Invalidate;
+  pbVital.Invalidate;
 end;
 
 procedure TForm1.seEnlouquecendoSessaoChange(Sender: TObject);
@@ -929,8 +1067,8 @@ begin
     if ItemSelecionado = nil then
     begin
       laItemNome.Caption := 'Nenhum item selecionado';
-      laItemTamanho.Caption := 'Tamanho: -';
-      chkItemEquipado.Checked := False;
+      laItemTamanho.Caption := 'Slots: -';
+      chkItemEquipado.Down := False;
       chkItemEquipado.Enabled := False;
       seItemQtd.Value := 0;
       seItemQtd.Enabled := False;
@@ -945,14 +1083,15 @@ begin
       btnUsarItem.Enabled := False;
       btnRecarregarItem.Enabled := False;
       btnDescartarSel.Enabled := False;
+      lbItemFeedback.Caption := 'Clique em um item na maleta para inspecionar; arraste para mover e pressione R para girar.';
     end
     else
     begin
       laItemNome.Caption := ItemSelecionado.Nome;
-      laItemTamanho.Caption := Format('Tamanho: %dx%d (Pos: %d,%d)',
-        [ItemSelecionado.Largura, ItemSelecionado.Altura, ItemSelecionado.SlotX, ItemSelecionado.SlotY]);
+      laItemTamanho.Caption := Format('Slots: %dx%d  •  Posição: (%d, %d)',
+        [ItemSelecionado.Largura, ItemSelecionado.Altura, ItemSelecionado.SlotX + 1, ItemSelecionado.SlotY + 1]);
       chkItemEquipado.Enabled := True;
-      chkItemEquipado.Checked := ItemSelecionado.Equipado;
+      chkItemEquipado.Down := ItemSelecionado.Equipado;
       seItemQtd.Enabled := True;
       seItemQtd.Value := ItemSelecionado.Quantidade;
       seItemMunAtual.Enabled := True;
@@ -967,6 +1106,10 @@ begin
       btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
       btnDescartarSel.Enabled := True;
     end;
+    chkItemEquipado.Invalidate;
+    btnUsarItem.Invalidate;
+    btnRecarregarItem.Invalidate;
+    btnDescartarSel.Invalidate;
   finally
     FSincronizandoUI := False;
   end;
@@ -975,21 +1118,23 @@ end;
 procedure TForm1.chkItemEquipadoChange(Sender: TObject);
 begin
   if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
-  ItemSelecionado.Equipado := chkItemEquipado.Checked;
-  StringGrid1.Invalidate;
+  ItemSelecionado.Equipado := chkItemEquipado.Down;
+  chkItemEquipado.Invalidate;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.seItemQtdChange(Sender: TObject);
 begin
   if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
   ItemSelecionado.Quantidade := seItemQtd.Value;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.seItemMunAtualChange(Sender: TObject);
 begin
   if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
   ItemSelecionado.MunicaoAtual := seItemMunAtual.Value;
-  StringGrid1.Invalidate;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.seItemMunMaxChange(Sender: TObject);
@@ -997,14 +1142,15 @@ begin
   if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
   ItemSelecionado.MunicaoMax := seItemMunMax.Value;
   btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
-  StringGrid1.Invalidate;
+  btnRecarregarItem.Invalidate;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.edItemImgChange(Sender: TObject);
 begin
   if FSincronizandoUI or (ItemSelecionado = nil) then Exit;
   ItemSelecionado.ImagemArquivo := Trim(edItemImg.Text);
-  StringGrid1.Invalidate;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.mmItemDescChange(Sender: TObject);
@@ -1020,9 +1166,13 @@ begin
   if (CobaiaPlayer = nil) or (ItemSelecionado = nil) then Exit;
   if CobaiaPlayer.UsarItem(ItemSelecionado, Msg) then
   begin
+    seVidaAtual.Value := CobaiaPlayer.VidaAtual;
+    seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
+    AtualizarBarras;
+    AtualizarCondicoesUI;
     AtualizarDetalhesItemUI;
     AtualizarHistoricoUI;
-    StringGrid1.Invalidate;
+    pbMaleta.Invalidate;
   end;
   lbItemFeedback.Caption := Msg;
 end;
@@ -1037,7 +1187,7 @@ begin
       [ItemSelecionado.Nome, ItemSelecionado.MunicaoAtual, ItemSelecionado.MunicaoMax]));
     AtualizarDetalhesItemUI;
     AtualizarHistoricoUI;
-    StringGrid1.Invalidate;
+    pbMaleta.Invalidate;
     lbItemFeedback.Caption := ItemSelecionado.Nome + ' recarregado!';
   end;
 end;
@@ -1048,7 +1198,7 @@ begin
   CobaiaPlayer.RemoverItem(ItemSelecionado);
   ItemSelecionado := nil;
   AtualizarDetalhesItemUI;
-  StringGrid1.Invalidate;
+  pbMaleta.Invalidate;
 end;
 
 procedure TForm1.btnTorniqueteClick(Sender: TObject);
@@ -1075,19 +1225,460 @@ begin
   CobaiaPlayer.Diario := mmDiario.Text;
 end;
 
+procedure TForm1.AplicarTemaControle(Ctrl: TControl);
+var
+  i: Integer;
+  WC: TWinControl;
+begin
+  if Ctrl = nil then Exit;
+
+  if Ctrl is TWinControl then
+  begin
+    WC := TWinControl(Ctrl);
+    WC.DoubleBuffered := True;
+  end;
+
+  if (Ctrl is TEdit) then
+  begin
+    TEdit(Ctrl).Color := ColWell;
+    TEdit(Ctrl).Font.Color := ColTxtPrimary;
+    TEdit(Ctrl).ParentFont := False;
+  end
+  else if (Ctrl is TMemo) then
+  begin
+    TMemo(Ctrl).Color := ColWell;
+    TMemo(Ctrl).Font.Color := ColTxtPrimary;
+    TMemo(Ctrl).ParentFont := False;
+  end
+  else if (Ctrl is TListBox) then
+  begin
+    TListBox(Ctrl).Color := ColWell;
+    TListBox(Ctrl).Font.Color := ColTxtPrimary;
+    TListBox(Ctrl).ParentFont := False;
+  end
+  else if (Ctrl is TSpinEdit) then
+  begin
+    TSpinEdit(Ctrl).Color := ColWell;
+    TSpinEdit(Ctrl).Font.Color := ColTxtPrimary;
+    TSpinEdit(Ctrl).ParentFont := False;
+  end
+  else if (Ctrl is TComboBox) then
+  begin
+    TComboBox(Ctrl).Color := ColWell;
+    TComboBox(Ctrl).Font.Color := ColTxtPrimary;
+    TComboBox(Ctrl).ParentFont := False;
+  end;
+
+  if Ctrl is TWinControl then
+  begin
+    WC := TWinControl(Ctrl);
+    for i := 0 to WC.ControlCount - 1 do
+      AplicarTemaControle(WC.Controls[i]);
+  end;
+end;
+
+procedure TForm1.AplicarTemaVisual;
+var
+  TesteLbls: array[0..5] of TLabel;
+  SkillLbls: array[0..29] of TLabel;
+  BomLbls: array[0..35] of TLabel;
+  ExtLbls: array[0..35] of TLabel;
+  i: Integer;
+begin
+  Color := ColDarkBg;
+  Font.Color := ColTxtPrimary;
+  ScrollBox1.Color := ColDarkBg;
+  ScrollBox1.HorzScrollBar.Visible := False;
+  pnlPericiasRoot.Color := ColDarkBg;
+  pnlInventarioRoot.Color := ColDarkBg;
+  pnlMaletaArea.Color := ColDarkBg;
+  pnlDocsRoot.Color := ColDarkBg;
+  pnlDocViewer.Color := ColDarkBg;
+  pnlEstadoRoot.Color := ColDarkBg;
+
+  AplicarTemaControle(Self);
+
+  // Regular skill labels
+  SkillLbls[0] := laInteligencia; SkillLbls[1] := laPoder; SkillLbls[2] := laPsicologia;
+  SkillLbls[3] := laMedicina; SkillLbls[4] := laPrimeirosSocorros;
+  SkillLbls[5] := laAcrobacia; SkillLbls[6] := laArremesso; SkillLbls[7] := laAtletismo;
+  SkillLbls[8] := laConstituicao; SkillLbls[9] := laDestreza; SkillLbls[10] := laForca;
+  SkillLbls[11] := laAvalicao; SkillLbls[12] := laEscutar; SkillLbls[13] := laEncontrar;
+  SkillLbls[14] := laFurtividade; SkillLbls[15] := laAvaliarAlvo;
+  SkillLbls[16] := laAparencia; SkillLbls[17] := laIntimidar; SkillLbls[18] := laLabia;
+  SkillLbls[19] := laAtirarLeves; SkillLbls[20] := laAtirarPesadas; SkillLbls[21] := laBloqueio;
+  SkillLbls[22] := laEsquiva; SkillLbls[23] := laLuta; SkillLbls[24] := laModoRajada;
+  SkillLbls[25] := laCuriosidades; SkillLbls[26] := laMecanica; SkillLbls[27] := laSobrevivencia;
+  SkillLbls[28] := laSorte; SkillLbls[29] := laLinguagem;
+
+  for i := 0 to High(SkillLbls) do
+    if SkillLbls[i] <> nil then
+    begin
+      SkillLbls[i].Transparent := True;
+      SkillLbls[i].Font.Color := ColTxtPrimary;
+      SkillLbls[i].Font.Style := [];
+      SkillLbls[i].ParentFont := False;
+    end;
+
+  // Group summary test labels
+  TesteLbls[0] := laTesteCognicao;
+  TesteLbls[1] := laTesteFisico;
+  TesteLbls[2] := laTesteDiligencia;
+  TesteLbls[3] := lbTesteInterpessoal;
+  TesteLbls[4] := laTesteBatalha;
+  TesteLbls[5] := laTesteGeral;
+  for i := 0 to High(TesteLbls) do
+    if TesteLbls[i] <> nil then
+    begin
+      TesteLbls[i].Transparent := True;
+      TesteLbls[i].Font.Color := ColBrass;
+      TesteLbls[i].Font.Style := [fsBold];
+      TesteLbls[i].ParentFont := False;
+    end;
+
+  // Bom & Extremo value labels
+  BomLbls[0] := lbInteligenciaBom; BomLbls[1] := lbPoderBom; BomLbls[2] := lbPsicologiaBom;
+  BomLbls[3] := lbMedicinaBom; BomLbls[4] := lbPrimeirosSocorrosBom; BomLbls[5] := lbTesteCognicaoBom;
+  BomLbls[6] := lbAcrobaciaBom; BomLbls[7] := lbArremessoBom; BomLbls[8] := lbAtletismoBom;
+  BomLbls[9] := lbConstituicaoBom; BomLbls[10] := lbDestrezaBom; BomLbls[11] := lbForcaBom; BomLbls[12] := lbTesteFisicoBom;
+  BomLbls[13] := lbAvaliacaoBom; BomLbls[14] := lbEscutarBom; BomLbls[15] := lbEncontrarBom;
+  BomLbls[16] := lbFurtividadeBom; BomLbls[17] := lbAvaliarAlvoBom; BomLbls[18] := lbTesteDiligenciaBom;
+  BomLbls[19] := lbAparenciaBom; BomLbls[20] := lbIntimidarBom; BomLbls[21] := lbLabiaBom; BomLbls[22] := lbTesteInterpessoalBom;
+  BomLbls[23] := lbAtirarLevesBom; BomLbls[24] := lbAtirarPesadasBom; BomLbls[25] := lbBloqueioBom;
+  BomLbls[26] := lbEsquivaBom; BomLbls[27] := lbLutaBom; BomLbls[28] := lbModoRajadaBom; BomLbls[29] := lbTesteBatalhaBom;
+  BomLbls[30] := lbCuriosidadesBom; BomLbls[31] := lbMecanicaBom; BomLbls[32] := lbSobrevivenciaBom;
+  BomLbls[33] := lbSorteBom; BomLbls[34] := lbLinguagemBom; BomLbls[35] := lbTesteGeralBom;
+
+  ExtLbls[0] := lbInteligenciaExtremo; ExtLbls[1] := lbPoderExtremo; ExtLbls[2] := lbPsicologiaExtremo;
+  ExtLbls[3] := lbMedicinaExtremo; ExtLbls[4] := lbPrimeirosSocorrosExtremo; ExtLbls[5] := lbTesteCognicaoExtremo;
+  ExtLbls[6] := lbAcrobaciaExtremo; ExtLbls[7] := lbArremessoExtremo; ExtLbls[8] := lbAtletismoExtremo;
+  ExtLbls[9] := lbConstituicaoExtremo; ExtLbls[10] := lbDestrezaExtremo; ExtLbls[11] := lbForcaExtremo; ExtLbls[12] := lbTesteFisicoExtremo;
+  ExtLbls[13] := lbAvaliacaoExtremo; ExtLbls[14] := lbEscutarExtremo; ExtLbls[15] := lbEncontrarExtremo;
+  ExtLbls[16] := lbFurtividadeExtremo; ExtLbls[17] := lbAvaliarAlvoExtremo; ExtLbls[18] := lbTesteDiligenciaExtremo;
+  ExtLbls[19] := lbAparenciaExtremo; ExtLbls[20] := lbIntimidarExtremo; ExtLbls[21] := lbLabiaExtremo; ExtLbls[22] := lbTesteInterpessoalExtremo;
+  ExtLbls[23] := lbAtirarLevesExtremo; ExtLbls[24] := lbAtirarPesadasExtremo; ExtLbls[25] := lbBloqueioExtremo;
+  ExtLbls[26] := lbEsquivaExtremo; ExtLbls[27] := lbLutaExtremo; ExtLbls[28] := lbModoRajadaExtremo; ExtLbls[29] := lbTesteBatalhaExtremo;
+  ExtLbls[30] := lbCuriosidadesExtremo; ExtLbls[31] := lbMecanicaExtremo; ExtLbls[32] := lbSobrevivenciaExtremo;
+  ExtLbls[33] := lbSorteExtremo; ExtLbls[34] := lbLinguagemExtremo; ExtLbls[35] := lbTesteGeralExtremo;
+
+  for i := 0 to High(BomLbls) do
+  begin
+    if BomLbls[i] <> nil then
+    begin
+      BomLbls[i].Transparent := True;
+      BomLbls[i].AutoSize := False;
+      BomLbls[i].Alignment := taCenter;
+      BomLbls[i].Layout := tlCenter;
+      BomLbls[i].Font.Color := ColGreen;
+      BomLbls[i].Font.Style := [fsBold];
+      BomLbls[i].ParentFont := False;
+    end;
+    if ExtLbls[i] <> nil then
+    begin
+      ExtLbls[i].Transparent := True;
+      ExtLbls[i].AutoSize := False;
+      ExtLbls[i].Alignment := taCenter;
+      ExtLbls[i].Layout := tlCenter;
+      ExtLbls[i].Font.Color := ColCyan;
+      ExtLbls[i].Font.Style := [fsBold];
+      ExtLbls[i].ParentFont := False;
+    end;
+  end;
+end;
+
+procedure TForm1.LayoutSkillCard(Card: TPanel; const Labels, BomLbls, ExtLbls: array of TLabel;
+  const Spins: array of TSpinEdit; CardLeft, CardTop, CardW, CardH: Integer);
+const
+  HeaderH = 48;
+  RowH = 33;
+var
+  i, RowY, LblW, SpinX, BomX, ExtX: Integer;
+begin
+  if Card = nil then Exit;
+  Card.Tag := Length(Labels);
+  Card.SetBounds(CardLeft, CardTop, CardW, CardH);
+
+  SpinX := CardW - 156;
+  BomX := CardW - 92;
+  ExtX := CardW - 46;
+  LblW := Max(90, SpinX - 18);
+
+  for i := 0 to High(Labels) do
+  begin
+    RowY := HeaderH + i * RowH;
+    if Labels[i] <> nil then
+    begin
+      Labels[i].AutoSize := False;
+      Labels[i].Layout := tlCenter;
+      Labels[i].SetBounds(12, RowY + 6, LblW, 21);
+    end;
+    if Spins[i] <> nil then
+      Spins[i].SetBounds(SpinX, RowY + 3, 58, 26);
+    if BomLbls[i] <> nil then
+      BomLbls[i].SetBounds(BomX, RowY + 6, 40, 21);
+    if ExtLbls[i] <> nil then
+      ExtLbls[i].SetBounds(ExtX, RowY + 6, 38, 21);
+  end;
+  Card.Invalidate;
+end;
+
+procedure TForm1.OrganizarLayoutPericias;
+const
+  Gap = 12;
+  HeaderH = 48;
+  RowH = 33;
+  BotPad = 12;
+var
+  AvailW, Cols, CardW: Integer;
+  HRow1, HRow2, HMax6, HMax7, HMax4: Integer;
+  TopR1, TopR2, TopR3: Integer;
+begin
+  if ScrollBox1 = nil then Exit;
+  AvailW := ScrollBox1.ClientWidth;
+  if AvailW < 340 then AvailW := 340;
+
+  HMax6 := HeaderH + 6 * RowH + BotPad;
+  HMax7 := HeaderH + 7 * RowH + BotPad;
+  HMax4 := HeaderH + 4 * RowH + BotPad;
+
+  if AvailW >= 860 then
+    Cols := 3
+  else if AvailW >= 540 then
+    Cols := 2
+  else
+    Cols := 1;
+
+  CardW := (AvailW - (Cols + 1) * Gap) div Cols;
+
+  if Cols = 3 then
+  begin
+    HRow1 := HMax7;
+    HRow2 := HMax7;
+    TopR1 := Gap;
+    TopR2 := TopR1 + HRow1 + Gap;
+
+    LayoutSkillCard(gbCognicao,
+      [laInteligencia, laPoder, laPsicologia, laMedicina, laPrimeirosSocorros, laTesteCognicao],
+      [lbInteligenciaBom, lbPoderBom, lbPsicologiaBom, lbMedicinaBom, lbPrimeirosSocorrosBom, lbTesteCognicaoBom],
+      [lbInteligenciaExtremo, lbPoderExtremo, lbPsicologiaExtremo, lbMedicinaExtremo, lbPrimeirosSocorrosExtremo, lbTesteCognicaoExtremo],
+      [seInteligencia, sePoder, sePsicologia, seMedicina, sePrimeirosSocorros, seTesteCognicao],
+      Gap, TopR1, CardW, HRow1);
+
+    LayoutSkillCard(gbFisico,
+      [laAcrobacia, laArremesso, laAtletismo, laConstituicao, laDestreza, laForca, laTesteFisico],
+      [lbAcrobaciaBom, lbArremessoBom, lbAtletismoBom, lbConstituicaoBom, lbDestrezaBom, lbForcaBom, lbTesteFisicoBom],
+      [lbAcrobaciaExtremo, lbArremessoExtremo, lbAtletismoExtremo, lbConstituicaoExtremo, lbDestrezaExtremo, lbForcaExtremo, lbTesteFisicoExtremo],
+      [seAcrobacia, seArremesso, seAtletismo, seConstituicao, seDestreza, seForca, seTesteFisico],
+      Gap * 2 + CardW, TopR1, CardW, HRow1);
+
+    LayoutSkillCard(gbDiligencia,
+      [laAvalicao, laEscutar, laEncontrar, laFurtividade, laAvaliarAlvo, laTesteDiligencia],
+      [lbAvaliacaoBom, lbEscutarBom, lbEncontrarBom, lbFurtividadeBom, lbAvaliarAlvoBom, lbTesteDiligenciaBom],
+      [lbAvaliacaoExtremo, lbEscutarExtremo, lbEncontrarExtremo, lbFurtividadeExtremo, lbAvaliarAlvoExtremo, lbTesteDiligenciaExtremo],
+      [seAvaliacao, seEscutar, seEncontrar, seFurtividade, seAvaliarAlvo, seTesteDiligencia],
+      Gap * 3 + CardW * 2, TopR1, CardW, HRow1);
+
+    LayoutSkillCard(gbInterpessoal,
+      [laAparencia, laIntimidar, laLabia, lbTesteInterpessoal],
+      [lbAparenciaBom, lbIntimidarBom, lbLabiaBom, lbTesteInterpessoalBom],
+      [lbAparenciaExtremo, lbIntimidarExtremo, lbLabiaExtremo, lbTesteInterpessoalExtremo],
+      [seAparencia, seIntimidar, seLabia, seTesteInterpessoal],
+      Gap, TopR2, CardW, HRow2);
+
+    LayoutSkillCard(gbBatalha,
+      [laAtirarLeves, laAtirarPesadas, laBloqueio, laEsquiva, laLuta, laModoRajada, laTesteBatalha],
+      [lbAtirarLevesBom, lbAtirarPesadasBom, lbBloqueioBom, lbEsquivaBom, lbLutaBom, lbModoRajadaBom, lbTesteBatalhaBom],
+      [lbAtirarLevesExtremo, lbAtirarPesadasExtremo, lbBloqueioExtremo, lbEsquivaExtremo, lbLutaExtremo, lbModoRajadaExtremo, lbTesteBatalhaExtremo],
+      [seAtirarLeves, seAtirarPesadas, seBloqueio, seEsquiva, seLuta, seModoRajada, seTesteBatalha],
+      Gap * 2 + CardW, TopR2, CardW, HRow2);
+
+    LayoutSkillCard(gbGeral,
+      [laCuriosidades, laMecanica, laSobrevivencia, laSorte, laLinguagem, laTesteGeral],
+      [lbCuriosidadesBom, lbMecanicaBom, lbSobrevivenciaBom, lbSorteBom, lbLinguagemBom, lbTesteGeralBom],
+      [lbCuriosidadesExtremo, lbMecanicaExtremo, lbSobrevivenciaExtremo, lbSorteExtremo, lbLinguagemExtremo, lbTesteGeralExtremo],
+      [seCuriosidades, seMecanica, seSobrevivencia, seSorte, seLinguagem, seTesteGeral],
+      Gap * 3 + CardW * 2, TopR2, CardW, HRow2);
+  end
+  else if Cols = 2 then
+  begin
+    HRow1 := HMax7;
+    HRow2 := HMax6;
+    TopR1 := Gap;
+    TopR2 := TopR1 + HRow1 + Gap;
+    TopR3 := TopR2 + HRow2 + Gap;
+
+    LayoutSkillCard(gbCognicao,
+      [laInteligencia, laPoder, laPsicologia, laMedicina, laPrimeirosSocorros, laTesteCognicao],
+      [lbInteligenciaBom, lbPoderBom, lbPsicologiaBom, lbMedicinaBom, lbPrimeirosSocorrosBom, lbTesteCognicaoBom],
+      [lbInteligenciaExtremo, lbPoderExtremo, lbPsicologiaExtremo, lbMedicinaExtremo, lbPrimeirosSocorrosExtremo, lbTesteCognicaoExtremo],
+      [seInteligencia, sePoder, sePsicologia, seMedicina, sePrimeirosSocorros, seTesteCognicao],
+      Gap, TopR1, CardW, HRow1);
+
+    LayoutSkillCard(gbFisico,
+      [laAcrobacia, laArremesso, laAtletismo, laConstituicao, laDestreza, laForca, laTesteFisico],
+      [lbAcrobaciaBom, lbArremessoBom, lbAtletismoBom, lbConstituicaoBom, lbDestrezaBom, lbForcaBom, lbTesteFisicoBom],
+      [lbAcrobaciaExtremo, lbArremessoExtremo, lbAtletismoExtremo, lbConstituicaoExtremo, lbDestrezaExtremo, lbForcaExtremo, lbTesteFisicoExtremo],
+      [seAcrobacia, seArremesso, seAtletismo, seConstituicao, seDestreza, seForca, seTesteFisico],
+      Gap * 2 + CardW, TopR1, CardW, HRow1);
+
+    LayoutSkillCard(gbDiligencia,
+      [laAvalicao, laEscutar, laEncontrar, laFurtividade, laAvaliarAlvo, laTesteDiligencia],
+      [lbAvaliacaoBom, lbEscutarBom, lbEncontrarBom, lbFurtividadeBom, lbAvaliarAlvoBom, lbTesteDiligenciaBom],
+      [lbAvaliacaoExtremo, lbEscutarExtremo, lbEncontrarExtremo, lbFurtividadeExtremo, lbAvaliarAlvoExtremo, lbTesteDiligenciaExtremo],
+      [seAvaliacao, seEscutar, seEncontrar, seFurtividade, seAvaliarAlvo, seTesteDiligencia],
+      Gap, TopR2, CardW, HRow2);
+
+    LayoutSkillCard(gbInterpessoal,
+      [laAparencia, laIntimidar, laLabia, lbTesteInterpessoal],
+      [lbAparenciaBom, lbIntimidarBom, lbLabiaBom, lbTesteInterpessoalBom],
+      [lbAparenciaExtremo, lbIntimidarExtremo, lbLabiaExtremo, lbTesteInterpessoalExtremo],
+      [seAparencia, seIntimidar, seLabia, seTesteInterpessoal],
+      Gap * 2 + CardW, TopR2, CardW, HRow2);
+
+    LayoutSkillCard(gbBatalha,
+      [laAtirarLeves, laAtirarPesadas, laBloqueio, laEsquiva, laLuta, laModoRajada, laTesteBatalha],
+      [lbAtirarLevesBom, lbAtirarPesadasBom, lbBloqueioBom, lbEsquivaBom, lbLutaBom, lbModoRajadaBom, lbTesteBatalhaBom],
+      [lbAtirarLevesExtremo, lbAtirarPesadasExtremo, lbBloqueioExtremo, lbEsquivaExtremo, lbLutaExtremo, lbModoRajadaExtremo, lbTesteBatalhaExtremo],
+      [seAtirarLeves, seAtirarPesadas, seBloqueio, seEsquiva, seLuta, seModoRajada, seTesteBatalha],
+      Gap, TopR3, CardW, HMax7);
+
+    LayoutSkillCard(gbGeral,
+      [laCuriosidades, laMecanica, laSobrevivencia, laSorte, laLinguagem, laTesteGeral],
+      [lbCuriosidadesBom, lbMecanicaBom, lbSobrevivenciaBom, lbSorteBom, lbLinguagemBom, lbTesteGeralBom],
+      [lbCuriosidadesExtremo, lbMecanicaExtremo, lbSobrevivenciaExtremo, lbSorteExtremo, lbLinguagemExtremo, lbTesteGeralExtremo],
+      [seCuriosidades, seMecanica, seSobrevivencia, seSorte, seLinguagem, seTesteGeral],
+      Gap * 2 + CardW, TopR3, CardW, HMax7);
+  end
+  else
+  begin
+    TopR1 := Gap;
+    LayoutSkillCard(gbCognicao,
+      [laInteligencia, laPoder, laPsicologia, laMedicina, laPrimeirosSocorros, laTesteCognicao],
+      [lbInteligenciaBom, lbPoderBom, lbPsicologiaBom, lbMedicinaBom, lbPrimeirosSocorrosBom, lbTesteCognicaoBom],
+      [lbInteligenciaExtremo, lbPoderExtremo, lbPsicologiaExtremo, lbMedicinaExtremo, lbPrimeirosSocorrosExtremo, lbTesteCognicaoExtremo],
+      [seInteligencia, sePoder, sePsicologia, seMedicina, sePrimeirosSocorros, seTesteCognicao],
+      Gap, TopR1, CardW, HMax6);
+    Inc(TopR1, HMax6 + Gap);
+    LayoutSkillCard(gbFisico,
+      [laAcrobacia, laArremesso, laAtletismo, laConstituicao, laDestreza, laForca, laTesteFisico],
+      [lbAcrobaciaBom, lbArremessoBom, lbAtletismoBom, lbConstituicaoBom, lbDestrezaBom, lbForcaBom, lbTesteFisicoBom],
+      [lbAcrobaciaExtremo, lbArremessoExtremo, lbAtletismoExtremo, lbConstituicaoExtremo, lbDestrezaExtremo, lbForcaExtremo, lbTesteFisicoExtremo],
+      [seAcrobacia, seArremesso, seAtletismo, seConstituicao, seDestreza, seForca, seTesteFisico],
+      Gap, TopR1, CardW, HMax7);
+    Inc(TopR1, HMax7 + Gap);
+    LayoutSkillCard(gbDiligencia,
+      [laAvalicao, laEscutar, laEncontrar, laFurtividade, laAvaliarAlvo, laTesteDiligencia],
+      [lbAvaliacaoBom, lbEscutarBom, lbEncontrarBom, lbFurtividadeBom, lbAvaliarAlvoBom, lbTesteDiligenciaBom],
+      [lbAvaliacaoExtremo, lbEscutarExtremo, lbEncontrarExtremo, lbFurtividadeExtremo, lbAvaliarAlvoExtremo, lbTesteDiligenciaExtremo],
+      [seAvaliacao, seEscutar, seEncontrar, seFurtividade, seAvaliarAlvo, seTesteDiligencia],
+      Gap, TopR1, CardW, HMax6);
+    Inc(TopR1, HMax6 + Gap);
+    LayoutSkillCard(gbInterpessoal,
+      [laAparencia, laIntimidar, laLabia, lbTesteInterpessoal],
+      [lbAparenciaBom, lbIntimidarBom, lbLabiaBom, lbTesteInterpessoalBom],
+      [lbAparenciaExtremo, lbIntimidarExtremo, lbLabiaExtremo, lbTesteInterpessoalExtremo],
+      [seAparencia, seIntimidar, seLabia, seTesteInterpessoal],
+      Gap, TopR1, CardW, HMax4);
+    Inc(TopR1, HMax4 + Gap);
+    LayoutSkillCard(gbBatalha,
+      [laAtirarLeves, laAtirarPesadas, laBloqueio, laEsquiva, laLuta, laModoRajada, laTesteBatalha],
+      [lbAtirarLevesBom, lbAtirarPesadasBom, lbBloqueioBom, lbEsquivaBom, lbLutaBom, lbModoRajadaBom, lbTesteBatalhaBom],
+      [lbAtirarLevesExtremo, lbAtirarPesadasExtremo, lbBloqueioExtremo, lbEsquivaExtremo, lbLutaExtremo, lbModoRajadaExtremo, lbTesteBatalhaExtremo],
+      [seAtirarLeves, seAtirarPesadas, seBloqueio, seEsquiva, seLuta, seModoRajada, seTesteBatalha],
+      Gap, TopR1, CardW, HMax7);
+    Inc(TopR1, HMax7 + Gap);
+    LayoutSkillCard(gbGeral,
+      [laCuriosidades, laMecanica, laSobrevivencia, laSorte, laLinguagem, laTesteGeral],
+      [lbCuriosidadesBom, lbMecanicaBom, lbSobrevivenciaBom, lbSorteBom, lbLinguagemBom, lbTesteGeralBom],
+      [lbCuriosidadesExtremo, lbMecanicaExtremo, lbSobrevivenciaExtremo, lbSorteExtremo, lbLinguagemExtremo, lbTesteGeralExtremo],
+      [seCuriosidades, seMecanica, seSobrevivencia, seSorte, seLinguagem, seTesteGeral],
+      Gap, TopR1, CardW, HMax6);
+  end;
+end;
+
 procedure TForm1.FormCreate(Sender: TObject);
+var
+  It: TItem;
+  i, Sep, TabReq, WReq, HReq: Integer;
+  Arg, Val: string;
 begin
   Randomize;
   DeslocamentoX := 0;
   FSincronizandoUI := False;
   ItemSelecionado := nil;
+  ItemSegurado := nil;
+  ItemAlvoMenu := nil;
+  FTabHoverIdx := -1;
+  FMaletaHoverCol := -1;
+  FMaletaHoverRow := -1;
+  FHoverSkillLbl := nil;
+  FTemRolagem := False;
 
-  CobaiaPlayer := TCobaia.Create('Jogador 1', 10, 10);
+  CobaiaPlayer := TCobaia.Create('Cobaia #07', 12, 12);
+  CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, 0, 0, RGBToColor(62, 74, 90), 'assets/itens/pistola.png');
+  It := CobaiaPlayer.ObterItemNaPosicao(0, 0);
+  if It <> nil then
+  begin
+    It.Equipado := True;
+    It.MunicaoAtual := 12;
+    It.MunicaoMax := 15;
+    It.Descricao := 'Arma leve semiautomática 9mm. Empunhadura tática desgastada.';
+  end;
+  CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, 2, 0, RGBToColor(46, 92, 66), 'assets/itens/kit-medico.png');
+  It := CobaiaPlayer.ObterItemNaPosicao(2, 0);
+  if It <> nil then
+  begin
+    It.Quantidade := 2;
+    It.Descricao := 'Maleta estéril com gaze hemostática, sutura e analgésico clínico.';
+  end;
+  CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, 0, 2, RGBToColor(96, 68, 46), 'assets/itens/escopeta.png');
+  It := CobaiaPlayer.ObterItemNaPosicao(0, 2);
+  if It <> nil then
+  begin
+    It.MunicaoAtual := 4;
+    It.MunicaoMax := 6;
+    It.Descricao := 'Calibre 12 de cano curto. Alto impacto à queima-roupa.';
+  end;
+
   CaminhosDocs := TStringList.Create;
   CacheImagensItens := TStringList.Create;
 
   ConfigurarCliquesPericias;
+  AplicarTemaVisual;
   SincronizarUIComCobaia;
+
+  ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
+  AtualizarDetalhesItemUI;
+
+  // Optional CLI args for testing/previewing specific tabs and window sizes
+  for i := 1 to ParamCount do
+  begin
+    Arg := ParamStr(i);
+    if Pos('--tab=', Arg) = 1 then
+    begin
+      TabReq := StrToIntDef(Copy(Arg, 7, 10), 0);
+      if (TabReq >= 0) and (TabReq < PageControl1.PageCount) then
+        PageControl1.ActivePageIndex := TabReq;
+    end
+    else if Pos('--size=', Arg) = 1 then
+    begin
+      Val := Copy(Arg, 8, 30);
+      Sep := Pos('x', LowerCase(Val));
+      if Sep > 0 then
+      begin
+        WReq := StrToIntDef(Copy(Val, 1, Sep - 1), Width);
+        HReq := StrToIntDef(Copy(Val, Sep + 1, 20), Height);
+        if (WReq >= 800) and (HReq >= 600) then
+        begin
+          Width := WReq;
+          Height := HReq;
+        end;
+      end;
+    end;
+  end;
+
+  OrganizarLayoutPericias;
+  CalcularGeometriaMaleta;
 
   tmrPulso.Enabled := True;
 end;
@@ -1105,17 +1696,39 @@ procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState)
 var
   Temp: Integer;
 begin
-  if (Key = 82) or (Key = 32) then     // 82 é a letra 'R' e 32 é o 'Espaço'
-    begin
+  if (Key = VK_R) or (Key = VK_SPACE) then
+  begin
     if ItemSegurado <> nil then
-      begin
+    begin
       Temp := ItemSegurado.Largura;
       ItemSegurado.Largura := ItemSegurado.Altura;
       ItemSegurado.Altura := Temp;
-
-      StringGrid1.Invalidate;
-      end;
+      pbMaleta.Invalidate;
     end;
+  end
+  else if (Key = VK_ESCAPE) and (ItemSegurado <> nil) then
+  begin
+    ItemSegurado.SlotX := OrigemX;
+    ItemSegurado.SlotY := OrigemY;
+    ItemSegurado.Largura := OrigemLarg;
+    ItemSegurado.Altura := OrigemAlt;
+    ItemSegurado := nil;
+    AtualizarDetalhesItemUI;
+    pbMaleta.Invalidate;
+  end;
+end;
+
+procedure TForm1.FormResize(Sender: TObject);
+begin
+  OrganizarLayoutPericias;
+  CalcularGeometriaMaleta;
+  pbTopNav.Invalidate;
+  pbMaleta.Invalidate;
+end;
+
+procedure TForm1.ScrollBox1Resize(Sender: TObject);
+begin
+  OrganizarLayoutPericias;
 end;
 
 procedure TForm1.laResPERChange(Sender: TObject);
@@ -1145,13 +1758,14 @@ begin
       imgDocumento.Picture.Clear;
       ShowMessage('Imagem não encontrada (buscado na pasta do jogo e da ficha): ' + NomeDoArquivo);
     end;
+    pnlDocViewer.Invalidate;
   end;
 end;
 
 procedure TForm1.miDescartarClick(Sender: TObject);
 begin
   if ItemAlvoMenu <> nil then
-    begin
+  begin
     if ItemSelecionado = ItemAlvoMenu then
       ItemSelecionado := nil;
     CobaiaPlayer.RemoverItem(ItemAlvoMenu);
@@ -1159,16 +1773,17 @@ begin
     ItemAlvoMenu := nil;
 
     AtualizarDetalhesItemUI;
-    StringGrid1.Invalidate;
-    end;
+    pbMaleta.Invalidate;
+  end;
 end;
 
 procedure TForm1.PageControl1Change(Sender: TObject);
 begin
-
+  pbTopNav.Invalidate;
+  OrganizarLayoutPericias;
+  CalcularGeometriaMaleta;
+  pbMaleta.Invalidate;
 end;
-
-
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
 begin
@@ -1186,19 +1801,24 @@ var
   X, MeioY: Integer;
   W, H: Integer;
   Distancia: Integer;
+  EmObito, Critico: Boolean;
+  StatusTxt, TelemetriaTxt: string;
 begin
   W := pbVital.Width;
   H := pbVital.Height;
 
+  EmObito := (CobaiaPlayer <> nil) and
+    (CobaiaPlayer.TemCondicao(condMorto) or ((CobaiaPlayer.VidaAtual <= 0) and (CobaiaPlayer.VidaMax > 0)));
+  Critico := (CobaiaPlayer <> nil) and
+    ((CobaiaPlayer.VidaAtual <= 1) or CobaiaPlayer.TemCondicao(condMorrendo));
+
   with pbVital.Canvas do
   begin
-
-// fundo e grade
-
-    Brush.Color := $00050505;
+    // Fundo e grade
+    Brush.Color := RGBToColor(7, 9, 11);
     FillRect(0, 0, W, H);
 
-    Pen.Color := $001A1A1A;
+    Pen.Color := RGBToColor(20, 26, 28);
     Pen.Width := 1;
 
     for X := 0 to (W div 20) do
@@ -1213,205 +1833,1434 @@ begin
       LineTo(W, MeioY * 20);
     end;
 
-    if CobaiaPlayer = nil then Exit;
-
-// pulso
-
-    MeioY := H div 2;
-    Pen.Width := 4; // Glow
-
-    if CobaiaPlayer.VidaAtual <= 1 then
-       Pen.Color := $00000055
-    else
-       Pen.Color := $00004400;
-
-    MoveTo(0, MeioY);
-
-    for X := 0 to W do
+    if CobaiaPlayer <> nil then
     begin
-      if (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
-         LineTo(X, MeioY - Random(40) + 20)
+      MeioY := H div 2 + 6;
+      Pen.Width := 4; // Glow
+
+      if EmObito or Critico then
+        Pen.Color := $00000055
       else
-         LineTo(X, MeioY);
+        Pen.Color := $00004400;
+
+      MoveTo(0, MeioY);
+      for X := 0 to W do
+      begin
+        if not EmObito and (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
+          LineTo(X, MeioY - Random(38) + 19)
+        else
+          LineTo(X, MeioY);
+      end;
+
+      Pen.Width := 1;
+      if EmObito or Critico then
+        Pen.Color := ColCrimson
+      else
+        Pen.Color := clLime;
+
+      MoveTo(0, MeioY);
+      for X := 0 to W do
+      begin
+        Distancia := Abs(X - DeslocamentoX);
+        if (Distancia < 105) or (Random(20) > 18) then
+        begin
+          if not EmObito and (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
+            LineTo(X, MeioY - Random(38) + 19)
+          else
+            LineTo(X, MeioY);
+        end
+        else
+          MoveTo(X, MeioY);
+      end;
+
+      Brush.Color := clWhite;
+      Pen.Color := clWhite;
+      FillRect(DeslocamentoX - 2, MeioY - 2, DeslocamentoX + 2, MeioY + 2);
     end;
 
+    // HUD corner telemetry
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -10;
+    Font.Style := [fsBold];
+    Font.Color := ColTxtMuted;
+    TextOut(10, 6, 'MONITOR VITAL // OVS');
+
+    if CobaiaPlayer <> nil then
+    begin
+      if EmObito then
+      begin
+        StatusTxt := 'ÓBITO';
+        Font.Color := ColCrimson;
+      end
+      else if Critico then
+      begin
+        StatusTxt := 'CRÍTICO';
+        Font.Color := ColCrimson;
+      end
+      else if CobaiaPlayer.TemCondicao(condEnlouquecido) or CobaiaPlayer.TemCondicao(condEnlouquecendo) then
+      begin
+        StatusTxt := 'COLAPSO PS';
+        Font.Color := ColSanBlue;
+      end
+      else if CobaiaPlayer.TemCondicao(condSangrando) then
+      begin
+        StatusTxt := 'HEMORRAGIA';
+        Font.Color := ColAmber;
+      end
+      else
+      begin
+        StatusTxt := 'ESTÁVEL';
+        Font.Color := ColGreen;
+      end;
+      TelemetriaTxt := Format('%s  •  PV %d/%d', [StatusTxt, CobaiaPlayer.VidaAtual, CobaiaPlayer.VidaMax]);
+      TextOut(W - TextWidth(TelemetriaTxt) - 10, 6, TelemetriaTxt);
+    end;
+
+    // Monitor frame border
+    Brush.Style := bsSolid;
+    Pen.Width := 1;
+    Pen.Color := ColBorder;
+    MoveTo(0, H - 1);
+    LineTo(W, H - 1);
+  end;
+end;
+
+procedure TForm1.pbBarraVitalPaint(Sender: TObject);
+var
+  PB: TPaintBox;
+  W, H, Atual, MaxVal, FillW, i, TickX: Integer;
+  Frac: Double;
+  CorFill, CorDark, CorBorda: TColor;
+  Txt: string;
+  TS: TTextStyle;
+begin
+  if not (Sender is TPaintBox) then Exit;
+  PB := TPaintBox(Sender);
+  W := PB.Width;
+  H := PB.Height;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  Atual := 0;
+  MaxVal := 1;
+  if CobaiaPlayer <> nil then
+  begin
+    if PB = pbVida then
+    begin
+      Atual := CobaiaPlayer.VidaAtual;
+      MaxVal := Max(1, CobaiaPlayer.VidaMax);
+      CorFill := ColCrimson;
+      CorDark := ColCrimsonDark;
+    end
+    else
+    begin
+      Atual := CobaiaPlayer.SanidadeAtual;
+      MaxVal := Max(1, CobaiaPlayer.SanidadeMax);
+      CorFill := ColSanBlue;
+      CorDark := ColSanDark;
+    end;
+  end
+  else
+  begin
+    CorFill := ColCrimson;
+    CorDark := ColCrimsonDark;
+  end;
+
+  Frac := EnsureRange(Atual / MaxVal, 0.0, 1.0);
+  if Frac <= 0.25 then
+    CorBorda := CorFill
+  else
+    CorBorda := ColBorderHi;
+
+  with PB.Canvas do
+  begin
+    Brush.Color := ColWell;
+    Pen.Color := CorBorda;
+    Rectangle(0, 0, W, H);
+
+    FillW := Round((W - 4) * Frac);
+    if FillW > 0 then
+    begin
+      Brush.Color := CorDark;
+      FillRect(Classes.Rect(2, 2, 2 + FillW, H - 2));
+      Brush.Color := CorFill;
+      FillRect(Classes.Rect(2, 2, 2 + FillW, 2 + Max(2, (H - 4) div 2)));
+    end;
+
+    // Subtle segmented calibration ticks
+    Pen.Color := RGBToColor(12, 14, 16);
+    for i := 1 to 4 do
+    begin
+      TickX := Round((W - 4) * (i / 5.0)) + 2;
+      MoveTo(TickX, 2);
+      LineTo(TickX, H - 2);
+    end;
+
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    Font.Color := ColTxtPrimary;
+    Txt := Format('%d / %d', [Atual, MaxVal]);
+    TS := TextStyle;
+    TS.Alignment := taCenter;
+    TS.Layout := tlCenter;
+    TextRect(Classes.Rect(0, 0, W, H), 0, 0, Txt, TS);
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.pbTopNavPaint(Sender: TObject);
+const
+  TabTitles: array[0..3] of string = (
+    '01  PERÍCIAS',
+    '02  MALETA',
+    '03  DOCUMENTOS',
+    '04  ESTADO & LOG'
+  );
+var
+  W, H, i, TabW, X0, X1, ActiveIdx: Integer;
+  R: TRect;
+  TS: TTextStyle;
+  StatusBadge, CondTxt: string;
+  StatusCol: TColor;
+begin
+  W := pbTopNav.Width;
+  H := pbTopNav.Height;
+  ActiveIdx := PageControl1.ActivePageIndex;
+  TabW := Min(195, Max(125, (W - 180) div 4));
+
+  with pbTopNav.Canvas do
+  begin
+    Brush.Color := ColSidebar;
+    FillRect(0, 0, W, H);
+
+    // Bottom separator line
+    Pen.Color := ColBorder;
+    MoveTo(0, H - 1);
+    LineTo(W, H - 1);
+
+    TS := TextStyle;
+    TS.Alignment := taCenter;
+    TS.Layout := tlCenter;
+    TS.EndEllipsis := True;
+
+    for i := 0 to 3 do
+    begin
+      X0 := i * TabW;
+      X1 := X0 + TabW;
+      R := Classes.Rect(X0, 0, X1, H - 1);
+
+      if i = ActiveIdx then
+      begin
+        Brush.Color := ColCard;
+        FillRect(R);
+        // Brass top bar + active bottom underline
+        Brush.Color := ColBrass;
+        FillRect(Classes.Rect(X0, 0, X1, 3));
+        FillRect(Classes.Rect(X0, H - 3, X1, H));
+        Font.Color := ColTxtPrimary;
+      end
+      else if i = FTabHoverIdx then
+      begin
+        Brush.Color := ColHover;
+        FillRect(R);
+        Font.Color := ColTxtPrimary;
+      end
+      else
+      begin
+        Brush.Color := ColSidebar;
+        Font.Color := ColTxtMuted;
+      end;
+
+      // Subtle vertical divider between tabs
+      Pen.Color := ColBorder;
+      MoveTo(X1 - 1, 8);
+      LineTo(X1 - 1, H - 8);
+
+      Brush.Style := bsClear;
+      Font.Name := 'Segoe UI';
+      Font.Height := -12;
+      Font.Style := [fsBold];
+      TextRect(R, X0 + 6, 0, TabTitles[i], TS);
+      Brush.Style := bsSolid;
+    end;
+
+    // Right HUD subject summary & condition pill
+    if (CobaiaPlayer <> nil) and (W - (4 * TabW) > 130) then
+    begin
+      CondTxt := 'NORMAL';
+      StatusCol := ColGreen;
+      if CobaiaPlayer.TemCondicao(condMorto) then
+      begin
+        CondTxt := 'MORTO';
+        StatusCol := ColCrimson;
+      end
+      else if CobaiaPlayer.TemCondicao(condMorrendo) then
+      begin
+        CondTxt := 'MORRENDO';
+        StatusCol := ColCrimson;
+      end
+      else if CobaiaPlayer.TemCondicao(condEnlouquecido) then
+      begin
+        CondTxt := 'ENLOUQUECIDO';
+        StatusCol := ColSanBlue;
+      end
+      else if CobaiaPlayer.TemCondicao(condEnlouquecendo) then
+      begin
+        CondTxt := 'ENLOUQUECENDO';
+        StatusCol := ColSanBlue;
+      end
+      else if CobaiaPlayer.TemCondicao(condSangrando) then
+      begin
+        CondTxt := 'SANGRANDO';
+        StatusCol := ColAmber;
+      end
+      else if CobaiaPlayer.TemCondicao(condAflito) then
+      begin
+        CondTxt := 'AFLITO';
+        StatusCol := ColSanBlue;
+      end
+      else if CobaiaPlayer.TemCondicao(condAgarrado) or CobaiaPlayer.TemCondicao(condSufocado) or
+              CobaiaPlayer.TemCondicao(condDerrubado) or CobaiaPlayer.TemCondicao(condIncauto) then
+      begin
+        CondTxt := 'ALTERADO';
+        StatusCol := ColAmber;
+      end;
+
+      if W - (4 * TabW) > 250 then
+        StatusBadge := Format('%s  •  CRP %d  •  MOV %dm', [CondTxt, CobaiaPlayer.Corpo, CobaiaPlayer.Movimento])
+      else
+        StatusBadge := CondTxt;
+
+      R := Classes.Rect(W - 245, 9, W - 12, H - 9);
+      if R.Left < (4 * TabW + 10) then
+        R.Left := 4 * TabW + 10;
+
+      Brush.Color := ColWell;
+      Pen.Color := StatusCol;
+      Rectangle(R);
+
+      Brush.Style := bsClear;
+      Font.Name := 'Segoe UI';
+      Font.Height := -11;
+      Font.Style := [fsBold];
+      Font.Color := StatusCol;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      TextRect(R, R.Left + 4, R.Top, StatusBadge, TS);
+      Brush.Style := bsSolid;
+    end;
+  end;
+end;
+
+procedure TForm1.pbTopNavMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  TabW, Idx: Integer;
+begin
+  if Button <> mbLeft then Exit;
+  TabW := Min(195, Max(125, (pbTopNav.Width - 180) div 4));
+  Idx := X div TabW;
+  if (Idx >= 0) and (Idx <= 3) and (Idx < PageControl1.PageCount) then
+  begin
+    PageControl1.ActivePageIndex := Idx;
+    pbTopNav.Invalidate;
+    if Idx = 0 then
+      OrganizarLayoutPericias
+    else if Idx = 1 then
+    begin
+      CalcularGeometriaMaleta;
+      pbMaleta.Invalidate;
+    end;
+  end;
+end;
+
+procedure TForm1.pbTopNavMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  TabW, NewHover: Integer;
+begin
+  TabW := Min(195, Max(125, (pbTopNav.Width - 180) div 4));
+  NewHover := X div TabW;
+  if (NewHover < 0) or (NewHover > 3) then
+    NewHover := -1;
+  if NewHover <> FTabHoverIdx then
+  begin
+    FTabHoverIdx := NewHover;
+    pbTopNav.Invalidate;
+  end;
+end;
+
+procedure TForm1.pbTopNavMouseLeave(Sender: TObject);
+begin
+  if FTabHoverIdx <> -1 then
+  begin
+    FTabHoverIdx := -1;
+    pbTopNav.Invalidate;
+  end;
+end;
+
+procedure TForm1.CardPanelPaint(Sender: TObject);
+var
+  P: TPanel;
+  W, H: Integer;
+  Titulo: string;
+  Accent: TColor;
+begin
+  if not (Sender is TPanel) then Exit;
+  P := TPanel(Sender);
+  W := P.ClientWidth;
+  H := P.ClientHeight;
+
+  Titulo := 'PAINEL';
+  Accent := ColBrass;
+  if P = paArmadura then
+  begin
+    Titulo := 'RESISTÊNCIAS DE ARMADURA';
+    Accent := ColSanBlue;
+  end
+  else if P = gbIdentidade then
+  begin
+    Titulo := 'IDENTIFICAÇÃO DA COBAIA';
+    Accent := ColBrass;
+  end
+  else if P = gbCombate then
+  begin
+    Titulo := 'DANO, CURA & SANIDADE';
+    Accent := ColCrimson;
+  end
+  else if P = gbDetalhesItem then
+  begin
+    Titulo := 'INSPETOR DE EQUIPAMENTO';
+    Accent := ColBrass;
+  end
+  else if P = gbAcoesMedicas then
+  begin
+    Titulo := 'PRIMEIROS SOCORROS (OVS)';
+    Accent := ColGreen;
+  end
+  else if P = pnlDocsLista then
+  begin
+    Titulo := 'ARQUIVOS & MANUSCRITOS';
+    Accent := ColSanBlue;
+  end
+  else if P = pnlAnotacoes then
+  begin
+    Titulo := 'CADERNO DE CAMPO & PISTAS';
+    Accent := ColBrass;
+  end
+  else if P = gbCondicoes then
+  begin
+    Titulo := 'CONDIÇÕES CLÍNICAS & AFLIÇÕES';
+    Accent := ColCrimson;
+  end
+  else if P = gbHistorico then
+  begin
+    Titulo := 'REGISTRO DE EVENTOS DA SESSÃO';
+    Accent := ColTxtMuted;
+  end;
+
+  with P.Canvas do
+  begin
+    Brush.Color := ColCard;
+    FillRect(0, 0, W, H);
+
+    // Header band
+    Brush.Color := ColCardHdr;
+    FillRect(1, 1, W - 1, 28);
+
+    // Accent bar on left of header
+    Brush.Color := Accent;
+    FillRect(1, 1, 4, 28);
+
+    // Header bottom rule
+    Pen.Color := ColBorder;
+    MoveTo(1, 28);
+    LineTo(W - 1, 28);
+
+    // Outer frame
+    Brush.Style := bsClear;
+    Pen.Color := ColBorder;
+    Rectangle(0, 0, W, H);
+
+    Font.Name := 'Segoe UI';
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    Font.Color := ColTxtPrimary;
+    TextOut(12, 7, Titulo);
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.SkillCardPaint(Sender: TObject);
+const
+  HeaderH = 48;
+  RowH = 33;
+var
+  P: TPanel;
+  W, H, i, NumRows, YRow: Integer;
+  SpinX, BomX, ExtX: Integer;
+  Titulo: string;
+  Accent: TColor;
+begin
+  if not (Sender is TPanel) then Exit;
+  P := TPanel(Sender);
+  W := P.ClientWidth;
+  H := P.ClientHeight;
+  NumRows := Max(0, P.Tag);
+
+  Titulo := 'PERÍCIAS';
+  Accent := ColBrass;
+  if P = gbCognicao then
+  begin
+    Titulo := '01 // COGNIÇÃO';
+    Accent := ColSanBlue;
+  end
+  else if P = gbFisico then
+  begin
+    Titulo := '02 // FÍSICO';
+    Accent := ColGreen;
+  end
+  else if P = gbDiligencia then
+  begin
+    Titulo := '03 // DILIGÊNCIA';
+    Accent := ColAmber;
+  end
+  else if P = gbInterpessoal then
+  begin
+    Titulo := '04 // INTERPESSOAL';
+    Accent := ColBrass;
+  end
+  else if P = gbBatalha then
+  begin
+    Titulo := '05 // BATALHA';
+    Accent := ColCrimson;
+  end
+  else if P = gbGeral then
+  begin
+    Titulo := '06 // GERAL';
+    Accent := ColTxtMuted;
+  end;
+
+  SpinX := W - 156;
+  BomX := W - 92;
+  ExtX := W - 46;
+
+  with P.Canvas do
+  begin
+    Brush.Color := ColCard;
+    FillRect(0, 0, W, H);
+
+    // Header band
+    Brush.Color := ColCardHdr;
+    FillRect(1, 1, W - 1, 28);
+    Brush.Color := Accent;
+    FillRect(1, 1, 4, 28);
+
+    // Subheader bar (28..48)
+    Brush.Color := MixColor(ColCard, ColWell, 0.55);
+    FillRect(1, 28, W - 1, HeaderH);
+
+    Pen.Color := ColBorder;
+    MoveTo(1, 28); LineTo(W - 1, 28);
+    MoveTo(1, HeaderH); LineTo(W - 1, HeaderH);
+
+    // Skill rows zebra + Bom/Extremo recessed pills
+    for i := 0 to NumRows - 1 do
+    begin
+      YRow := HeaderH + i * RowH;
+      if i = NumRows - 1 then
+      begin
+        Pen.Color := MixColor(ColBorder, Accent, 0.45);
+        MoveTo(8, YRow + 1);
+        LineTo(W - 8, YRow + 1);
+        Brush.Color := MixColor(ColCard, ColWell, 0.35);
+        FillRect(Classes.Rect(6, YRow + 2, W - 6, YRow + RowH - 2));
+      end
+      else if (i mod 2) = 1 then
+      begin
+        Brush.Color := MixColor(ColCard, ColWell, 0.25);
+        FillRect(Classes.Rect(6, YRow + 1, W - 6, YRow + RowH - 1));
+      end;
+
+      // Bom badge well
+      Brush.Color := ColWell;
+      Pen.Color := ColGreenDark;
+      Rectangle(BomX, YRow + 5, BomX + 40, YRow + RowH - 5);
+
+      // Extremo badge well
+      Brush.Color := ColWell;
+      Pen.Color := ColSanDark;
+      Rectangle(ExtX, YRow + 5, ExtX + 38, YRow + RowH - 5);
+    end;
+
+    // Outer frame
+    Brush.Style := bsClear;
+    Pen.Color := ColBorder;
+    Rectangle(0, 0, W, H);
+
+    Font.Name := 'Segoe UI';
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    Font.Color := ColTxtPrimary;
+    TextOut(12, 7, Titulo);
+
+    // Column captions
+    Font.Height := -10;
+    Font.Color := ColTxtDim;
+    TextOut(12, 32, 'PERÍCIA');
+    TextOut(SpinX + 14, 32, 'BASE');
+    Font.Color := ColGreen;
+    TextOut(BomX + 11, 32, '1/2');
+    Font.Color := ColCyan;
+    TextOut(ExtX + 10, 32, '1/5');
+
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.pnlRolagemPaint(Sender: TObject);
+var
+  W, H: Integer;
+  Accent: TColor;
+  ResBox: TRect;
+begin
+  W := pnlRolagem.ClientWidth;
+  H := pnlRolagem.ClientHeight;
+
+  if not FTemRolagem then
+    Accent := ColBrass
+  else
+  begin
+    case FUltimaRolagemTipo of
+      rtExtremo: Accent := ColCyan;
+      rtBom: Accent := ColGreen;
+      rtNormal: Accent := ColTxtPrimary;
+    else
+      Accent := ColCrimson;
+    end;
+  end;
+
+  with pnlRolagem.Canvas do
+  begin
+    Brush.Color := ColSidebar;
+    FillRect(0, 0, W, H);
+
+    Pen.Color := ColBorder;
+    MoveTo(0, H - 1);
+    LineTo(W, H - 1);
+
+    // Well around lbResultadoRolagem
+    ResBox := Classes.Rect(lbResultadoRolagem.Left - 10, 8, W - 12, H - 8);
+    if ResBox.Right > ResBox.Left + 40 then
+    begin
+      Brush.Color := ColWell;
+      Pen.Color := MixColor(ColBorder, Accent, 0.55);
+      Rectangle(ResBox);
+      Brush.Color := Accent;
+      FillRect(Classes.Rect(ResBox.Left, ResBox.Top, ResBox.Left + 3, ResBox.Bottom));
+    end;
+  end;
+end;
+
+procedure TForm1.DocViewerPaint(Sender: TObject);
+var
+  W, H,Pad: Integer;
+  R: TRect;
+  TS: TTextStyle;
+begin
+  W := pnlDocViewer.ClientWidth;
+  H := pnlDocViewer.ClientHeight;
+  Pad := 12;
+
+  with pnlDocViewer.Canvas do
+  begin
+    Brush.Color := ColDarkBg;
+    FillRect(0, 0, W, H);
+
+    R := Classes.Rect(Pad, Pad, W - Pad, H - Pad);
+    Brush.Color := RGBToColor(12, 14, 17);
+    Pen.Color := ColBorder;
+    Rectangle(R);
+
+    // Corner viewfinder reticles
+    Pen.Color := ColBrassDark;
+    MoveTo(R.Left + 8, R.Top + 24); LineTo(R.Left + 8, R.Top + 8); LineTo(R.Left + 24, R.Top + 8);
+    MoveTo(R.Right - 24, R.Top + 8); LineTo(R.Right - 8, R.Top + 8); LineTo(R.Right - 8, R.Top + 24);
+    MoveTo(R.Left + 8, R.Bottom - 24); LineTo(R.Left + 8, R.Bottom - 8); LineTo(R.Left + 24, R.Bottom - 8);
+    MoveTo(R.Right - 24, R.Bottom - 8); LineTo(R.Right - 8, R.Bottom - 8); LineTo(R.Right - 8, R.Bottom - 24);
+
+    if (imgDocumento.Picture = nil) or (imgDocumento.Picture.Graphic = nil) or imgDocumento.Picture.Graphic.Empty then
+    begin
+      Brush.Style := bsClear;
+      TS := TextStyle;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      Font.Name := 'Segoe UI';
+      Font.Height := -13;
+      Font.Style := [fsBold];
+      Font.Color := ColTxtMuted;
+      TextRect(Classes.Rect(R.Left + 16, H div 2 - 26, R.Right - 16, H div 2), 0, 0,
+        'NENHUM DOCUMENTO EM EXIBIÇÃO', TS);
+      Font.Height := -11;
+      Font.Style := [];
+      Font.Color := ColTxtDim;
+      TextRect(Classes.Rect(R.Left + 16, H div 2 + 2, R.Right - 16, H div 2 + 26), 0, 0,
+        'Selecione um item na lista ou use "+ Carregar Documento"', TS);
+      Brush.Style := bsSolid;
+    end;
+  end;
+end;
+
+procedure TForm1.TacticalButtonPaint(Sender: TObject);
+var
+  Btn: TSpeedButton;
+  W, H, OffY: Integer;
+  IsHover, IsPressed: Boolean;
+  BaseFill, Accent, BdrCol, TxtCol: TColor;
+  TS: TTextStyle;
+  Pt: TPoint;
+begin
+  if not (Sender is TSpeedButton) then Exit;
+  Btn := TSpeedButton(Sender);
+  W := Btn.Width;
+  H := Btn.Height;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  Pt := Btn.ScreenToClient(Mouse.CursorPos);
+  IsHover := Btn.Enabled and PtInRect(Btn.ClientRect, Pt);
+  IsPressed := Btn.Enabled and (csLButtonDown in Btn.ControlState);
+
+  case Btn.Tag of
+    1: Accent := ColBrass;
+    2: Accent := ColCrimson;
+    3: Accent := ColGreen;
+    4: Accent := ColSanBlue;
+    5: Accent := RGBToColor(186, 82, 134);
+  else
+    Accent := ColBorderHi;
+  end;
+
+  if not Btn.Enabled then
+  begin
+    BaseFill := ColWell;
+    BdrCol := ColBorder;
+    TxtCol := ColTxtDim;
+    Accent := ColBorder;
+  end
+  else
+  begin
+    if Btn.Tag = 0 then
+      BaseFill := ColCardHdr
+    else
+      BaseFill := MixColor(ColCardHdr, Accent, 0.22);
+
+    if IsPressed then
+      BaseFill := MixColor(BaseFill, ColDarkBg, 0.35)
+    else if IsHover then
+      BaseFill := MixColor(BaseFill, Accent, 0.28);
+
+    if IsHover or ((Btn.Tag >= 1) and (Btn.Tag <= 5)) then
+      BdrCol := MixColor(ColBorderHi, Accent, 0.65)
+    else
+      BdrCol := ColBorderHi;
+
+    TxtCol := ColTxtPrimary;
+  end;
+
+  OffY := Ord(IsPressed);
+  with Btn.Canvas do
+  begin
+    Brush.Color := BaseFill;
+    Pen.Color := BdrCol;
+    Rectangle(0, 0, W, H);
+
+    // Subtle top sheen & left accent bar
+    if Btn.Enabled then
+    begin
+      Pen.Color := MixColor(BaseFill, ColTxtPrimary, 0.10);
+      MoveTo(2, 1);
+      LineTo(W - 2, 1);
+      Brush.Color := Accent;
+      FillRect(Classes.Rect(1, 1, 4, H - 1));
+    end;
+
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    Font.Color := TxtCol;
+    TS := TextStyle;
+    TS.Alignment := taCenter;
+    TS.Layout := tlCenter;
+    TS.EndEllipsis := True;
+    TextRect(Classes.Rect(6, OffY, W - 4, H + OffY), 6, OffY, Btn.Caption, TS);
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.TogglePillPaint(Sender: TObject);
+var
+  Btn: TSpeedButton;
+  W, H: Integer;
+  IsHover, IsDown: Boolean;
+  Accent, FillCol, BdrCol, TxtCol: TColor;
+  DotR, TextR: TRect;
+  TS: TTextStyle;
+  Pt: TPoint;
+begin
+  if not (Sender is TSpeedButton) then Exit;
+  Btn := TSpeedButton(Sender);
+  W := Btn.Width;
+  H := Btn.Height;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  Pt := Btn.ScreenToClient(Mouse.CursorPos);
+  IsHover := Btn.Enabled and PtInRect(Btn.ClientRect, Pt);
+  IsDown := Btn.Down;
+
+  case Btn.Tag of
+    2: Accent := ColCrimson;
+    4: Accent := ColSanBlue;
+  else
+    Accent := ColBrass;
+  end;
+
+  if not Btn.Enabled then
+  begin
+    FillCol := ColWell;
+    BdrCol := ColBorder;
+    TxtCol := ColTxtDim;
+  end
+  else if IsDown then
+  begin
+    FillCol := MixColor(ColCardHdr, Accent, 0.30);
+    BdrCol := Accent;
+    TxtCol := ColTxtPrimary;
+  end
+  else
+  begin
+    FillCol := ColWell;
+    if IsHover then
+    begin
+      FillCol := ColHover;
+      BdrCol := ColBorderHi;
+      TxtCol := ColTxtPrimary;
+    end
+    else
+    begin
+      BdrCol := ColBorder;
+      TxtCol := ColTxtMuted;
+    end;
+  end;
+
+  with Btn.Canvas do
+  begin
+    Brush.Color := FillCol;
+    Pen.Color := BdrCol;
+    Rectangle(0, 0, W, H);
+
+    // Status LED square on left
+    DotR := Classes.Rect(9, (H - 8) div 2, 17, (H + 8) div 2);
+    if IsDown then
+    begin
+      Brush.Color := Accent;
+      Pen.Color := MixColor(Accent, clWhite, 0.35);
+    end
+    else
+    begin
+      Brush.Color := ColCard;
+      Pen.Color := ColBorderHi;
+    end;
+    Rectangle(DotR);
+
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -11;
+    if IsDown then
+      Font.Style := [fsBold]
+    else
+      Font.Style := [];
+    Font.Color := TxtCol;
+    TS := TextStyle;
+    TS.Alignment := taLeftJustify;
+    TS.Layout := tlCenter;
+    TS.EndEllipsis := True;
+    TextR := Classes.Rect(23, 0, W - 6, H);
+    TextRect(TextR, 23, 0, Btn.Caption, TS);
+    Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TForm1.ComboDarkDrawItem(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
+var
+  CB: TComboBox;
+  TS: TTextStyle;
+begin
+  if not (Control is TComboBox) then Exit;
+  CB := TComboBox(Control);
+
+  with CB.Canvas do
+  begin
+    if odSelected in State then
+      Brush.Color := ColBrassDark
+    else
+      Brush.Color := ColWell;
+    FillRect(ARect);
+
+    if (Index >= 0) and (Index < CB.Items.Count) then
+    begin
+      Brush.Style := bsClear;
+      Font.Name := 'Segoe UI';
+      Font.Height := -11;
+      Font.Style := [];
+      Font.Color := ColTxtPrimary;
+      TS := TextStyle;
+      TS.Alignment := taLeftJustify;
+      TS.Layout := tlCenter;
+      TS.EndEllipsis := True;
+      TextRect(Classes.Rect(ARect.Left + 6, ARect.Top, ARect.Right - 4, ARect.Bottom),
+        ARect.Left + 6, ARect.Top, CB.Items[Index], TS);
+      Brush.Style := bsSolid;
+    end;
+  end;
+end;
+
+procedure TForm1.CalcularGeometriaMaleta;
+const
+  GridCols = 5;
+  GridRows = 10;
+var
+  W, H, AvailW, AvailH, CaseW, CaseH: Integer;
+begin
+  if pbMaleta = nil then Exit;
+  W := pbMaleta.Width;
+  H := pbMaleta.Height;
+  if (W < 80) or (H < 80) then Exit;
+
+  AvailW := W - 76;
+  AvailH := H - 96;
+  FMaletaCellSize := Min(AvailW div GridCols, AvailH div GridRows);
+  FMaletaCellSize := EnsureRange(FMaletaCellSize, 32, 66);
+
+  CaseW := FMaletaCellSize * GridCols + 44;
+  CaseH := FMaletaCellSize * GridRows + 72;
+
+  FMaletaCaseRect.Left := (W - CaseW) div 2;
+  FMaletaCaseRect.Top := (H - CaseH) div 2;
+  FMaletaCaseRect.Right := FMaletaCaseRect.Left + CaseW;
+  FMaletaCaseRect.Bottom := FMaletaCaseRect.Top + CaseH;
+
+  FMaletaOriginX := FMaletaCaseRect.Left + 26;
+  FMaletaOriginY := FMaletaCaseRect.Top + 48;
+end;
+
+function TForm1.PontoParaSlotMaleta(X, Y: Integer; out Col, Row: Integer): Boolean;
+begin
+  CalcularGeometriaMaleta;
+  Col := -1;
+  Row := -1;
+  if FMaletaCellSize <= 0 then Exit(False);
+  if (X < FMaletaOriginX) or (Y < FMaletaOriginY) then Exit(False);
+  Col := (X - FMaletaOriginX) div FMaletaCellSize;
+  Row := (Y - FMaletaOriginY) div FMaletaCellSize;
+  Result := (Col >= 0) and (Col < 5) and (Row >= 0) and (Row < 10);
+end;
+
+procedure TForm1.ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
+var
+  MaxCol, MaxRow, OffC, OffR: Integer;
+begin
+  if Item = nil then
+  begin
+    DropCol := HoverCol;
+    DropRow := HoverRow;
+    Exit;
+  end;
+  MaxCol := Max(0, 5 - Item.Largura);
+  MaxRow := Max(0, 10 - Item.Altura);
+  OffC := Min(FMaletaDragOffCol, Max(0, Item.Largura - 1));
+  OffR := Min(FMaletaDragOffRow, Max(0, Item.Altura - 1));
+  DropCol := EnsureRange(HoverCol - OffC, 0, MaxCol);
+  DropRow := EnsureRange(HoverRow - OffR, 0, MaxRow);
+end;
+
+procedure TForm1.DesenharSilhuetaItem(Canv: TCanvas; const R: TRect; const Nome: string; CorBase: TColor);
+var
+  Up: string;
+  CX, CY, Sz, BodyH: Integer;
+  LineCol: TColor;
+begin
+  Up := UpperCase(Nome);
+  BodyH := Max(18, (R.Bottom - R.Top) - 18);
+  CX := (R.Left + R.Right) div 2;
+  CY := R.Top + (BodyH div 2) + 2;
+  Sz := Max(6, Min(R.Right - R.Left - 14, BodyH - 12) div 2);
+  LineCol := MixColor(CorBase, ColTxtPrimary, 0.30);
+
+  with Canv do
+  begin
+    Pen.Color := LineCol;
+    Brush.Color := MixColor(CorBase, ColTxtPrimary, 0.14);
     Pen.Width := 1;
 
-    if CobaiaPlayer.VidaAtual <= 1 then
-       Pen.Color := clRed
+    if (Pos('KIT', Up) > 0) or (Pos('MED', Up) > 0) or (Pos('CURA', Up) > 0) or (Pos('BAND', Up) > 0) then
+    begin
+      // Medical cross
+      Rectangle(CX - Max(3, Sz div 3), CY - Sz, CX + Max(3, Sz div 3), CY + Sz);
+      Rectangle(CX - Sz, CY - Max(3, Sz div 3), CX + Sz, CY + Max(3, Sz div 3));
+    end
+    else if (Pos('ESCOPETA', Up) > 0) or (Pos('RIFLE', Up) > 0) or (Pos('FUZIL', Up) > 0) then
+    begin
+      // Long firearm silhouette
+      Rectangle(R.Left + 18, CY - 3, R.Right - 16, CY + 2);
+      Rectangle(R.Left + 12, CY, R.Left + 28, CY + 6);
+      Rectangle(CX - 8, CY + 2, CX + 6, CY + 6);
+    end
+    else if (Pos('PISTOLA', Up) > 0) or (Pos('REV', Up) > 0) or (Pos('ARMA', Up) > 0) then
+    begin
+      // Handgun silhouette cleanly above footer
+      Rectangle(CX - Sz - 4, CY - 5, CX + Sz + 4, CY);
+      Rectangle(CX - Sz - 4, CY - 1, CX - Sz div 3, CY + Sz - 2);
+    end
     else
-       Pen.Color := clLime;
-
-    MoveTo(0, MeioY);
-    for X := 0 to W do
     begin
-      Distancia := Abs(X - DeslocamentoX);
-      if (Distancia < 100) or (Random(20) > 18) then
-      begin
-        if (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
-           LineTo(X, MeioY - Random(40) + 20)
-        else
-           LineTo(X, MeioY);
-      end
-      else
-         MoveTo(X, MeioY);
+      // Crate / equipment diamond
+      Polygon([Point(CX, CY - Sz), Point(CX + Sz, CY), Point(CX, CY + Sz), Point(CX - Sz, CY)]);
     end;
-
-    Brush.Color := clWhite;
-    Pen.Color := clWhite;
-    FillRect(DeslocamentoX-2, MeioY-2, DeslocamentoX+2, MeioY+2);
   end;
 end;
 
-procedure TForm1.pnlLateralClick(Sender: TObject);
-begin
-
-end;
-
-procedure TForm1.StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer;
-  aRect: TRect; aState: TGridDrawState);
+procedure TForm1.pbMaletaPaint(Sender: TObject);
+const
+  ColLetters: array[0..4] of string = ('A', 'B', 'C', 'D', 'E');
 var
-  ItemEncontrado: TItem;
-  Grid: TStringGrid;
-  TopLeftRect, RectItem, DestRect: TRect;
+  W, H, C, R, i, UsedSlots, CellX, CellY, DropC, DropR: Integer;
+  TrayRect, CellRect, ItemRect, DestRect, BadgeRect, GhostRect, ClipR: TRect;
+  Item, ItemHover: TItem;
   Pic: TPicture;
-  DispW, DispH, ImgW, ImgH, DrawW, DrawH, Pad: Integer;
+  ImgW, ImgH, DispW, DispH, DrawW, DrawH, Pad: Integer;
   Scale: Double;
-  TextoBadge: string;
+  TileCol, BdrCol, GhostCol, GhostFill: TColor;
+  Txt, SzTag: string;
+  TS: TTextStyle;
+  FreeOk: Boolean;
 begin
-  if CobaiaPlayer = nil then Exit;
+  if pbMaleta = nil then Exit;
+  CalcularGeometriaMaleta;
+  W := pbMaleta.Width;
+  H := pbMaleta.Height;
+  TS := pbMaleta.Canvas.TextStyle;
 
-  Grid := Sender as TStringGrid;
-  ItemEncontrado := CobaiaPlayer.ObterItemNaPosicao(aCol, aRow);
+  UsedSlots := 0;
+  if CobaiaPlayer <> nil then
+    for R := 0 to 9 do
+      for C := 0 to 4 do
+        if CobaiaPlayer.ObterItemNaPosicao(C, R) <> nil then
+          Inc(UsedSlots);
 
-  if ItemEncontrado <> nil then
+  ItemHover := nil;
+  if (CobaiaPlayer <> nil) and (ItemSegurado = nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
+    ItemHover := CobaiaPlayer.ObterItemNaPosicao(FMaletaHoverCol, FMaletaHoverRow);
+
+  with pbMaleta.Canvas do
   begin
-    Grid.Canvas.Brush.Color := ItemEncontrado.Cor;
-    Grid.Canvas.FillRect(aRect);
+    Brush.Color := ColDarkBg;
+    FillRect(0, 0, W, H);
 
-    // Desenha a imagem/borda/texto mesclados na ultima celula do item para nao ser sobrescrito
-    if (aCol = ItemEncontrado.SlotX + ItemEncontrado.Largura - 1) and
-       (aRow = ItemEncontrado.SlotY + ItemEncontrado.Altura - 1) then
+    // Subtle workbench crosshairs
+    Pen.Color := RGBToColor(24, 27, 32);
+    MoveTo(16, 16); LineTo(42, 16); MoveTo(16, 16); LineTo(16, 42);
+    MoveTo(W - 42, 16); LineTo(W - 16, 16); MoveTo(W - 16, 16); LineTo(W - 16, 42);
+    MoveTo(16, H - 16); LineTo(42, H - 16); MoveTo(16, H - 42); LineTo(16, H - 16);
+    MoveTo(W - 42, H - 16); LineTo(W - 16, H - 16); MoveTo(W - 16, H - 42); LineTo(W - 16, H - 16);
+
+    // Outer attaché case shell
+    Brush.Color := RGBToColor(33, 37, 43);
+    Pen.Color := ColBorderHi;
+    Rectangle(FMaletaCaseRect);
+
+    // Case highlight & shadow bevel
+    Pen.Color := RGBToColor(68, 75, 86);
+    MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 2);
+    LineTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Top + 1);
+    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
+    Pen.Color := RGBToColor(14, 16, 18);
+    MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 1);
+    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Bottom - 1);
+    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
+
+    // Metallic corner guards
+    Brush.Color := RGBToColor(48, 54, 62);
+    Pen.Color := ColBorderHi;
+    Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Top, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Top + 14);
+    Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Top, FMaletaCaseRect.Right, FMaletaCaseRect.Top + 14);
+    Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Bottom);
+    Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Right, FMaletaCaseRect.Bottom);
+
+    // Top suitcase clasp latches
+    Brush.Color := ColBrassDark;
+    Pen.Color := ColBrass;
+    Rectangle(FMaletaCaseRect.Left + 62, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Left + 106, FMaletaCaseRect.Top + 7);
+    Rectangle(FMaletaCaseRect.Right - 106, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Right - 62, FMaletaCaseRect.Top + 7);
+
+    // Case header stencil & slot counter (cleanly below clasps)
+    Brush.Style := bsClear;
+    Font.Name := 'Segoe UI';
+    Font.Height := -10;
+    Font.Style := [fsBold];
+    Font.Color := ColBrass;
+    TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA TÁTICA // OVS');
+    Txt := Format('%d / 50 SLOTS', [UsedSlots]);
+    Font.Color := ColTxtMuted;
+    TextOut(FMaletaOriginX + FMaletaCellSize * 5 - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
+
+    // Column letters A..E
+    Font.Height := -9;
+    Font.Color := ColTxtDim;
+    for C := 0 to 4 do
+      TextOut(FMaletaOriginX + C * FMaletaCellSize + FMaletaCellSize div 2 - 3, FMaletaOriginY - 13, ColLetters[C]);
+
+    // Row numbers 1..10
+    for R := 0 to 9 do
     begin
-      TopLeftRect := Grid.CellRect(ItemEncontrado.SlotX, ItemEncontrado.SlotY);
-      RectItem := Classes.Rect(TopLeftRect.Left, TopLeftRect.Top, aRect.Right, aRect.Bottom);
+      Txt := IntToStr(R + 1);
+      TextOut(FMaletaOriginX - 15 - (Ord(R = 9) * 3), FMaletaOriginY + R * FMaletaCellSize + FMaletaCellSize div 2 - 6, Txt);
+    end;
+    Brush.Style := bsSolid;
 
-      Grid.Canvas.Brush.Color := ItemEncontrado.Cor;
-      Grid.Canvas.FillRect(RectItem);
+    // Inner recessed foam tray
+    TrayRect := Classes.Rect(FMaletaOriginX - 2, FMaletaOriginY - 2,
+      FMaletaOriginX + FMaletaCellSize * 5 + 2, FMaletaOriginY + FMaletaCellSize * 10 + 2);
+    Brush.Color := RGBToColor(11, 13, 16);
+    Pen.Color := RGBToColor(58, 64, 74);
+    Rectangle(TrayRect);
 
-      Pic := ObterImagemCache(ItemEncontrado.ImagemArquivo);
-      if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
+    // Draw all 50 slots
+    for R := 0 to 9 do
+      for C := 0 to 4 do
       begin
-        Pad := 4;
-        DispW := (RectItem.Right - RectItem.Left) - Pad * 2;
-        DispH := (RectItem.Bottom - RectItem.Top) - Pad * 2;
-        if (DispW > 0) and (DispH > 0) then
+        CellX := FMaletaOriginX + C * FMaletaCellSize;
+        CellY := FMaletaOriginY + R * FMaletaCellSize;
+        CellRect := Classes.Rect(CellX + 1, CellY + 1, CellX + FMaletaCellSize - 1, CellY + FMaletaCellSize - 1);
+
+        Brush.Color := RGBToColor(18, 21, 26);
+        Pen.Color := RGBToColor(30, 35, 42);
+        Rectangle(CellRect);
+
+        // Micro crosshair inside each slot pocket
+        Pen.Color := RGBToColor(32, 37, 45);
+        MoveTo(CellX + FMaletaCellSize div 2 - 3, CellY + FMaletaCellSize div 2);
+        LineTo(CellX + FMaletaCellSize div 2 + 4, CellY + FMaletaCellSize div 2);
+        MoveTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 - 3);
+        LineTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 + 4);
+      end;
+
+    // Draw stored items as merged RE4 equipment blocks
+    if CobaiaPlayer <> nil then
+    begin
+      for i := 0 to CobaiaPlayer.QuantidadeItens - 1 do
+      begin
+        Item := CobaiaPlayer.ObterItemPorIndice(i);
+        if Item = nil then Continue;
+
+        if Item = ItemSegurado then
         begin
-          ImgW := Pic.Width;
-          ImgH := Pic.Height;
-          Scale := DispW / ImgW;
-          if (DispH / ImgH) < Scale then
-            Scale := DispH / ImgH;
-          DrawW := Round(ImgW * Scale);
-          DrawH := Round(ImgH * Scale);
-          DestRect.Left := RectItem.Left + ((RectItem.Right - RectItem.Left) - DrawW) div 2;
-          DestRect.Top := RectItem.Top + ((RectItem.Bottom - RectItem.Top) - DrawH) div 2;
-          DestRect.Right := DestRect.Left + DrawW;
-          DestRect.Bottom := DestRect.Top + DrawH;
-          Grid.Canvas.StretchDraw(DestRect, Pic.Graphic);
+          // Ghosted original footprint while dragging
+          ItemRect := Classes.Rect(
+            FMaletaOriginX + OrigemX * FMaletaCellSize + 2,
+            FMaletaOriginY + OrigemY * FMaletaCellSize + 2,
+            FMaletaOriginX + (OrigemX + OrigemLarg) * FMaletaCellSize - 2,
+            FMaletaOriginY + (OrigemY + OrigemAlt) * FMaletaCellSize - 2);
+          Brush.Color := RGBToColor(22, 26, 31);
+          Pen.Style := psDot;
+          Pen.Color := ColBorderHi;
+          Rectangle(ItemRect);
+          Pen.Style := psSolid;
+          Continue;
         end;
+
+        ItemRect := Classes.Rect(
+          FMaletaOriginX + Item.SlotX * FMaletaCellSize + 2,
+          FMaletaOriginY + Item.SlotY * FMaletaCellSize + 2,
+          FMaletaOriginX + (Item.SlotX + Item.Largura) * FMaletaCellSize - 2,
+          FMaletaOriginY + (Item.SlotY + Item.Altura) * FMaletaCellSize - 2);
+
+        TileCol := MixColor(RGBToColor(26, 30, 36), ColorToRGB(Item.Cor), 0.36);
+        if Item = ItemHover then
+          TileCol := MixColor(TileCol, ColTxtPrimary, 0.08);
+
+        if Item = ItemSelecionado then
+          BdrCol := ColAmber
+        else if Item.Equipado then
+          BdrCol := ColBrass
+        else if Item = ItemHover then
+          BdrCol := ColTxtMuted
+        else
+          BdrCol := ColBorderHi;
+
+        Brush.Color := TileCol;
+        Pen.Color := BdrCol;
+        Rectangle(ItemRect);
+
+        // Top sheen stripe
+        Brush.Color := MixColor(TileCol, clWhite, 0.12);
+        FillRect(Classes.Rect(ItemRect.Left + 2, ItemRect.Top + 2, ItemRect.Right - 2, ItemRect.Top + 5));
+
+        if Item = ItemSelecionado then
+        begin
+          Brush.Style := bsClear;
+          Pen.Color := ColAmber;
+          Rectangle(ItemRect.Left + 1, ItemRect.Top + 1, ItemRect.Right - 1, ItemRect.Bottom - 1);
+          Brush.Style := bsSolid;
+        end;
+
+        // PNG Sprite or Vector Silhouette
+        Pic := ObterImagemCache(Item.ImagemArquivo);
+        if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
+        begin
+          Pad := 6;
+          DispW := (ItemRect.Right - ItemRect.Left) - Pad * 2;
+          DispH := (ItemRect.Bottom - ItemRect.Top) - Pad * 2;
+          if (DispW > 0) and (DispH > 0) then
+          begin
+            ImgW := Pic.Width;
+            ImgH := Pic.Height;
+            Scale := DispW / ImgW;
+            if (DispH / ImgH) < Scale then
+              Scale := DispH / ImgH;
+            DrawW := Round(ImgW * Scale);
+            DrawH := Round(ImgH * Scale);
+            DestRect.Left := ItemRect.Left + ((ItemRect.Right - ItemRect.Left) - DrawW) div 2;
+            DestRect.Top := ItemRect.Top + ((ItemRect.Bottom - ItemRect.Top) - DrawH) div 2;
+            DestRect.Right := DestRect.Left + DrawW;
+            DestRect.Bottom := DestRect.Top + DrawH;
+            StretchDraw(DestRect, Pic.Graphic);
+          end;
+        end
+        else
+        begin
+          DesenharSilhuetaItem(pbMaleta.Canvas, ItemRect, Item.Nome, TileCol);
+        end;
+
+        // Item name footer strip inside merged tile
+        ClipR := Classes.Rect(ItemRect.Left + 2, ItemRect.Bottom - 18, ItemRect.Right - 2, ItemRect.Bottom - 2);
+        if (ClipR.Right - ClipR.Left > 26) and (ItemRect.Bottom - ItemRect.Top >= 32) then
+        begin
+          Brush.Color := MixColor(ColDarkBg, TileCol, 0.25);
+          FillRect(ClipR);
+
+          Brush.Style := bsClear;
+          Font.Name := 'Segoe UI';
+          Font.Height := -10;
+          Font.Style := [fsBold];
+          Font.Color := ColTxtPrimary;
+          TS.Alignment := taLeftJustify;
+          TS.Layout := tlCenter;
+          TS.EndEllipsis := True;
+          // Leave room for ammo/qty badge if needed
+          if (Item.MunicaoMax > 0) or (Item.Quantidade > 1) then
+            Dec(ClipR.Right, 34);
+          TextRect(Classes.Rect(ClipR.Left + 4, ClipR.Top, ClipR.Right, ClipR.Bottom),
+            ClipR.Left + 4, ClipR.Top, Item.Nome, TS);
+          Brush.Style := bsSolid;
+        end;
+
+        // Dimension stamp top-left (subtle)
+        Brush.Style := bsClear;
+        Font.Name := 'Segoe UI';
+        Font.Height := -9;
+        Font.Style := [];
+        Font.Color := MixColor(ColTxtMuted, clWhite, 0.25);
+        SzTag := Format('%dx%d', [Item.Largura, Item.Altura]);
+        TextOut(ItemRect.Left + 5, ItemRect.Top + 4, SzTag);
+        Brush.Style := bsSolid;
+
+        // Equipped badge top-right
+        if Item.Equipado then
+        begin
+          BadgeRect := Classes.Rect(ItemRect.Right - 32, ItemRect.Top + 4, ItemRect.Right - 4, ItemRect.Top + 17);
+          Brush.Color := ColBrass;
+          Pen.Color := MixColor(ColBrass, clWhite, 0.3);
+          Rectangle(BadgeRect);
+          Brush.Style := bsClear;
+          Font.Height := -9;
+          Font.Style := [fsBold];
+          Font.Color := ColDarkBg;
+          TS.Alignment := taCenter;
+          TS.Layout := tlCenter;
+          TextRect(BadgeRect, BadgeRect.Left, BadgeRect.Top, 'EQP', TS);
+          Brush.Style := bsSolid;
+        end;
+
+        // Ammo or Stack badge bottom-right
+        if Item.MunicaoMax > 0 then
+        begin
+          Txt := Format('%d/%d', [Item.MunicaoAtual, Item.MunicaoMax]);
+          Font.Name := 'Segoe UI';
+          Font.Height := -10;
+          Font.Style := [fsBold];
+          BadgeRect := Classes.Rect(ItemRect.Right - TextWidth(Txt) - 10, ItemRect.Bottom - 18,
+            ItemRect.Right - 3, ItemRect.Bottom - 3);
+          Brush.Color := ColWell;
+          if Item.MunicaoAtual <= 0 then
+            Pen.Color := ColCrimson
+          else
+            Pen.Color := ColBrass;
+          Rectangle(BadgeRect);
+          Brush.Style := bsClear;
+          if Item.MunicaoAtual <= 0 then
+            Font.Color := ColCrimson
+          else
+            Font.Color := ColAmber;
+          TS.Alignment := taCenter;
+          TS.Layout := tlCenter;
+          TextRect(BadgeRect, BadgeRect.Left, BadgeRect.Top, Txt, TS);
+          Brush.Style := bsSolid;
+        end
+        else if Item.Quantidade > 1 then
+        begin
+          Txt := Format('x%d', [Item.Quantidade]);
+          Font.Name := 'Segoe UI';
+          Font.Height := -10;
+          Font.Style := [fsBold];
+          BadgeRect := Classes.Rect(ItemRect.Right - TextWidth(Txt) - 10, ItemRect.Bottom - 18,
+            ItemRect.Right - 3, ItemRect.Bottom - 3);
+          Brush.Color := ColWell;
+          Pen.Color := ColGreenDark;
+          Rectangle(BadgeRect);
+          Brush.Style := bsClear;
+          Font.Color := ColGreen;
+          TS.Alignment := taCenter;
+          TS.Layout := tlCenter;
+          TextRect(BadgeRect, BadgeRect.Left, BadgeRect.Top, Txt, TS);
+          Brush.Style := bsSolid;
+        end;
+      end;
+    end;
+
+    // Live RE4 Drag Placement & Rotation Preview
+    if (CobaiaPlayer <> nil) and (ItemSegurado <> nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
+    begin
+      ObterSlotDrop(FMaletaHoverCol, FMaletaHoverRow, ItemSegurado, DropC, DropR);
+      FreeOk := CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, DropC, DropR, ItemSegurado);
+      if FreeOk then
+      begin
+        GhostCol := ColGreen;
+        GhostFill := MixColor(ColWell, ColGreen, 0.32);
       end
       else
       begin
-        Grid.Canvas.Font.Color := clWhite;
-        Grid.Canvas.Brush.Style := bsClear;
-        Grid.Canvas.TextOut(RectItem.Left + 6, RectItem.Top + 6, ItemEncontrado.Nome);
-        Grid.Canvas.Brush.Style := bsSolid;
+        GhostCol := ColCrimson;
+        GhostFill := MixColor(ColWell, ColCrimson, 0.35);
       end;
 
-      if ItemEncontrado.MunicaoMax > 0 then
-      begin
-        TextoBadge := Format('%d/%d', [ItemEncontrado.MunicaoAtual, ItemEncontrado.MunicaoMax]);
-        Grid.Canvas.Brush.Color := clBlack;
-        Grid.Canvas.Font.Color := clWhite;
-        Grid.Canvas.TextOut(RectItem.Right - Grid.Canvas.TextWidth(TextoBadge) - 4,
-                            RectItem.Bottom - Grid.Canvas.TextHeight(TextoBadge) - 2, TextoBadge);
-      end;
+      GhostRect := Classes.Rect(
+        FMaletaOriginX + DropC * FMaletaCellSize + 2,
+        FMaletaOriginY + DropR * FMaletaCellSize + 2,
+        FMaletaOriginX + (DropC + ItemSegurado.Largura) * FMaletaCellSize - 2,
+        FMaletaOriginY + (DropR + ItemSegurado.Altura) * FMaletaCellSize - 2);
 
-      if ItemEncontrado = ItemSelecionado then
-      begin
-        Grid.Canvas.Pen.Color := clWhite;
-        Grid.Canvas.Pen.Width := 2;
-      end
-      else if ItemEncontrado.Equipado then
-      begin
-        Grid.Canvas.Pen.Color := clYellow;
-        Grid.Canvas.Pen.Width := 2;
-      end
-      else
-      begin
-        Grid.Canvas.Pen.Color := clBlack;
-        Grid.Canvas.Pen.Width := 1;
-      end;
-      Grid.Canvas.Brush.Style := bsClear;
-      Grid.Canvas.Rectangle(RectItem);
-      Grid.Canvas.Brush.Style := bsSolid;
-      Grid.Canvas.Pen.Width := 1;
+      Brush.Color := GhostFill;
+      Pen.Color := GhostCol;
+      Pen.Width := 2;
+      Rectangle(GhostRect);
+      Pen.Width := 1;
+
+      Brush.Style := bsClear;
+      Font.Name := 'Segoe UI';
+      Font.Height := -11;
+      Font.Style := [fsBold];
+      Font.Color := clWhite;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      TS.EndEllipsis := True;
+      TextRect(GhostRect, GhostRect.Left + 4, GhostRect.Top,
+        Format('%s (%dx%d)', [ItemSegurado.Nome, ItemSegurado.Largura, ItemSegurado.Altura]), TS);
+      Brush.Style := bsSolid;
     end;
   end;
 end;
 
-procedure TForm1.StringGrid1MouseDown(Sender: TObject; Button: TMouseButton;
+procedure TForm1.pbMaletaMouseDown(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
   ColunaClicada, LinhaClicada: Integer;
   PontoTela: TPoint;
+  Hit: TItem;
 begin
   if CobaiaPlayer = nil then Exit;
-  StringGrid1.MouseToCell(X, Y, ColunaClicada, LinhaClicada);
+  if not PontoParaSlotMaleta(X, Y, ColunaClicada, LinhaClicada) then
+  begin
+    if Button = mbLeft then
+    begin
+      ItemSelecionado := nil;
+      AtualizarDetalhesItemUI;
+      pbMaleta.Invalidate;
+    end;
+    Exit;
+  end;
+
+  Hit := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
 
   if Button = mbLeft then
   begin
-   ItemSegurado := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
-   ItemSelecionado := ItemSegurado;
-   AtualizarDetalhesItemUI;
-   StringGrid1.Invalidate;
-  if ItemSegurado <> nil then
-  begin
-    OrigemX := ItemSegurado.SlotX;
-    OrigemY := ItemSegurado.SlotY;
-    OrigemLarg := ItemSegurado.Largura;
-    OrigemAlt := ItemSegurado.Altura;
-  end;
+    ItemSegurado := Hit;
+    ItemSelecionado := Hit;
+    AtualizarDetalhesItemUI;
+    if ItemSegurado <> nil then
+    begin
+      OrigemX := ItemSegurado.SlotX;
+      OrigemY := ItemSegurado.SlotY;
+      OrigemLarg := ItemSegurado.Largura;
+      OrigemAlt := ItemSegurado.Altura;
+      FMaletaDragOffCol := ColunaClicada - OrigemX;
+      FMaletaDragOffRow := LinhaClicada - OrigemY;
+      FMaletaHoverCol := ColunaClicada;
+      FMaletaHoverRow := LinhaClicada;
+    end;
+    pbMaleta.Invalidate;
   end
-
   else if Button = mbRight then
   begin
-  ItemAlvoMenu := CobaiaPlayer.ObterItemNaPosicao(ColunaClicada, LinhaClicada);
-
-  if ItemAlvoMenu <> nil then
-  begin
-    ItemSelecionado := ItemAlvoMenu;
-    AtualizarDetalhesItemUI;
-    PontoTela := StringGrid1.ClientToScreen(Point(X, Y));
-    pmInventario.PopUp(PontoTela.X, PontoTela.Y);
-  end;
+    ItemAlvoMenu := Hit;
+    if ItemAlvoMenu <> nil then
+    begin
+      ItemSelecionado := ItemAlvoMenu;
+      AtualizarDetalhesItemUI;
+      pbMaleta.Invalidate;
+      PontoTela := pbMaleta.ClientToScreen(Point(X, Y));
+      pmInventario.PopUp(PontoTela.X, PontoTela.Y);
+    end;
   end;
 end;
 
-procedure TForm1.StringGrid1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+procedure TForm1.pbMaletaMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
 var
   ColHover, RowHover: Integer;
   ItemHover: TItem;
   Dica: string;
+  ChangedSlot: Boolean;
 begin
   if CobaiaPlayer = nil then Exit;
-  StringGrid1.MouseToCell(X, Y, ColHover, RowHover);
-  ItemHover := CobaiaPlayer.ObterItemNaPosicao(ColHover, RowHover);
+  if not PontoParaSlotMaleta(X, Y, ColHover, RowHover) then
+  begin
+    ColHover := -1;
+    RowHover := -1;
+  end;
+
+  ChangedSlot := (ColHover <> FMaletaHoverCol) or (RowHover <> FMaletaHoverRow);
+  FMaletaHoverCol := ColHover;
+  FMaletaHoverRow := RowHover;
+
+  if (ColHover >= 0) and (RowHover >= 0) then
+    ItemHover := CobaiaPlayer.ObterItemNaPosicao(ColHover, RowHover)
+  else
+    ItemHover := nil;
+
   if ItemHover = nil then
   begin
-    if StringGrid1.Hint <> '' then
-      StringGrid1.Hint := '';
+    if pbMaleta.Hint <> '' then
+      pbMaleta.Hint := '';
   end
   else
   begin
@@ -1423,24 +3272,35 @@ begin
       Dica := Dica + Format(' | Qtd: %d', [ItemHover.Quantidade]);
     if ItemHover.Descricao <> '' then
       Dica := Dica + LineEnding + ItemHover.Descricao;
-    if StringGrid1.Hint <> Dica then
-      StringGrid1.Hint := Dica;
+    if pbMaleta.Hint <> Dica then
+      pbMaleta.Hint := Dica;
   end;
+
+  if ChangedSlot or (ItemSegurado <> nil) then
+    pbMaleta.Invalidate;
 end;
 
-procedure TForm1.StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
+procedure TForm1.pbMaletaMouseUp(Sender: TObject; Button: TMouseButton;
   Shift: TShiftState; X, Y: Integer);
 var
-  ColunaSolta, LinhaSolta: Integer;
+  ColunaSolta, LinhaSolta, DropC, DropR: Integer;
+  Valido: Boolean;
 begin
   if ItemSegurado = nil then Exit;
 
-  StringGrid1.MouseToCell(X, Y, ColunaSolta, LinhaSolta);
-
-  if CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, ColunaSolta, LinhaSolta, ItemSegurado) then
+  Valido := PontoParaSlotMaleta(X, Y, ColunaSolta, LinhaSolta);
+  if Valido then
   begin
-    ItemSegurado.SlotX := ColunaSolta;
-    ItemSegurado.SlotY := LinhaSolta;
+    ObterSlotDrop(ColunaSolta, LinhaSolta, ItemSegurado, DropC, DropR);
+    Valido := CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, DropC, DropR, ItemSegurado);
+  end;
+
+  if Valido then
+  begin
+    ItemSegurado.SlotX := DropC;
+    ItemSegurado.SlotY := DropR;
+    lbItemFeedback.Caption := Format('%s posicionado em (%d, %d) [%dx%d].',
+      [ItemSegurado.Nome, DropC + 1, DropR + 1, ItemSegurado.Largura, ItemSegurado.Altura]);
   end
   else
   begin
@@ -1448,12 +3308,50 @@ begin
     ItemSegurado.SlotY := OrigemY;
     ItemSegurado.Altura := OrigemAlt;
     ItemSegurado.Largura := OrigemLarg;
-    ShowMessage('Sem Espaço ou fora dos limites!')
+    lbItemFeedback.Caption := 'Posição inválida ou ocupada — item retornou ao slot original.';
   end;
 
   AtualizarDetalhesItemUI;
   ItemSegurado := nil;
-  StringGrid1.Invalidate;
+  pbMaleta.Invalidate;
+end;
+
+procedure TForm1.pbMaletaMouseLeave(Sender: TObject);
+begin
+  if (FMaletaHoverCol <> -1) or (FMaletaHoverRow <> -1) then
+  begin
+    FMaletaHoverCol := -1;
+    FMaletaHoverRow := -1;
+    pbMaleta.Invalidate;
+  end;
+end;
+
+procedure TForm1.pnlLateralClick(Sender: TObject);
+begin
+
+end;
+
+procedure TForm1.StringGrid1DrawCell(Sender: TObject; aCol, aRow: Integer;
+  aRect: TRect; aState: TGridDrawState);
+begin
+  // Mantido por compatibilidade; o inventário visual agora é renderizado em pbMaleta.
+end;
+
+procedure TForm1.StringGrid1MouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+
+end;
+
+procedure TForm1.StringGrid1MouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+begin
+
+end;
+
+procedure TForm1.StringGrid1MouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+
 end;
 
 
@@ -2057,7 +3955,6 @@ var
   CodigoMestre: string;
   Partes: TStringList;
 begin
-
   CodigoMestre := InputBox('Carregamento de Documento', 'Cole o código do documento:', '');
   if Trim(CodigoMestre) = '' then Exit;
 
@@ -2073,8 +3970,10 @@ begin
         CobaiaPlayer.AddDocumento(Partes[0], Partes[1]);
 
       lbDocumentos.Items.Add(Partes[0]);
-
       CaminhosDocs.Add(Partes[1]);
+      lbDocumentos.ItemIndex := lbDocumentos.Items.Count - 1;
+      lbDocumentosClick(nil);
+      pnlDocViewer.Invalidate;
 
       ShowMessage('Novo documento recebido: ' + Partes[0]);
     end
@@ -2086,66 +3985,113 @@ begin
 end;
 
 procedure TForm1.btnReceberItemClick(Sender: TObject);
-  var
-    CodigoMestre: string;
-    Partes: TStringList;
-    NomeItem, ImgItem: string;
-    Larg, Alt, VagaX, VagaY: Integer;
-    CorItem: TColor;
-  begin
-    if CobaiaPlayer = nil then Exit;
+var
+  CodigoMestre: string;
+  Partes: TStringList;
+  NomeItem, ImgItem: string;
+  Larg, Alt, VagaX, VagaY: Integer;
+  CorItem: TColor;
+begin
+  if CobaiaPlayer = nil then Exit;
 
-    CodigoMestre := InputBox('Carregamento de item', 'Cole o código do item recebido:', '');
-    if Trim(CodigoMestre) = '' then Exit;
+  CodigoMestre := InputBox('Carregamento de item', 'Cole o código do item recebido:', '');
+  if Trim(CodigoMestre) = '' then Exit;
 
-    Partes := TStringList.Create;
-    try
-      Partes.Delimiter := '|';
-      Partes.StrictDelimiter := True;
-      Partes.DelimitedText := CodigoMestre;
+  Partes := TStringList.Create;
+  try
+    Partes.Delimiter := '|';
+    Partes.StrictDelimiter := True;
+    Partes.DelimitedText := CodigoMestre;
 
-      if (Partes.Count = 4) or (Partes.Count = 5) then
+    if (Partes.Count = 4) or (Partes.Count = 5) then
+    begin
+      NomeItem := Partes[0];
+      Larg := StrToIntDef(Partes[1], 1);
+      Alt := StrToIntDef(Partes[2], 1);
+      if (Larg < 1) or (Alt < 1) then
       begin
-        NomeItem := Partes[0];
-        Larg := StrToIntDef(Partes[1], 1);
-        Alt := StrToIntDef(Partes[2], 1);
-        if (Larg < 1) or (Alt < 1) then
+        ShowMessage('Largura e altura devem ser >= 1.');
+        Exit;
+      end;
+      try
+        CorItem := StringToColor(Partes[3]);
+      except
+        on E: Exception do
         begin
-          ShowMessage('Largura e altura devem ser >= 1.');
+          ShowMessage('Cor inválida no código do item ("' + Partes[3] + '"). Use um nome de cor válido (ex: clRed, clBlue).');
           Exit;
         end;
-        try
-          CorItem := StringToColor(Partes[3]);
-        except
-          on E: Exception do
-          begin
-            ShowMessage('Cor inválida no código do item ("' + Partes[3] + '"). Use um nome de cor válido (ex: clRed, clBlue).');
-            Exit;
-          end;
-        end;
-        if Partes.Count = 5 then
-          ImgItem := Trim(Partes[4])
-        else
-          ImgItem := '';
+      end;
+      if Partes.Count = 5 then
+        ImgItem := Trim(Partes[4])
+      else
+        ImgItem := '';
 
-        if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
-        begin
-          CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, CorItem, ImgItem);
-          StringGrid1.Invalidate;
-          ShowMessage(NomeItem + ' recebido com sucesso!');
-        end
-        else
-        begin
-          ShowMessage('Seu inventário está cheio! Libere espaço primeiro.');
-        end;
+      if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
+      begin
+        CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, CorItem, ImgItem);
+        ItemSelecionado := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
+        AtualizarDetalhesItemUI;
+        pbMaleta.Invalidate;
+        lbItemFeedback.Caption := NomeItem + ' recebido com sucesso!';
       end
       else
       begin
-        ShowMessage('Código inválido! Formato: Nome|Largura|Altura|Cor ou Nome|Largura|Altura|Cor|assets/itens/item.png');
+        ShowMessage('Seu inventário está cheio! Libere espaço primeiro.');
       end;
-    finally
-      Partes.Free;
+    end
+    else
+    begin
+      ShowMessage('Código inválido! Formato: Nome|Largura|Altura|Cor ou Nome|Largura|Altura|Cor|assets/itens/item.png');
     end;
+  finally
+    Partes.Free;
   end;
+end;
+
+procedure TForm1.btnNovoItemManualClick(Sender: TObject);
+var
+  Entrada, NomeItem: string;
+  Partes: TStringList;
+  Larg, Alt, VagaX, VagaY: Integer;
+begin
+  if CobaiaPlayer = nil then Exit;
+  Entrada := 'Suprimento|1|1';
+  if not InputQuery('Novo Item na Maleta',
+    'Informe Nome|Largura|Altura (ex: Lanterna|1|2 ou Rifle|4|1):', Entrada) then
+    Exit;
+  if Trim(Entrada) = '' then Exit;
+
+  Partes := TStringList.Create;
+  try
+    Partes.Delimiter := '|';
+    Partes.StrictDelimiter := True;
+    Partes.DelimitedText := Entrada;
+
+    NomeItem := Trim(Partes[0]);
+    if NomeItem = '' then
+      NomeItem := 'Item sem nome';
+
+    Larg := 1;
+    Alt := 1;
+    if Partes.Count >= 2 then
+      Larg := EnsureRange(StrToIntDef(Trim(Partes[1]), 1), 1, 5);
+    if Partes.Count >= 3 then
+      Alt := EnsureRange(StrToIntDef(Trim(Partes[2]), 1), 1, 10);
+
+    if CobaiaPlayer.EncontrarVaga(Larg, Alt, VagaX, VagaY) then
+    begin
+      CobaiaPlayer.AddItem(NomeItem, Larg, Alt, VagaX, VagaY, RGBToColor(58, 76, 92), '');
+      ItemSelecionado := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
+      AtualizarDetalhesItemUI;
+      pbMaleta.Invalidate;
+      lbItemFeedback.Caption := Format('Item "%s" (%dx%d) adicionado à maleta.', [NomeItem, Larg, Alt]);
+    end
+    else
+      ShowMessage('Não há espaço contíguo suficiente na maleta para esse tamanho!');
+  finally
+    Partes.Free;
+  end;
+end;
 
 end.
