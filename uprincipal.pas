@@ -469,10 +469,19 @@ type
     FPainelCloud: TPanelCloudOVS;
     FtsCloud: TTabSheet;
     tmrCloudSync: TTimer;
+    FModoDevAtivo: Boolean;
+    FDevClickCount: Integer;
+    FDevLastClickTick: QWord;
+    FLastAnimTick: QWord;
+    FDeslocamentoXFloat: Double;
+    FBufVital: TBitmap;
+    FBufRetrato: TBitmap;
+    FBufMaleta: TBitmap;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
     procedure tmrCloudSyncTimer(Sender: TObject);
+    procedure pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure AplicarTemaPersonagemAtual;
     procedure InicializarCloudOVS;
     procedure ScrollBoxPericiasPaint(Sender: TObject);
@@ -962,7 +971,7 @@ begin
   FreeAndNil(CobaiaPlayer);
   CobaiaPlayer := NovaCobaia;
 
-  if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
+  if (not FModoDevAtivo) and Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
   begin
     Cat := catNormal;
     if Assigned(FCatalogoMesa) then
@@ -1921,6 +1930,14 @@ begin
   FAnimTickAtm := 0;
   FModoDemoChar := '';
   FModoDemoCaminho := '';
+  FModoDevAtivo := False;
+  FDevClickCount := 0;
+  FDevLastClickTick := 0;
+  FLastAnimTick := GetTickCount64;
+  FDeslocamentoXFloat := 0;
+  FBufVital := TBitmap.Create;
+  FBufRetrato := TBitmap.Create;
+  FBufMaleta := TBitmap.Create;
   FTemaAtual := ObterTemaPadraoEfugio;
   FAtmosfera := TAtmosferaPersonagem.Create;
   FAtmosfera.Configurar(FTemaAtual);
@@ -1968,6 +1985,8 @@ begin
   pbRetratoCobaia.OnClick := @pbRetratoCobaiaClick;
   pbRetratoCobaia.OnMouseEnter := @pbRetratoCobaiaMouseEnter;
   pbRetratoCobaia.OnMouseLeave := @pbRetratoCobaiaMouseLeave;
+  if pbVital <> nil then
+    pbVital.OnMouseDown := @pbVitalMouseDown;
   pnlLateral.OnPaint := @PnlLateralPaint;
 
   if ScrollBox1 <> nil then
@@ -2080,6 +2099,7 @@ begin
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
 
+  tmrPulso.Interval := 25;
   tmrPulso.Enabled := True;
 end;
 
@@ -2088,6 +2108,9 @@ begin
   if Assigned(tmrCloudSync) then tmrCloudSync.Enabled := False;
   if Assigned(FCloudCliente) then FCloudCliente.Free;
   if Assigned(FAtmosfera) then FAtmosfera.Free;
+  if Assigned(FBufVital) then FBufVital.Free;
+  if Assigned(FBufRetrato) then FBufRetrato.Free;
+  if Assigned(FBufMaleta) then FBufMaleta.Free;
   LimparCacheImagens;
   CacheImagensItens.Free;
   if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
@@ -2246,18 +2269,28 @@ end;
 
 procedure TForm1.pbRetratoCobaiaPaint(Sender: TObject);
 var
-  W, H, AreaW, AreaH, DrawW, DrawH, DX, DY: Integer;
+  W, H, AreaW, AreaH, DrawW, DrawH, DX, DY, SavedDC: Integer;
   PicUso: TPicture;
   ImgR, TagR: TRect;
   BdrCol, TagTxtCol: TColor;
   EmObito, Critico, TemRetrato: Boolean;
   TagTxt: string;
   TS: TTextStyle;
+  Canv: TCanvas;
 begin
   if pbRetratoCobaia = nil then Exit;
   W := pbRetratoCobaia.Width;
   H := pbRetratoCobaia.Height;
   if (W <= 4) or (H <= 4) then Exit;
+
+  if Assigned(FBufRetrato) then
+  begin
+    if (FBufRetrato.Width <> W) or (FBufRetrato.Height <> H) then
+      FBufRetrato.SetSize(W, H);
+    Canv := FBufRetrato.Canvas;
+  end
+  else
+    Canv := pbRetratoCobaia.Canvas;
 
   EmObito := (CobaiaPlayer <> nil) and
     (CobaiaPlayer.TemCondicao(condMorto) or ((CobaiaPlayer.VidaAtual <= 0) and (CobaiaPlayer.VidaMax > 0)));
@@ -2277,13 +2310,27 @@ begin
   else
     PicUso := FPicEmblemaDark;
 
-  with pbRetratoCobaia.Canvas do
+  with Canv do
   begin
+    Brush.Style := bsSolid;
     Brush.Color := ColWell;
     Pen.Color := BdrCol;
     Rectangle(0, 0, W, H);
 
     ImgR := Classes.Rect(3, 3, W - 3, H - 18);
+
+    // Partículas desenhadas ATRÁS do retrato com recorte dentro de ImgR
+    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
+    begin
+      SavedDC := SaveDC(Handle);
+      try
+        IntersectClipRect(Handle, ImgR.Left, ImgR.Top, ImgR.Right, ImgR.Bottom);
+        FAtmosfera.Desenhar(Canv, ImgR, 0.60);
+      finally
+        RestoreDC(Handle, SavedDC);
+      end;
+    end;
+
     if (PicUso <> nil) and (PicUso.Width > 0) and (PicUso.Height > 0) then
     begin
       AreaW := ImgR.Right - ImgR.Left;
@@ -2303,9 +2350,6 @@ begin
       StretchDraw(Classes.Rect(DX, DY, DX + DrawW, DY + DrawH), PicUso.Graphic);
     end;
 
-    if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(pbRetratoCobaia.Canvas, ImgR, 0.45);
-
     // Retículas carmim nos cantos internos do portrait
     Pen.Color := ColCrimsonBright;
     MoveTo(3, 9); LineTo(3, 3); LineTo(9, 3);
@@ -2314,6 +2358,7 @@ begin
     MoveTo(W - 9, H - 18); LineTo(W - 3, H - 18); LineTo(W - 3, H - 24);
 
     TagR := Classes.Rect(2, H - 17, W - 2, H - 2);
+    Brush.Style := bsSolid;
     Brush.Color := RGBToColor(10, 10, 13);
     FillRect(TagR);
     Pen.Color := ColCrimson;
@@ -2356,6 +2401,9 @@ begin
     TextRect(TagR, TagR.Left + 2, TagR.Top, TagTxt, TS);
     Brush.Style := bsSolid;
   end;
+
+  if Assigned(FBufRetrato) then
+    pbRetratoCobaia.Canvas.Draw(0, 0, FBufRetrato);
 end;
 
 procedure TForm1.pbRetratoCobaiaClick(Sender: TObject);
@@ -2496,21 +2544,87 @@ begin
   end;
 end;
 
-procedure TForm1.tmrPulsoTimer(Sender: TObject);
+procedure TForm1.pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+const
+  DEV_MODE_SENHA = 'anastaelsebas';
+var
+  Agora: QWord;
+  Senha: string;
 begin
-  Inc(DeslocamentoX, 5);
+  if Button <> mbLeft then Exit;
+  // Gatilho discreto: 3 cliques rápidos na faixa superior "VITAL // OVS"
+  if (Y > 24) or (X > 135) then
+  begin
+    FDevClickCount := 0;
+    Exit;
+  end;
 
-  if DeslocamentoX > pbVital.Width then
-    DeslocamentoX := 0;
+  Agora := GetTickCount64;
+  if (FDevLastClickTick = 0) or ((Agora - FDevLastClickTick) > 650) then
+    FDevClickCount := 1
+  else
+    Inc(FDevClickCount);
+  FDevLastClickTick := Agora;
+
+  if FDevClickCount >= 3 then
+  begin
+    FDevClickCount := 0;
+    if FModoDevAtivo then
+    begin
+      FModoDevAtivo := False;
+      if Assigned(FPainelCatalogo) then
+        FPainelCatalogo.DefinirModoDev(False);
+      if pbVital <> nil then
+        pbVital.Invalidate;
+      ShowMessage('Modo Dev desativado.');
+      Exit;
+    end;
+
+    Senha := PasswordBox('Acesso Restrito // OVS', 'Digite a senha de desenvolvedor:');
+    if Trim(Senha) = DEV_MODE_SENHA then
+    begin
+      FModoDevAtivo := True;
+      if Assigned(FPainelCatalogo) then
+        FPainelCatalogo.DefinirModoDev(True);
+      if pbVital <> nil then
+        pbVital.Invalidate;
+      ShowMessage('Modo Dev ATIVADO!' + LineEnding +
+        'Troca livre de personagens e visualização de campos ocultos liberados na aba 05  CATÁLOGO.');
+    end
+    else if Trim(Senha) <> '' then
+      ShowMessage('Senha incorreta.');
+  end;
+end;
+
+procedure TForm1.tmrPulsoTimer(Sender: TObject);
+var
+  Agora: QWord;
+  Dt: Double;
+begin
+  Agora := GetTickCount64;
+  if FLastAnimTick = 0 then
+    Dt := 0.025
+  else
+    Dt := EnsureRange((Agora - FLastAnimTick) / 1000.0, 0.005, 0.08);
+  FLastAnimTick := Agora;
+
+  // Mantém a mesma velocidade do batimento (100 px/s) com movimento fluido
+  FDeslocamentoXFloat := FDeslocamentoXFloat + 100.0 * Dt;
+  if (pbVital <> nil) and (FDeslocamentoXFloat > pbVital.Width) then
+    FDeslocamentoXFloat := FDeslocamentoXFloat - pbVital.Width;
+  DeslocamentoX := Round(FDeslocamentoXFloat);
 
   Inc(FAnimTickAtm);
   if Assigned(FAtmosfera) then
-    FAtmosfera.Avancar(0.05);
+    FAtmosfera.Avancar(Dt);
 
-  tmrPulso.Interval := 50;
-  pbVital.Invalidate;
+  if tmrPulso.Interval <> 25 then
+    tmrPulso.Interval := 25;
 
-  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) and ((FAnimTickAtm mod 2) = 0) then
+  if pbVital <> nil then
+    pbVital.Invalidate;
+
+  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
   begin
     if pbRetratoCobaia <> nil then
       pbRetratoCobaia.Invalidate;
@@ -2518,7 +2632,7 @@ begin
       0:
         begin
           if pnlRolagem <> nil then pnlRolagem.Invalidate;
-          if ((FAnimTickAtm mod 3) = 0) and (ScrollBox1 <> nil) then
+          if ((FAnimTickAtm mod 2) = 0) and (ScrollBox1 <> nil) then
             ScrollBox1.Invalidate;
         end;
       1: if pbMaleta <> nil then pbMaleta.Invalidate;
@@ -2526,7 +2640,7 @@ begin
     end;
   end;
 
-  if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
+  if Assigned(FPainelCloud) and ((FAnimTickAtm mod 12) = 0) then
     FPainelCloud.ProcessarTickLogin;
 end;
 
@@ -2537,22 +2651,34 @@ var
   Distancia: Integer;
   EmObito, Critico: Boolean;
   StatusTxt, TelemetriaTxt: string;
+  Canv: TCanvas;
 begin
   W := pbVital.Width;
   H := pbVital.Height;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  if Assigned(FBufVital) then
+  begin
+    if (FBufVital.Width <> W) or (FBufVital.Height <> H) then
+      FBufVital.SetSize(W, H);
+    Canv := FBufVital.Canvas;
+  end
+  else
+    Canv := pbVital.Canvas;
 
   EmObito := (CobaiaPlayer <> nil) and
     (CobaiaPlayer.TemCondicao(condMorto) or ((CobaiaPlayer.VidaAtual <= 0) and (CobaiaPlayer.VidaMax > 0)));
   Critico := (CobaiaPlayer <> nil) and
     ((CobaiaPlayer.VidaAtual <= 1) or CobaiaPlayer.TemCondicao(condMorrendo));
 
-  with pbVital.Canvas do
+  with Canv do
   begin
     // Fundo e grade
+    Brush.Style := bsSolid;
     Brush.Color := RGBToColor(7, 8, 10);
     FillRect(0, 0, W, H);
     if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(pbVital.Canvas, Classes.Rect(0, 0, W, H), 0.55);
+      FAtmosfera.Desenhar(Canv, Classes.Rect(0, 0, W, H), 0.55);
 
     Pen.Color := RGBToColor(20, 22, 26);
     Pen.Width := 1;
@@ -2622,8 +2748,16 @@ begin
     Font.Name := 'Segoe UI';
     Font.Height := -10;
     Font.Style := [fsBold];
-    Font.Color := ColTxtMuted;
-    TextOut(26, 5, 'VITAL // OVS');
+    if FModoDevAtivo then
+    begin
+      Font.Color := ColAmber;
+      TextOut(26, 5, 'VITAL // OVS [DEV]');
+    end
+    else
+    begin
+      Font.Color := ColTxtMuted;
+      TextOut(26, 5, 'VITAL // OVS');
+    end;
 
     if CobaiaPlayer <> nil then
     begin
@@ -2663,6 +2797,9 @@ begin
     MoveTo(0, H - 1);
     LineTo(W, H - 1);
   end;
+
+  if Assigned(FBufVital) then
+    pbVital.Canvas.Draw(0, 0, FBufVital);
 end;
 
 procedure TForm1.pbBarraVitalPaint(Sender: TObject);
@@ -3715,12 +3852,24 @@ var
   Txt, SzTag: string;
   TS: TTextStyle;
   FreeOk: Boolean;
+  Canv: TCanvas;
 begin
   if pbMaleta = nil then Exit;
   CalcularGeometriaMaleta;
   W := pbMaleta.Width;
   H := pbMaleta.Height;
-  TS := pbMaleta.Canvas.TextStyle;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  if Assigned(FBufMaleta) then
+  begin
+    if (FBufMaleta.Width <> W) or (FBufMaleta.Height <> H) then
+      FBufMaleta.SetSize(W, H);
+    Canv := FBufMaleta.Canvas;
+  end
+  else
+    Canv := pbMaleta.Canvas;
+
+  TS := Canv.TextStyle;
 
   RublosVal := 0;
   if CobaiaPlayer <> nil then
@@ -3748,12 +3897,13 @@ begin
   if (CobaiaPlayer <> nil) and (ItemSegurado = nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
     ItemHover := CobaiaPlayer.ObterItemNaPosicao(FMaletaHoverCol, FMaletaHoverRow);
 
-  with pbMaleta.Canvas do
+  with Canv do
   begin
+    Brush.Style := bsSolid;
     Brush.Color := ColDarkBg;
     FillRect(0, 0, W, H);
     if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(pbMaleta.Canvas, Classes.Rect(0, 0, W, H), 1.0);
+      FAtmosfera.Desenhar(Canv, Classes.Rect(0, 0, W, H), 1.0);
 
     // Subtle workbench crosshairs
     Pen.Color := RGBToColor(24, 25, 30);
@@ -3939,7 +4089,7 @@ begin
         end
         else
         begin
-          DesenharSilhuetaItem(pbMaleta.Canvas, ItemRect, Item.Nome, TileCol);
+          DesenharSilhuetaItem(Canv, ItemRect, Item.Nome, TileCol);
         end;
 
         // Item name footer strip inside merged tile
@@ -4079,6 +4229,9 @@ begin
       Brush.Style := bsSolid;
     end;
   end;
+
+  if Assigned(FBufMaleta) then
+    pbMaleta.Canvas.Draw(0, 0, FBufMaleta);
 end;
 
 procedure TForm1.pbMaletaMouseDown(Sender: TObject; Button: TMouseButton;

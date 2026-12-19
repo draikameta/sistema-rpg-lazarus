@@ -17,6 +17,7 @@ type
   private
     FGerenciador: TGerenciadorCatalogoMesa;
     FPapel: TPapelUsuario;
+    FModoDev: Boolean;
     FFiltroCategoria: Integer; // 0 = Todos, 1 = Normais, 2 = Bônus
     FSelecionadoId: string;
     FHoverId: string;
@@ -104,9 +105,11 @@ type
 
     procedure Configurar(AGerenciador: TGerenciadorCatalogoMesa; APapel: TPapelUsuario = puJogador);
     procedure DefinirNomeJogadorPadrao(const NomeJog: string);
+    procedure DefinirModoDev(Ativo: Boolean);
     procedure AtualizarLayout;
     procedure AtualizarDados;
 
+    property ModoDev: Boolean read FModoDev;
     property OnFichaInstanciada: TFichaInstanciadaEvent read FOnFichaInstanciada write FOnFichaInstanciada;
   end;
 
@@ -1704,11 +1707,25 @@ begin
   FBtnConfirmar.Invalidate;
 end;
 
+procedure TPanelCatalogoOVS.DefinirModoDev(Ativo: Boolean);
+begin
+  FModoDev := Ativo;
+  if FModoDev then
+    FPapel := puMestre
+  else
+    FPapel := puJogador;
+  AtualizarDados;
+  AtualizarCamposConfirmacao;
+  if Assigned(FBtnConfirmar) then
+    FBtnConfirmar.Invalidate;
+end;
+
 procedure TPanelCatalogoOVS.BtnConfirmarClick(Sender: TObject);
 var
   T: TPersonagemTemplate;
-  Motivo, CaminhoSel: string;
+  Motivo, CaminhoSel, JogDev: string;
   NovaFicha: TCobaia;
+  SanIni: Integer;
   MsgConfirm: string;
 begin
   if FGerenciador = nil then Exit;
@@ -1718,6 +1735,25 @@ begin
   CaminhoSel := '';
   if T.ExigeEscolhaCaminho then
     CaminhoSel := Trim(FCbCaminho.Text);
+
+  if FModoDev then
+  begin
+    if T.UsaSanidade then
+      SanIni := T.SanidadeMax
+    else
+      SanIni := 1;
+    JogDev := Trim(FEdJogador.Text);
+    if JogDev = '' then
+      JogDev := 'DEV';
+    NovaFicha := TCobaia.Create(T.NomeExibicao, T.VidaMax, SanIni);
+    T.AplicarEmCobaia(NovaFicha, JogDev, Trim(FEdNomeLivre.Text), CaminhoSel, Trim(FEdFobia.Text));
+    AtualizarDados;
+    if Assigned(FOnFichaInstanciada) then
+      FOnFichaInstanciada(NovaFicha)
+    else
+      NovaFicha.Free;
+    Exit;
+  end;
 
   if not FGerenciador.PodeEscolher(T.Id, FEdJogador.Text, Motivo) then
   begin
