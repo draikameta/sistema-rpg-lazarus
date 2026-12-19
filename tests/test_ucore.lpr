@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud;
+  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento;
 
 var
   Passos, Falhas: Integer;
@@ -899,6 +899,100 @@ begin
   AssertTrue(Pos('/callback', Html) > 0, 'HTML popup contem endpoint /callback');
 end;
 
+procedure TestBalanceamentoPermanente;
+var
+  Cat1, Cat2, Cat3: TGerenciadorCatalogoMesa;
+  Tpl1, Tpl2, Tpl3: TPersonagemTemplate;
+  C1, C2, C3: TCobaia;
+  TempArq, MsgErro: string;
+  Qtd: Integer;
+  VidaOrig: Integer;
+begin
+  WriteLn('Running TestBalanceamentoPermanente...');
+  TempArq := GetTempDir + 'test_ovs_balanceamento.json';
+  if FileExists(TempArq) then DeleteFile(TempArq);
+
+  Cat1 := TGerenciadorCatalogoMesa.Create;
+  Cat2 := TGerenciadorCatalogoMesa.Create;
+  Cat3 := TGerenciadorCatalogoMesa.Create;
+  C1 := nil;
+  C2 := nil;
+  C3 := nil;
+  try
+    PopularCatalogoEfugio(Cat1);
+    PopularCatalogoEfugio(Cat2);
+    PopularCatalogoEfugio(Cat3);
+
+    // Arquivo inexistente deve retornar True com 0 aplicados
+    Qtd := -1;
+    MsgErro := '';
+    AssertTrue(CarregarBalanceamentoCatalogo(TempArq, Cat1, Qtd, MsgErro),
+      'CarregarBalanceamentoCatalogo sem arquivo retorna True');
+    AssertEqInt(0, Qtd, 'Sem arquivo: 0 aplicados');
+
+    Tpl1 := Cat1.BuscarTemplate('alan-batista');
+    AssertTrue(Tpl1 <> nil, 'Template alan-batista encontrado');
+    VidaOrig := Tpl1.VidaMax;
+
+    C1 := TCobaia.Create(Tpl1.NomeExibicao, Tpl1.VidaMax, Tpl1.SanidadeMax);
+    Tpl1.AplicarEmCobaia(C1, 'Mestre', '', '', '');
+    C1.VidaMax := 27;
+    C1.SanidadeMax := 48;
+    C1.Armadura.CRB := 7;
+    C1.Movimento := 14;
+    C1.Rublos := 321;
+    C1.Cog.Inteligencia := 77;
+    C1.Bat.AtirarLeves := 68;
+
+    AtualizarTemplateComCobaia(Tpl1, C1);
+    MsgErro := '';
+    AssertTrue(SalvarBalanceamentoPersonagem(TempArq, Tpl1, MsgErro),
+      'SalvarBalanceamentoPersonagem deve ter sucesso: ' + MsgErro);
+    AssertTrue(FileExists(TempArq), 'Arquivo JSON de balanceamento criado');
+
+    // Recarrega em catalogo novo (Cat2)
+    Qtd := 0;
+    MsgErro := '';
+    AssertTrue(CarregarBalanceamentoCatalogo(TempArq, Cat2, Qtd, MsgErro),
+      'CarregarBalanceamentoCatalogo deve ter sucesso: ' + MsgErro);
+    AssertEqInt(1, Qtd, '1 personagem balanceado carregado');
+
+    Tpl2 := Cat2.BuscarTemplate('alan-batista');
+    AssertTrue(Tpl2 <> nil, 'Template alan-batista em Cat2');
+    C2 := TCobaia.Create(Tpl2.NomeExibicao, Tpl2.VidaMax, Tpl2.SanidadeMax);
+    Tpl2.AplicarEmCobaia(C2, 'Jogador', '', '', '');
+    AssertEqInt(27, C2.VidaMax, 'VidaMax persistida');
+    AssertEqInt(48, C2.SanidadeMax, 'SanidadeMax persistida');
+    AssertEqInt(7, C2.Armadura.CRB, 'ArmCRB persistida');
+    AssertEqInt(14, C2.Movimento, 'Movimento persistido');
+    AssertEqInt(321, C2.Rublos, 'Rublos persistidos');
+    AssertEqInt(77, C2.Cog.Inteligencia, 'Inteligencia persistida');
+    AssertEqInt(68, C2.Bat.AtirarLeves, 'AtirarLeves persistida');
+
+    // Remove balanceamento e verifica reversao em catalogo novo (Cat3)
+    MsgErro := '';
+    AssertTrue(RemoverBalanceamentoPersonagem(TempArq, 'alan-batista', MsgErro),
+      'RemoverBalanceamentoPersonagem deve ter sucesso: ' + MsgErro);
+    Qtd := -1;
+    AssertTrue(CarregarBalanceamentoCatalogo(TempArq, Cat3, Qtd, MsgErro),
+      'CarregarBalanceamentoCatalogo apos remocao retorna True');
+    AssertEqInt(0, Qtd, 'Apos remocao: 0 aplicados');
+
+    Tpl3 := Cat3.BuscarTemplate('alan-batista');
+    C3 := TCobaia.Create(Tpl3.NomeExibicao, Tpl3.VidaMax, Tpl3.SanidadeMax);
+    Tpl3.AplicarEmCobaia(C3, 'Jogador', '', '', '');
+    AssertEqInt(VidaOrig, C3.VidaMax, 'VidaMax revertida ao valor original de fabrica');
+  finally
+    if FileExists(TempArq) then DeleteFile(TempArq);
+    C1.Free;
+    C2.Free;
+    C3.Free;
+    Cat1.Free;
+    Cat2.Free;
+    Cat3.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -912,6 +1006,7 @@ begin
   TestEtapa2PersonagensData;
   TestEtapa35RetratoCobaia;
   TestEtapa4TemasECloud;
+  TestBalanceamentoPermanente;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

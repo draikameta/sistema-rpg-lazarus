@@ -82,6 +82,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ucloud_ui"/>
       </Unit>
+      <Unit>
+        <Filename Value="ubalanceamento.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="ubalanceamento"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

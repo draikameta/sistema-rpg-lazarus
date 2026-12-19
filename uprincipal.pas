@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
   StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
   Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui,
-  uretrato_ui, utemas_personagem, ucloud, ucloud_ui;
+  uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento;
 
 type
 
@@ -477,11 +477,13 @@ type
     FBufVital: TBitmap;
     FBufRetrato: TBitmap;
     FBufMaleta: TBitmap;
+    FBtnSalvarBaseDev: TSpeedButton;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
     procedure tmrCloudSyncTimer(Sender: TObject);
     procedure pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure BtnSalvarBaseDevClick(Sender: TObject);
     procedure AplicarTemaPersonagemAtual;
     procedure InicializarCloudOVS;
     procedure ScrollBoxPericiasPaint(Sender: TObject);
@@ -1911,8 +1913,8 @@ procedure TForm1.FormCreate(Sender: TObject);
 var
   It: TItem;
   Tpl: TPersonagemTemplate;
-  i, Sep, TabReq, WReq, HReq, VagaX, VagaY: Integer;
-  Arg, Val: string;
+  i, Sep, TabReq, WReq, HReq, VagaX, VagaY, QtdBal: Integer;
+  Arg, Val, MsgBal: string;
 begin
   Randomize;
   DeslocamentoX := 0;
@@ -2000,6 +2002,26 @@ begin
 
   FCatalogoMesa := TGerenciadorCatalogoMesa.Create;
   PopularCatalogoEfugio(FCatalogoMesa);
+  QtdBal := 0;
+  MsgBal := '';
+  if not CarregarBalanceamentoCatalogo('', FCatalogoMesa, QtdBal, MsgBal) then
+    WriteLn('Aviso balanceamento: ', MsgBal);
+
+  FBtnSalvarBaseDev := TSpeedButton.Create(Self);
+  FBtnSalvarBaseDev.Parent := pnlRolagem;
+  FBtnSalvarBaseDev.Caption := 'Salvar Base [DEV]';
+  FBtnSalvarBaseDev.Tag := 1;
+  FBtnSalvarBaseDev.Flat := True;
+  FBtnSalvarBaseDev.Cursor := crHandPoint;
+  FBtnSalvarBaseDev.Font.Color := ColAmber;
+  FBtnSalvarBaseDev.Font.Style := [fsBold];
+  FBtnSalvarBaseDev.Font.Size := 8;
+  FBtnSalvarBaseDev.Hint := 'Salva permanentemente os atributos, armaduras e perícias atuais como base deste personagem em dados/balanceamento.json';
+  FBtnSalvarBaseDev.ShowHint := True;
+  FBtnSalvarBaseDev.Visible := False;
+  FBtnSalvarBaseDev.OnPaint := @TacticalButtonPaint;
+  FBtnSalvarBaseDev.OnClick := @BtnSalvarBaseDevClick;
+
   FtsCatalogo := TTabSheet.Create(PageControl1);
   FtsCatalogo.PageControl := PageControl1;
   FtsCatalogo.Caption := 'Catálogo';
@@ -2574,6 +2596,10 @@ begin
       FModoDevAtivo := False;
       if Assigned(FPainelCatalogo) then
         FPainelCatalogo.DefinirModoDev(False);
+      if Assigned(FBtnSalvarBaseDev) then
+        FBtnSalvarBaseDev.Visible := False;
+      if pnlRolagem <> nil then
+        pnlRolagem.Invalidate;
       if pbVital <> nil then
         pbVital.Invalidate;
       ShowMessage('Modo Dev desativado.');
@@ -2586,14 +2612,68 @@ begin
       FModoDevAtivo := True;
       if Assigned(FPainelCatalogo) then
         FPainelCatalogo.DefinirModoDev(True);
+      if Assigned(FBtnSalvarBaseDev) then
+        FBtnSalvarBaseDev.Visible := True;
+      if pnlRolagem <> nil then
+        pnlRolagem.Invalidate;
       if pbVital <> nil then
         pbVital.Invalidate;
       ShowMessage('Modo Dev ATIVADO!' + LineEnding +
-        'Troca livre de personagens e visualização de campos ocultos liberados na aba 05  CATÁLOGO.');
+        'Troca livre de personagens e campos ocultos liberados na aba 05  CATÁLOGO,' + LineEnding +
+        'e botão "Salvar Base [DEV]" habilitado na barra de perícias.');
     end
     else if Trim(Senha) <> '' then
       ShowMessage('Senha incorreta.');
   end;
+end;
+
+procedure TForm1.BtnSalvarBaseDevClick(Sender: TObject);
+var
+  Tpl: TPersonagemTemplate;
+  MsgErro, ArqPath: string;
+begin
+  if not FModoDevAtivo then Exit;
+  if (CobaiaPlayer = nil) or (Trim(CobaiaPlayer.PersonagemId) = '') then
+  begin
+    MessageDlg('Balanceamento [DEV]',
+      'Selecione primeiro um personagem do catálogo (aba 05  CATÁLOGO) antes de salvar a base permanente.',
+      mtInformation, [mbOK], 0);
+    Exit;
+  end;
+
+  Tpl := FCatalogoMesa.BuscarTemplate(CobaiaPlayer.PersonagemId);
+  if Tpl = nil then
+  begin
+    MessageDlg('Balanceamento [DEV]',
+      'Personagem "' + CobaiaPlayer.PersonagemId + '" não encontrado no catálogo atual.',
+      mtWarning, [mbOK], 0);
+    Exit;
+  end;
+
+  ArqPath := CaminhoArquivoBalanceamento;
+  if MessageDlg('Salvar Base Permanente [DEV]',
+    'Deseja salvar os atributos, armaduras, maleta e perícias atuais de "' + Tpl.NomeExibicao +
+    '" como base permanente do sistema?' + LineEnding + LineEnding +
+    'Arquivo: ' + ArqPath + LineEnding +
+    '(O código-fonte original permanece intacto; basta remover a entrada no JSON para reverter.)',
+    mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  AtualizarTemplateComCobaia(Tpl, CobaiaPlayer);
+  MsgErro := '';
+  if not SalvarBalanceamentoPersonagem(ArqPath, Tpl, MsgErro) then
+  begin
+    MessageDlg('Erro ao Salvar Balanceamento', MsgErro, mtError, [mbOK], 0);
+    Exit;
+  end;
+
+  if Assigned(FPainelCatalogo) then
+    FPainelCatalogo.AtualizarDados;
+
+  MessageDlg('Balanceamento Salvo',
+    'Base permanente de "' + Tpl.NomeExibicao + '" atualizada com sucesso!' + LineEnding +
+    'Arquivo: ' + ArqPath,
+    mtInformation, [mbOK], 0);
 end;
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
@@ -3380,9 +3460,10 @@ end;
 
 procedure TForm1.pnlRolagemPaint(Sender: TObject);
 var
-  W, H: Integer;
+  W, H, TargetRight, TargetW, BtnX, BtnY: Integer;
   Accent: TColor;
   ResBox: TRect;
+  MostrarDevBtn: Boolean;
 begin
   W := pnlRolagem.ClientWidth;
   H := pnlRolagem.ClientHeight;
@@ -3400,6 +3481,25 @@ begin
     end;
   end;
 
+  MostrarDevBtn := Assigned(FBtnSalvarBaseDev) and FBtnSalvarBaseDev.Visible;
+  if MostrarDevBtn then
+  begin
+    BtnX := W - 150;
+    BtnY := (H - 28) div 2;
+    if (FBtnSalvarBaseDev.Left <> BtnX) or (FBtnSalvarBaseDev.Top <> BtnY) or
+       (FBtnSalvarBaseDev.Width <> 138) or (FBtnSalvarBaseDev.Height <> 28) then
+      FBtnSalvarBaseDev.SetBounds(BtnX, BtnY, 138, 28);
+    TargetRight := W - 160;
+  end
+  else
+    TargetRight := W - 12;
+
+  TargetW := Max(80, TargetRight - lbResultadoRolagem.Left - 8);
+  if (lbResultadoRolagem.Anchors <> [akTop, akLeft]) then
+    lbResultadoRolagem.Anchors := [akTop, akLeft];
+  if lbResultadoRolagem.Width <> TargetW then
+    lbResultadoRolagem.Width := TargetW;
+
   with pnlRolagem.Canvas do
   begin
     Brush.Color := ColSidebar;
@@ -3412,7 +3512,7 @@ begin
     LineTo(W, H - 1);
 
     // Well around lbResultadoRolagem
-    ResBox := Classes.Rect(lbResultadoRolagem.Left - 10, 8, W - 12, H - 8);
+    ResBox := Classes.Rect(lbResultadoRolagem.Left - 10, 8, TargetRight, H - 8);
     if ResBox.Right > ResBox.Left + 40 then
     begin
       Brush.Color := ColWell;
