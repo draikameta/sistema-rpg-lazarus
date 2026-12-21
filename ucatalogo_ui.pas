@@ -709,6 +709,14 @@ begin
     Exit;
   end;
 
+  if FModoDev then
+  begin
+    FBtnConfirmar.Enabled := True;
+    FLbAviso.Font.Color := ColAmber;
+    FLbAviso.Caption := '[MODO DEV] Troca livre habilitada — não registra escolha definitiva.';
+    Exit;
+  end;
+
   Conf := FGerenciador.ObterEscolha(T.Id);
   if (Conf <> nil) and (Conf.Status = emMorto) then
   begin
@@ -1426,7 +1434,7 @@ begin
         St := FGerenciador.StatusPersonagem(T.Id)
       else
         St := emDisponivel;
-      BonusTravado := (St = emDisponivel) and (T.Categoria = catBonus) and (BonusUsados >= 1) and
+      BonusTravado := (not FModoDev) and (St = emDisponivel) and (T.Categoria = catBonus) and (BonusUsados >= 1) and
                       ((FGerenciador = nil) or not FGerenciador.PermitirExcecaoBonus);
 
       if St = emMorto then
