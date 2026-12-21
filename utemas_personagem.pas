@@ -94,15 +94,15 @@ begin
   Result.PersonagemId := '';
   Result.NomeTema := 'Efúgio Padrão';
   Result.SubtituloHUD := 'INSTALAÇÃO // MAR NEGRO';
-  Result.CorAcento := RGBToColor(218, 28, 42);
-  Result.CorAcentoVivo := RGBToColor(242, 46, 58);
-  Result.CorAcentoEscuro := RGBToColor(76, 12, 18);
-  Result.CorAcentoTexto := RGBToColor(242, 82, 92);
-  Result.CorFundoTinta := RGBToColor(28, 10, 14);
-  Result.CorParticula := RGBToColor(218, 28, 42);
-  Result.CorParticulaSec := RGBToColor(140, 18, 28);
+  Result.CorAcento := RGBToColor(156, 20, 26);
+  Result.CorAcentoVivo := RGBToColor(186, 28, 34);
+  Result.CorAcentoEscuro := RGBToColor(58, 11, 14);
+  Result.CorAcentoTexto := RGBToColor(198, 66, 70);
+  Result.CorFundoTinta := RGBToColor(24, 10, 12);
+  Result.CorParticula := RGBToColor(156, 20, 26);
+  Result.CorParticulaSec := RGBToColor(96, 16, 20);
   Result.Efeito := efNenhum;
-  Result.IntensidadeFundo := 0.08;
+  Result.IntensidadeFundo := 0.06;
 end;
 
 function CriarTema(const Id, Nome, Subtitulo: string;
@@ -132,86 +132,86 @@ begin
 
   if Key = 'katya-ivanev' then
     Result := CriarTema('katya-ivanev', 'Nevasca Glacial', 'NEVASCA // CAÇADORA',
-      RGBToColor(88, 178, 232), RGBToColor(136, 212, 250), RGBToColor(20, 52, 76),
-      RGBToColor(148, 218, 252), RGBToColor(18, 44, 68),
-      RGBToColor(220, 240, 255), RGBToColor(136, 212, 250), efNeve, 0.13)
+      RGBToColor(92, 130, 152), RGBToColor(124, 162, 184), RGBToColor(26, 40, 50),
+      RGBToColor(150, 182, 200), RGBToColor(18, 28, 36),
+      RGBToColor(196, 212, 224), RGBToColor(118, 150, 170), efNeve, 0.08)
   else if Key = 'alan-batista' then
     Result := CriarTema('alan-batista', 'Reagente Alquímico', 'ALQUIMIA // QUÍMICO',
-      RGBToColor(48, 206, 128), RGBToColor(88, 238, 158), RGBToColor(16, 62, 40),
-      RGBToColor(102, 242, 168), RGBToColor(14, 48, 34),
-      RGBToColor(88, 238, 158), RGBToColor(168, 255, 204), efBolhasAlquimia, 0.12)
+      RGBToColor(68, 134, 96), RGBToColor(92, 160, 118), RGBToColor(20, 44, 30),
+      RGBToColor(118, 178, 138), RGBToColor(14, 30, 22),
+      RGBToColor(96, 162, 120), RGBToColor(142, 188, 156), efBolhasAlquimia, 0.08)
   else if Key = 'bento-bismark' then
     Result := CriarTema('bento-bismark', 'Vigília Sagrada', 'FÉ // PALADINO',
-      RGBToColor(224, 172, 64), RGBToColor(246, 202, 98), RGBToColor(74, 48, 16),
-      RGBToColor(248, 208, 114), RGBToColor(48, 28, 14),
-      RGBToColor(246, 186, 82), RGBToColor(218, 62, 48), efBrasasSagradas, 0.12)
+      RGBToColor(168, 128, 58), RGBToColor(194, 154, 80), RGBToColor(56, 38, 16),
+      RGBToColor(202, 168, 102), RGBToColor(34, 24, 14),
+      RGBToColor(190, 144, 72), RGBToColor(152, 42, 34), efBrasasSagradas, 0.08)
   else if Key = 'talar' then
     Result := CriarTema('talar', 'Aço & Runas Nórdicas', 'FORÇA ANCESTRAL // NÓRDICO',
-      RGBToColor(98, 156, 224), RGBToColor(134, 192, 248), RGBToColor(24, 44, 72),
-      RGBToColor(152, 204, 252), RGBToColor(18, 32, 54),
-      RGBToColor(164, 212, 255), RGBToColor(98, 156, 224), efRunasGelo, 0.10)
+      RGBToColor(86, 118, 152), RGBToColor(114, 146, 180), RGBToColor(24, 36, 52),
+      RGBToColor(138, 168, 198), RGBToColor(18, 26, 38),
+      RGBToColor(148, 178, 204), RGBToColor(86, 118, 152), efRunasGelo, 0.07)
   else if Key = 'saulo-dendriel' then
     Result := CriarTema('saulo-dendriel', 'Mata Fechada', 'RASTREADOR // MATA',
-      RGBToColor(84, 178, 102), RGBToColor(118, 212, 134), RGBToColor(22, 54, 28),
-      RGBToColor(132, 220, 148), RGBToColor(16, 40, 22),
-      RGBToColor(118, 212, 134), RGBToColor(172, 196, 98), efFolhasFloresta, 0.10)
+      RGBToColor(76, 124, 84), RGBToColor(102, 152, 110), RGBToColor(22, 40, 26),
+      RGBToColor(124, 170, 132), RGBToColor(16, 28, 18),
+      RGBToColor(104, 148, 110), RGBToColor(138, 152, 88), efFolhasFloresta, 0.07)
   else if Key = 'cobaia-fugitiva' then
     Result := CriarTema('cobaia-fugitiva', 'Ruptura Psíquica', 'ANOMALIA // FUGITIVA',
-      RGBToColor(164, 96, 232), RGBToColor(196, 134, 250), RGBToColor(48, 22, 74),
-      RGBToColor(206, 152, 255), RGBToColor(34, 16, 52),
-      RGBToColor(196, 134, 250), RGBToColor(130, 72, 210), efEstaticaLab, 0.11)
+      RGBToColor(118, 78, 148), RGBToColor(144, 102, 174), RGBToColor(38, 22, 50),
+      RGBToColor(166, 128, 192), RGBToColor(26, 16, 34),
+      RGBToColor(144, 102, 174), RGBToColor(98, 62, 128), efEstaticaLab, 0.08)
   else if Key = 'wilhem-brew' then
     Result := CriarTema('wilhem-brew', 'Telemetria Driver', 'DRIVER // TÁBULA RASA',
-      RGBToColor(228, 52, 72), RGBToColor(248, 86, 104), RGBToColor(76, 16, 24),
-      RGBToColor(250, 112, 128), RGBToColor(44, 14, 22),
-      RGBToColor(228, 52, 72), RGBToColor(88, 210, 236), efEstaticaLab, 0.11)
+      RGBToColor(162, 34, 44), RGBToColor(192, 48, 58), RGBToColor(58, 14, 18),
+      RGBToColor(204, 78, 86), RGBToColor(34, 12, 16),
+      RGBToColor(162, 34, 44), RGBToColor(104, 142, 156), efEstaticaLab, 0.08)
   else if Key = 'o-britanico' then
     Result := CriarTema('o-britanico', 'Aço Frio', 'ESPIONAGEM // SOMBRA',
-      RGBToColor(142, 154, 174), RGBToColor(184, 196, 214), RGBToColor(40, 44, 54),
-      RGBToColor(194, 206, 224), RGBToColor(24, 28, 36),
-      RGBToColor(168, 178, 196), RGBToColor(102, 112, 128), efPoeiraSombria, 0.09)
+      RGBToColor(118, 128, 142), RGBToColor(150, 160, 174), RGBToColor(36, 40, 48),
+      RGBToColor(170, 178, 192), RGBToColor(20, 24, 30),
+      RGBToColor(144, 152, 166), RGBToColor(92, 98, 110), efPoeiraSombria, 0.06)
   else if Key = 'robert-nanini' then
     Result := CriarTema('robert-nanini', 'Relíquia Imperial', 'COLECIONADOR // RELÍQUIAS',
-      RGBToColor(196, 58, 98), RGBToColor(232, 92, 132), RGBToColor(64, 16, 32),
-      RGBToColor(238, 114, 148), RGBToColor(42, 14, 26),
-      RGBToColor(232, 92, 132), RGBToColor(214, 146, 56), efPoeiraSombria, 0.10)
+      RGBToColor(142, 46, 68), RGBToColor(172, 66, 90), RGBToColor(48, 16, 24),
+      RGBToColor(190, 92, 114), RGBToColor(30, 12, 18),
+      RGBToColor(172, 66, 90), RGBToColor(168, 132, 74), efPoeiraSombria, 0.07)
   else if Key = 'joshua-prado' then
     Result := CriarTema('joshua-prado', 'Chuva de Campo', 'EX-MILITAR // DISCIPLINA',
-      RGBToColor(122, 166, 102), RGBToColor(154, 202, 130), RGBToColor(32, 48, 28),
-      RGBToColor(164, 210, 142), RGBToColor(22, 34, 20),
-      RGBToColor(164, 192, 212), RGBToColor(122, 166, 102), efChuvaTatica, 0.10)
+      RGBToColor(102, 126, 86), RGBToColor(128, 154, 110), RGBToColor(30, 40, 26),
+      RGBToColor(148, 172, 130), RGBToColor(20, 26, 18),
+      RGBToColor(138, 156, 168), RGBToColor(102, 126, 86), efChuvaTatica, 0.07)
   else if Key = 'roy-talkerk' then
     Result := CriarTema('roy-talkerk', 'Asfalto & Brasas', 'LUTADOR // RUA',
-      RGBToColor(226, 122, 54), RGBToColor(248, 152, 82), RGBToColor(72, 36, 14),
-      RGBToColor(250, 166, 98), RGBToColor(44, 22, 12),
-      RGBToColor(248, 152, 82), RGBToColor(218, 62, 48), efBrasasSagradas, 0.10)
+      RGBToColor(166, 86, 42), RGBToColor(194, 108, 60), RGBToColor(56, 28, 14),
+      RGBToColor(204, 128, 82), RGBToColor(32, 18, 12),
+      RGBToColor(194, 108, 60), RGBToColor(156, 36, 28), efBrasasSagradas, 0.07)
   else if Key = 'jaspe-procur' then
     Result := CriarTema('jaspe-procur', 'Câmara Escura', 'INVESTIGAÇÃO // CÂMERA',
-      RGBToColor(92, 194, 198), RGBToColor(132, 226, 228), RGBToColor(22, 54, 56),
-      RGBToColor(148, 232, 234), RGBToColor(16, 40, 42),
-      RGBToColor(242, 226, 178), RGBToColor(92, 194, 198), efFlashPolaroid, 0.10)
+      RGBToColor(82, 134, 136), RGBToColor(108, 162, 164), RGBToColor(22, 42, 44),
+      RGBToColor(134, 180, 182), RGBToColor(16, 28, 30),
+      RGBToColor(196, 184, 148), RGBToColor(82, 134, 136), efFlashPolaroid, 0.07)
   else if Key = 'daniel' then
     Result := CriarTema('daniel', 'Soro Clínico', 'MEDICINA // CIRURGIA',
-      RGBToColor(78, 198, 218), RGBToColor(118, 228, 244), RGBToColor(18, 56, 64),
-      RGBToColor(138, 234, 248), RGBToColor(14, 42, 48),
-      RGBToColor(138, 234, 248), RGBToColor(72, 214, 162), efSoroClinico, 0.10)
+      RGBToColor(76, 136, 148), RGBToColor(102, 164, 176), RGBToColor(20, 42, 48),
+      RGBToColor(130, 182, 192), RGBToColor(14, 28, 32),
+      RGBToColor(128, 176, 186), RGBToColor(78, 136, 108), efSoroClinico, 0.07)
   else if Key = 'colombiano' then
     Result := CriarTema('colombiano', 'Orichá & Caos', 'CAOS // ORICHÁ',
-      RGBToColor(240, 114, 36), RGBToColor(255, 148, 68), RGBToColor(78, 34, 10),
-      RGBToColor(255, 162, 86), RGBToColor(46, 20, 8),
-      RGBToColor(255, 148, 68), RGBToColor(232, 64, 48), efPenasCaos, 0.11)
+      RGBToColor(176, 84, 34), RGBToColor(204, 106, 52), RGBToColor(58, 26, 10),
+      RGBToColor(212, 124, 72), RGBToColor(34, 16, 10),
+      RGBToColor(204, 106, 52), RGBToColor(162, 34, 28), efPenasCaos, 0.08)
   else if Key = 'daisuke-satou' then
   begin
     if SameText(Cam, 'Ira') then
       Result := CriarTema('daisuke-satou', 'Caminho da Ira', 'SAMURAI // IRA',
-        RGBToColor(232, 28, 44), RGBToColor(255, 58, 72), RGBToColor(82, 10, 16),
-        RGBToColor(255, 92, 104), RGBToColor(48, 10, 14),
-        RGBToColor(232, 28, 44), RGBToColor(255, 84, 96), efPetalaSangue, 0.13)
+        RGBToColor(166, 22, 28), RGBToColor(196, 34, 42), RGBToColor(62, 10, 14),
+        RGBToColor(208, 68, 74), RGBToColor(34, 10, 12),
+        RGBToColor(166, 22, 28), RGBToColor(196, 48, 54), efPetalaSangue, 0.09)
     else
       Result := CriarTema('daisuke-satou', 'Caminho da Redenção', 'SAMURAI // REDENÇÃO',
-        RGBToColor(224, 142, 162), RGBToColor(246, 178, 196), RGBToColor(68, 36, 46),
-        RGBToColor(248, 192, 208), RGBToColor(38, 22, 28),
-        RGBToColor(246, 178, 196), RGBToColor(218, 224, 232), efPetalaSakura, 0.10);
+        RGBToColor(156, 98, 112), RGBToColor(182, 122, 136), RGBToColor(50, 28, 34),
+        RGBToColor(196, 144, 156), RGBToColor(28, 18, 22),
+        RGBToColor(182, 122, 136), RGBToColor(172, 176, 184), efPetalaSakura, 0.07);
   end
   else
     Result := ObterTemaPadraoEfugio;

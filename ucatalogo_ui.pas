@@ -115,26 +115,26 @@ type
 
 implementation
 
-function ColDarkBg: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
-function ColSidebar: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
-function ColCard: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
-function ColCardHdr: TColor; inline; begin Result := RGBToColor(30, 31, 36); end;
-function ColWell: TColor; inline; begin Result := RGBToColor(11, 12, 14); end;
-function ColHover: TColor; inline; begin Result := RGBToColor(39, 40, 46); end;
-function ColBorder: TColor; inline; begin Result := RGBToColor(46, 47, 54); end;
-function ColBorderHi: TColor; inline; begin Result := RGBToColor(78, 80, 88); end;
-function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
-function ColTxtMuted: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
-function ColTxtDim: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
-function ColCrimson: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
-function ColCrimsonBright: TColor; inline; begin Result := RGBToColor(242, 46, 58); end;
-function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
-function ColCrimsonText: TColor; inline; begin Result := RGBToColor(242, 82, 92); end;
-function ColSanBlue: TColor; inline; begin Result := RGBToColor(70, 152, 224); end;
-function ColBrass: TColor; inline; begin Result := RGBToColor(218, 28, 42); end;
-function ColBrassDark: TColor; inline; begin Result := RGBToColor(76, 12, 18); end;
-function ColGreen: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
-function ColAmber: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
+function ColDarkBg: TColor; inline; begin Result := RGBToColor(14, 15, 17); end;
+function ColSidebar: TColor; inline; begin Result := RGBToColor(19, 20, 23); end;
+function ColCard: TColor; inline; begin Result := RGBToColor(27, 29, 33); end;
+function ColCardHdr: TColor; inline; begin Result := RGBToColor(35, 37, 42); end;
+function ColWell: TColor; inline; begin Result := RGBToColor(13, 14, 16); end;
+function ColHover: TColor; inline; begin Result := RGBToColor(44, 47, 53); end;
+function ColBorder: TColor; inline; begin Result := RGBToColor(54, 57, 64); end;
+function ColBorderHi: TColor; inline; begin Result := RGBToColor(80, 84, 92); end;
+function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
+function ColTxtMuted: TColor; inline; begin Result := RGBToColor(144, 142, 146); end;
+function ColTxtDim: TColor; inline; begin Result := RGBToColor(96, 95, 100); end;
+function ColCrimson: TColor; inline; begin Result := RGBToColor(156, 20, 26); end;
+function ColCrimsonBright: TColor; inline; begin Result := RGBToColor(186, 28, 34); end;
+function ColCrimsonDark: TColor; inline; begin Result := RGBToColor(58, 11, 14); end;
+function ColCrimsonText: TColor; inline; begin Result := RGBToColor(198, 66, 70); end;
+function ColSanBlue: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
+function ColBrass: TColor; inline; begin Result := RGBToColor(156, 20, 26); end;
+function ColBrassDark: TColor; inline; begin Result := RGBToColor(58, 11, 14); end;
+function ColGreen: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
+function ColAmber: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
 
 function MixColorCat(C1, C2: TColor; T: Double): TColor;
 var

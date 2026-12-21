@@ -196,33 +196,33 @@ type
 
 implementation
 
-// Paleta padrão do jogador
-function ColDarkBgC: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
-function ColSidebarC: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
-function ColCardC: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
-function ColCardHdrC: TColor; inline; begin Result := RGBToColor(30, 31, 36); end;
-function ColWellC: TColor; inline; begin Result := RGBToColor(11, 12, 14); end;
-function ColHoverC: TColor; inline; begin Result := RGBToColor(39, 40, 46); end;
-function ColBorderC: TColor; inline; begin Result := RGBToColor(46, 47, 54); end;
-function ColBorderHiC: TColor; inline; begin Result := RGBToColor(78, 80, 88); end;
-function ColTxtPrimC: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
-function ColTxtMutC: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
-function ColTxtDimC: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
-function ColGreenC: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
-function ColAmberC: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
+// Paleta padrão do jogador (aço fosco)
+function ColDarkBgC: TColor; inline; begin Result := RGBToColor(14, 15, 17); end;
+function ColSidebarC: TColor; inline; begin Result := RGBToColor(19, 20, 23); end;
+function ColCardC: TColor; inline; begin Result := RGBToColor(27, 29, 33); end;
+function ColCardHdrC: TColor; inline; begin Result := RGBToColor(35, 37, 42); end;
+function ColWellC: TColor; inline; begin Result := RGBToColor(13, 14, 16); end;
+function ColHoverC: TColor; inline; begin Result := RGBToColor(44, 47, 53); end;
+function ColBorderC: TColor; inline; begin Result := RGBToColor(54, 57, 64); end;
+function ColBorderHiC: TColor; inline; begin Result := RGBToColor(80, 84, 92); end;
+function ColTxtPrimC: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
+function ColTxtMutC: TColor; inline; begin Result := RGBToColor(144, 142, 146); end;
+function ColTxtDimC: TColor; inline; begin Result := RGBToColor(96, 95, 100); end;
+function ColGreenC: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
+function ColAmberC: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
 
-// Paleta Efúgio Cruel (exclusiva do Painel do Mestre — obsidiana, aço e carmesim arterial)
-function ColMestreBg: TColor; inline; begin Result := RGBToColor(10, 9, 12); end;
-function ColMestreCard: TColor; inline; begin Result := RGBToColor(16, 15, 18); end;
-function ColMestreHdr: TColor; inline; begin Result := RGBToColor(30, 12, 16); end;
-function ColMestreWell: TColor; inline; begin Result := RGBToColor(8, 8, 10); end;
-function ColMestreCrimson: TColor; inline; begin Result := RGBToColor(218, 24, 38); end;
-function ColMestreCrimsonVivo: TColor; inline; begin Result := RGBToColor(248, 52, 66); end;
-function ColMestreCrimsonEscuro: TColor; inline; begin Result := RGBToColor(78, 12, 18); end;
-function ColMestreAco: TColor; inline; begin Result := RGBToColor(60, 62, 70); end;
-function ColMestreOsso: TColor; inline; begin Result := RGBToColor(238, 234, 228); end;
-function ColMestreSan: TColor; inline; begin Result := RGBToColor(142, 108, 218); end;
-function ColMestreCyan: TColor; inline; begin Result := RGBToColor(78, 214, 224); end;
+// Paleta Efúgio Cruel (exclusiva do Painel do Mestre — chapa de aço fosco e sangue arterial)
+function ColMestreBg: TColor; inline; begin Result := RGBToColor(14, 15, 17); end;
+function ColMestreCard: TColor; inline; begin Result := RGBToColor(25, 26, 30); end;
+function ColMestreHdr: TColor; inline; begin Result := RGBToColor(34, 24, 26); end;
+function ColMestreWell: TColor; inline; begin Result := RGBToColor(12, 13, 15); end;
+function ColMestreCrimson: TColor; inline; begin Result := RGBToColor(156, 20, 26); end;
+function ColMestreCrimsonVivo: TColor; inline; begin Result := RGBToColor(186, 28, 34); end;
+function ColMestreCrimsonEscuro: TColor; inline; begin Result := RGBToColor(58, 11, 14); end;
+function ColMestreAco: TColor; inline; begin Result := RGBToColor(64, 67, 74); end;
+function ColMestreOsso: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
+function ColMestreSan: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
+function ColMestreCyan: TColor; inline; begin Result := RGBToColor(148, 170, 182); end;
 
 { TPanelCloudOVS }
 
@@ -1701,18 +1701,19 @@ begin
   end;
 
   C := FPnlMestreBanner.Canvas;
-  C.Brush.Color := ColMestreWell;
+  C.Brush.Color := ColMestreCard;
   C.FillRect(0, 0, W, H);
-  // Subtle crimson wash on top header strip
-  C.Brush.Color := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.45);
+  // Subtle dark iron header strip
+  C.Brush.Color := ColMestreHdr;
   C.FillRect(1, 1, W - 1, 24);
-  // Stark top crimson line & left arterial stripe
-  C.Brush.Color := ColMestreCrimsonVivo;
-  C.FillRect(0, 0, W, 2);
+  // Matte steel top bevel & left coagulated blood stripe
+  C.Brush.Color := RGBToColor(54, 57, 64);
+  C.FillRect(1, 1, W - 1, 2);
+  C.Brush.Color := ColMestreCrimson;
   C.FillRect(0, 0, 4, H);
-  // Outer border
+  // Outer steel border
   C.Brush.Style := bsClear;
-  C.Pen.Color := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.45);
+  C.Pen.Color := ColMestreAco;
   C.Rectangle(0, 0, W, H);
 
   // Title & subtitle
@@ -1737,16 +1738,16 @@ begin
 
   C.Font.Height := -9;
   C.Font.Style := [fsBold];
-  C.Font.Color := ColMestreCrimsonVivo;
+  C.Font.Color := RGBToColor(198, 66, 70);
   C.TextRect(Classes.Rect(12, 26, Max(120, W - 208), 44), 12, 26, SubTxt, TS);
   C.Brush.Style := bsSolid;
 
   if W >= 400 then
   begin
     XBadge := W - 6;
-    DrawBadge(Format('ROL %d', [Length(FRolagensMesa)]), ColMestreCard, ColMestreAco, ColTxtMutC, 50);
-    DrawBadge(Format('CRÍT/ÓB %d', [Criticos + Mortos]), ColMestreCrimsonEscuro, ColMestreCrimsonVivo, ColMestreOsso, 72);
-    DrawBadge(Format('ATIVAS %d', [Ativos]), MisturarCorTema(ColMestreCard, ColGreenC, 0.16), ColGreenC, ColGreenC, 62);
+    DrawBadge(Format('ROL %d', [Length(FRolagensMesa)]), ColMestreWell, ColMestreAco, ColTxtMutC, 50);
+    DrawBadge(Format('CRÍT/ÓB %d', [Criticos + Mortos]), ColMestreCrimsonEscuro, ColMestreCrimson, ColMestreOsso, 72);
+    DrawBadge(Format('ATIVAS %d', [Ativos]), MisturarCorTema(ColMestreWell, ColGreenC, 0.14), ColMestreAco, ColGreenC, 62);
   end;
 end;
 
@@ -1827,15 +1828,15 @@ begin
 
     if EhMorto then
     begin
-      FillCol := RGBToColor(12, 11, 13);
+      FillCol := RGBToColor(16, 15, 17);
       StatusTxt := 'ÓBITO';
-      StatusCol := ColMestreCrimsonVivo;
-      StatusFill := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.70);
-      BarCol := ColMestreAco;
+      StatusCol := RGBToColor(198, 66, 70);
+      StatusFill := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.72);
+      BarCol := ColMestreCrimson;
     end
     else if EhCritico then
     begin
-      FillCol := MisturarCorTema(ColMestreCard, ColMestreCrimsonEscuro, 0.42);
+      FillCol := MisturarCorTema(ColMestreCard, ColMestreCrimsonEscuro, 0.48);
       StatusTxt := 'CRÍTICO';
       StatusCol := ColMestreOsso;
       StatusFill := ColMestreCrimson;
@@ -1843,27 +1844,29 @@ begin
     end
     else if EhInsano then
     begin
-      FillCol := MisturarCorTema(ColMestreCard, ColMestreSan, 0.14);
+      FillCol := MisturarCorTema(ColMestreCard, ColMestreSan, 0.16);
       StatusTxt := 'INSANO';
       StatusCol := ColMestreOsso;
-      StatusFill := MisturarCorTema(ColMestreWell, ColMestreSan, 0.55);
-      BarCol := ColMestreCrimson;
+      StatusFill := MisturarCorTema(ColMestreWell, ColMestreSan, 0.50);
+      BarCol := ColMestreSan;
     end
     else
     begin
       FillCol := ColMestreCard;
       StatusTxt := 'ATIVO';
       StatusCol := ColGreenC;
-      StatusFill := MisturarCorTema(ColMestreCard, ColGreenC, 0.16);
-      BarCol := ColMestreCrimson;
+      StatusFill := MisturarCorTema(ColMestreWell, ColGreenC, 0.14);
+      BarCol := ColMestreAco;
     end;
 
     if EhSel then
     begin
-      FillCol := MisturarCorTema(FillCol, ColMestreCrimsonEscuro, 0.35);
+      FillCol := MisturarCorTema(FillCol, ColMestreCrimsonEscuro, 0.30);
       BdrCol := ColMestreCrimsonVivo;
     end
-    else if EhHover or EhCritico then
+    else if EhHover then
+      BdrCol := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.55)
+    else if EhCritico then
       BdrCol := ColMestreCrimson
     else
       BdrCol := ColMestreAco;
@@ -2149,8 +2152,8 @@ begin
   begin
     BodyCol := ColMestreCard;
     HdrCol := ColMestreHdr;
-    Accent := ColMestreCrimsonVivo;
-    BdrCol := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.35);
+    Accent := ColMestreCrimson;
+    BdrCol := ColMestreAco;
     TitleCol := ColMestreOsso;
   end
   else
@@ -2160,7 +2163,7 @@ begin
     BdrCol := ColBorderC;
     TitleCol := ColTxtPrimC;
     case P.Tag of
-      1: Accent := FTema.CorAcentoVivo;
+      1: Accent := FTema.CorAcento;
       2: Accent := ColAmberC;
     else
       Accent := ColBorderHiC;
@@ -2172,6 +2175,10 @@ begin
   C.FillRect(0, 0, W, H);
   C.Brush.Color := HdrCol;
   C.FillRect(1, 1, W - 1, 26);
+  // Subtle 1px brushed steel top bevel
+  C.Pen.Color := RGBToColor(48, 51, 58);
+  C.MoveTo(1, 1);
+  C.LineTo(W - 1, 1);
   C.Brush.Color := Accent;
   C.FillRect(1, 1, 4, 26);
   C.Pen.Color := BdrCol;
@@ -2225,10 +2232,10 @@ begin
   else if Btn.Tag = 5 then
   begin
     if IsHover then
-      FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.62)
+      FillCol := RGBToColor(126, 22, 28)
     else
-      FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.38);
-    BdrCol := ColMestreCrimsonVivo;
+      FillCol := RGBToColor(96, 16, 20);
+    BdrCol := RGBToColor(156, 28, 34);
     TxtCol := ColMestreOsso;
   end
   else if (Btn.Tag >= 10) and (Btn.Tag <= 13) then
@@ -2236,7 +2243,7 @@ begin
     if IsFilterAtivo then
     begin
       FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.35);
-      BdrCol := ColMestreCrimsonVivo;
+      BdrCol := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.65);
       TxtCol := ColMestreOsso;
     end
     else
@@ -2249,19 +2256,19 @@ begin
   else if (Btn.Tag = 1) or IsAtivo then
   begin
     if IsHover then
-      FillCol := MisturarCorTema(FTema.CorAcentoEscuro, FTema.CorAcento, 0.45)
+      FillCol := MisturarCorTema(FTema.CorAcentoEscuro, FTema.CorAcento, 0.40)
     else
-      FillCol := MisturarCorTema(FTema.CorAcentoEscuro, FTema.CorAcento, 0.25);
-    BdrCol := FTema.CorAcentoVivo;
+      FillCol := MisturarCorTema(FTema.CorAcentoEscuro, FTema.CorAcento, 0.22);
+    BdrCol := MisturarCorTema(ColMestreAco, FTema.CorAcento, 0.45);
     TxtCol := ColTxtPrimC;
   end
   else if Btn.Tag = 3 then
   begin
     if IsHover then
-      FillCol := MisturarCorTema(ColCardHdrC, ColGreenC, 0.30)
+      FillCol := MisturarCorTema(ColCardHdrC, ColGreenC, 0.28)
     else
-      FillCol := MisturarCorTema(ColCardHdrC, ColGreenC, 0.16);
-    BdrCol := ColGreenC;
+      FillCol := MisturarCorTema(ColCardHdrC, ColGreenC, 0.14);
+    BdrCol := MisturarCorTema(ColMestreAco, ColGreenC, 0.45);
     TxtCol := ColTxtPrimC;
   end
   else
@@ -2275,6 +2282,12 @@ begin
   C.Brush.Color := FillCol;
   C.Pen.Color := BdrCol;
   C.Rectangle(0, 0, Btn.Width, Btn.Height);
+  if Btn.Enabled then
+  begin
+    C.Pen.Color := MisturarCorTema(FillCol, ColMestreOsso, 0.10);
+    C.MoveTo(2, 1);
+    C.LineTo(Btn.Width - 2, 1);
+  end;
   C.Brush.Style := bsClear;
   C.Font.Name := 'Segoe UI';
   if (Btn.Tag >= 10) and (Btn.Tag <= 13) then

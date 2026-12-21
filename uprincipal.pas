@@ -535,10 +535,10 @@ var
   GColHover: TColor = $002E2827;
   GColBorder: TColor = $00362F2E;
   GColBorderHi: TColor = $0058504E;
-  GColCrimson: TColor = $002A1CDA;
-  GColCrimsonBright: TColor = $003A2EF2;
-  GColCrimsonDark: TColor = $00120C4C;
-  GColCrimsonText: TColor = $005C52F2;
+  GColCrimson: TColor = $001A149C;
+  GColCrimsonBright: TColor = $00221CBA;
+  GColCrimsonDark: TColor = $000E0B3A;
+  GColCrimsonText: TColor = $004642C6;
 
 function ColDarkBg: TColor; inline; begin Result := GColDarkBg; end;
 function ColSidebar: TColor; inline; begin Result := GColSidebar; end;
@@ -548,21 +548,21 @@ function ColWell: TColor; inline; begin Result := GColWell; end;
 function ColHover: TColor; inline; begin Result := GColHover; end;
 function ColBorder: TColor; inline; begin Result := GColBorder; end;
 function ColBorderHi: TColor; inline; begin Result := GColBorderHi; end;
-function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(235, 232, 226); end;
-function ColTxtMuted: TColor; inline; begin Result := RGBToColor(152, 150, 156); end;
-function ColTxtDim: TColor; inline; begin Result := RGBToColor(100, 99, 106); end;
+function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
+function ColTxtMuted: TColor; inline; begin Result := RGBToColor(144, 142, 146); end;
+function ColTxtDim: TColor; inline; begin Result := RGBToColor(96, 95, 100); end;
 function ColCrimson: TColor; inline; begin Result := GColCrimson; end;
 function ColCrimsonBright: TColor; inline; begin Result := GColCrimsonBright; end;
 function ColCrimsonDark: TColor; inline; begin Result := GColCrimsonDark; end;
 function ColCrimsonText: TColor; inline; begin Result := GColCrimsonText; end;
-function ColSanBlue: TColor; inline; begin Result := RGBToColor(70, 152, 224); end;
-function ColSanDark: TColor; inline; begin Result := RGBToColor(20, 48, 76); end;
+function ColSanBlue: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
+function ColSanDark: TColor; inline; begin Result := RGBToColor(24, 34, 44); end;
 function ColBrass: TColor; inline; begin Result := GColCrimson; end;
 function ColBrassDark: TColor; inline; begin Result := GColCrimsonDark; end;
-function ColGreen: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
-function ColGreenDark: TColor; inline; begin Result := RGBToColor(20, 62, 38); end;
-function ColCyan: TColor; inline; begin Result := RGBToColor(92, 182, 236); end;
-function ColAmber: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
+function ColGreen: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
+function ColGreenDark: TColor; inline; begin Result := RGBToColor(24, 40, 28); end;
+function ColCyan: TColor; inline; begin Result := RGBToColor(148, 170, 182); end;
+function ColAmber: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
 
 function MixColor(C1, C2: TColor; T: Double): TColor;
 var
@@ -583,14 +583,14 @@ var
   F: Double;
 begin
   F := EnsureRange(ATema.IntensidadeFundo, 0.0, 0.45);
-  GColDarkBg := MixColor(RGBToColor(10, 11, 13), ATema.CorFundoTinta, F);
-  GColSidebar := MixColor(RGBToColor(15, 16, 19), ATema.CorFundoTinta, F * 0.85);
-  GColCard := MixColor(RGBToColor(22, 23, 27), ATema.CorFundoTinta, F * 0.70);
-  GColCardHdr := MixColor(RGBToColor(30, 31, 36), ATema.CorFundoTinta, F * 0.65);
-  GColWell := MixColor(RGBToColor(11, 12, 14), ATema.CorFundoTinta, F * 0.75);
-  GColHover := MixColor(RGBToColor(39, 40, 46), ATema.CorFundoTinta, F * 0.55);
-  GColBorder := MixColor(RGBToColor(46, 47, 54), ATema.CorAcentoEscuro, 0.25);
-  GColBorderHi := MixColor(RGBToColor(78, 80, 88), ATema.CorAcento, 0.22);
+  GColDarkBg := MixColor(RGBToColor(14, 15, 17), ATema.CorFundoTinta, F);
+  GColSidebar := MixColor(RGBToColor(19, 20, 23), ATema.CorFundoTinta, F * 0.80);
+  GColCard := MixColor(RGBToColor(27, 29, 33), ATema.CorFundoTinta, F * 0.60);
+  GColCardHdr := MixColor(RGBToColor(35, 37, 42), ATema.CorFundoTinta, F * 0.55);
+  GColWell := MixColor(RGBToColor(13, 14, 16), ATema.CorFundoTinta, F * 0.65);
+  GColHover := MixColor(RGBToColor(44, 47, 53), ATema.CorFundoTinta, F * 0.45);
+  GColBorder := MixColor(RGBToColor(54, 57, 64), ATema.CorAcentoEscuro, 0.18);
+  GColBorderHi := MixColor(RGBToColor(80, 84, 92), ATema.CorAcento, 0.14);
   GColCrimson := ATema.CorAcento;
   GColCrimsonBright := ATema.CorAcentoVivo;
   GColCrimsonDark := ATema.CorAcentoEscuro;
@@ -3624,7 +3624,7 @@ begin
     2: Accent := ColCrimson;
     3: Accent := ColGreen;
     4: Accent := ColSanBlue;
-    5: Accent := RGBToColor(186, 82, 134);
+    5: Accent := RGBToColor(126, 46, 58);
   else
     Accent := ColBorderHi;
   end;
@@ -3646,10 +3646,12 @@ begin
     if IsPressed then
       BaseFill := MixColor(BaseFill, ColDarkBg, 0.35)
     else if IsHover then
-      BaseFill := MixColor(BaseFill, Accent, 0.28);
+      BaseFill := MixColor(BaseFill, Accent, 0.24);
 
-    if IsHover or ((Btn.Tag >= 1) and (Btn.Tag <= 5)) then
-      BdrCol := MixColor(ColBorderHi, Accent, 0.65)
+    if IsHover then
+      BdrCol := MixColor(ColBorderHi, Accent, 0.48)
+    else if (Btn.Tag >= 1) and (Btn.Tag <= 5) then
+      BdrCol := MixColor(ColBorderHi, Accent, 0.28)
     else
       BdrCol := ColBorderHi;
 
