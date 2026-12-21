@@ -1915,8 +1915,10 @@ var
   Tpl: TPersonagemTemplate;
   i, Sep, TabReq, WReq, HReq, VagaX, VagaY, QtdBal: Integer;
   Arg, Val, MsgBal: string;
+  DemoMestre: Boolean;
 begin
   Randomize;
+  DemoMestre := False;
   DeslocamentoX := 0;
   FSincronizandoUI := False;
   ItemSelecionado := nil;
@@ -2076,8 +2078,13 @@ begin
     else if Pos('--demo-char=', Arg) = 1 then
       FModoDemoChar := Trim(Copy(Arg, 13, 80))
     else if Pos('--demo-path=', Arg) = 1 then
-      FModoDemoCaminho := Trim(Copy(Arg, 13, 80));
+      FModoDemoCaminho := Trim(Copy(Arg, 13, 80))
+    else if Arg = '--demo-mestre' then
+      DemoMestre := True;
   end;
+
+  if DemoMestre and Assigned(FPainelCloud) then
+    FPainelCloud.CarregarDemoMestre;
 
   if FModoDemoChar <> '' then
   begin
@@ -2596,6 +2603,8 @@ begin
       FModoDevAtivo := False;
       if Assigned(FPainelCatalogo) then
         FPainelCatalogo.DefinirModoDev(False);
+      if Assigned(FPainelCloud) then
+        FPainelCloud.DefinirModoDev(False);
       if Assigned(FBtnSalvarBaseDev) then
         FBtnSalvarBaseDev.Visible := False;
       if pnlRolagem <> nil then
@@ -2612,6 +2621,8 @@ begin
       FModoDevAtivo := True;
       if Assigned(FPainelCatalogo) then
         FPainelCatalogo.DefinirModoDev(True);
+      if Assigned(FPainelCloud) then
+        FPainelCloud.DefinirModoDev(True);
       if Assigned(FBtnSalvarBaseDev) then
         FBtnSalvarBaseDev.Visible := True;
       if pnlRolagem <> nil then
@@ -2620,6 +2631,7 @@ begin
         pbVital.Invalidate;
       ShowMessage('Modo Dev ATIVADO!' + LineEnding +
         'Troca livre de personagens e campos ocultos liberados na aba 05  CATÁLOGO,' + LineEnding +
+        'prévia do Painel do Mestre liberada na aba CLOUD,' + LineEnding +
         'e botão "Salvar Base [DEV]" habilitado na barra de perícias.');
     end
     else if Trim(Senha) <> '' then

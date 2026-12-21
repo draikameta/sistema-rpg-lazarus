@@ -46,6 +46,7 @@ type
     SanidadeMax: Integer;
     UsaSanidade: Boolean;
     Rublos: Integer;
+    Condicoes: string;
     RetratoAsset: string;
     RetratoEstado: string;
     RetratoBase64: string;
@@ -454,6 +455,8 @@ end;
 function DecodificarFichaResumoFirestore(DocObj: TJSONObject; out Resumo: TCloudFichaResumo): Boolean;
 var
   Fields: TJSONObject;
+  Conds: TStringList;
+  i: Integer;
 begin
   Result := False;
   FillChar(Resumo, SizeOf(Resumo), 0);
@@ -471,6 +474,22 @@ begin
   Resumo.SanidadeMax := Integer(LerFsInt(Fields, 'sanidadeMax', 0));
   Resumo.UsaSanidade := LerFsBool(Fields, 'usaSanidade', True);
   Resumo.Rublos := Integer(LerFsInt(Fields, 'rublos', 0));
+  Resumo.Condicoes := '';
+  Conds := TStringList.Create;
+  try
+    LerFsStrArray(Fields, 'condicoes', Conds);
+    for i := 0 to Conds.Count - 1 do
+    begin
+      if Trim(Conds[i]) <> '' then
+      begin
+        if Resumo.Condicoes <> '' then
+          Resumo.Condicoes := Resumo.Condicoes + ', ';
+        Resumo.Condicoes := Resumo.Condicoes + Trim(Conds[i]);
+      end;
+    end;
+  finally
+    Conds.Free;
+  end;
   Resumo.RetratoAsset := LerFsStr(Fields, 'retratoAsset');
   Resumo.RetratoEstado := LerFsStr(Fields, 'retratoEstado');
   Resumo.RetratoBase64 := LerFsStr(Fields, 'retratoBase64');

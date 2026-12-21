@@ -866,6 +866,23 @@ begin
     C.Free;
   end;
 
+  JData := GetJSON(
+    '{"name":"projects/p/databases/d/documents/mesas/m1/fichas/u1",' +
+    '"fields":{"mesaId":{"stringValue":"m1"},"ownerId":{"stringValue":"u1"},' +
+    '"personagemId":{"stringValue":"alan-batista"},"nome":{"stringValue":"Alan"},' +
+    '"jogador":{"stringValue":"Renan"},"vidaAtual":{"integerValue":"4"},' +
+    '"vidaMax":{"integerValue":"16"},"sanidadeAtual":{"integerValue":"10"},' +
+    '"sanidadeMax":{"integerValue":"28"},"usaSanidade":{"booleanValue":true},' +
+    '"rublos":{"integerValue":"90"},' +
+    '"condicoes":{"arrayValue":{"values":[{"stringValue":"Sangrando"},{"stringValue":"Aflito"}]}}}}');
+  try
+    AssertTrue(DecodificarFichaResumoFirestore(TJSONObject(JData), Resumo),
+      'DecodificarFichaResumoFirestore decodifica ficha com condicoes');
+    AssertEqStr('Sangrando, Aflito', Resumo.Condicoes, 'Condicoes decodificadas e unidas com virgula');
+  finally
+    JData.Free;
+  end;
+
   JCod := GetJSON(
     '{"name":"projects/p/databases/d/documents/mesas/m1/codigos_itens/OVS-TEST-9999",' +
     '"updateTime":"2026-12-18T18:00:00Z",' +

@@ -25,7 +25,17 @@ type
     FAtualizandoLayout: Boolean;
     FCaminhosRetratos: TStringList;
     FFichasMesa: TCloudFichaArray;
+    FRolagensMesa: TCloudRolagemArray;
+    FFiltroFeed: Integer;
+    FScrollFeedIdx: Integer;
+    FSelectedFichaIdx: Integer;
+    FHoverFichaIdx: Integer;
+    FCardRects: array of TRect;
     FCaminhoImportadoMestre: string;
+    FModoDev: Boolean;
+    FModoDemoMestre: Boolean;
+    FBufMonitor: TBitmap;
+    FBufFeed: TBitmap;
 
     FOnCobaiaAtualizada: TNotifyEvent;
     FOnConexaoMudou: TNotifyEvent;
@@ -60,17 +70,23 @@ type
     FLbStatusFicha: TLabel;
     FLbSyncFeedback: TLabel;
 
-    // Esquerda: Feed Rolagens
+    // Esquerda: Feed Rolagens (custom painted + filtros)
     FPnlCardFeed: TPanel;
-    FMmFeedRolagens: TMemo;
+    FBtnFeedTodos: TSpeedButton;
+    FBtnFeedExtremo: TSpeedButton;
+    FBtnFeedBom: TSpeedButton;
+    FBtnFeedFracasso: TSpeedButton;
+    FPbFeedRolagens: TPaintBox;
 
     // Direita: Aviso Jogador
     FPnlJogadorTrava: TPanel;
     FLbTravaTitulo: TLabel;
     FLbTravaMsg: TLabel;
+    FBtnPreviewMestreDev: TSpeedButton;
 
-    // Direita: Painel do Mestre
+    // Direita: Painel do Mestre (Efúgio Cruel)
     FPnlMestreCard: TPanel;
+    FPnlMestreBanner: TPanel;
     FPnlMestreConvite: TPanel;
     FLbConvite: TLabel;
     FPnlWrapConvite: TPanel;
@@ -79,7 +95,8 @@ type
     FLbConviteStatus: TLabel;
 
     FPnlMestreCobaias: TPanel;
-    FLbListaCobaias: TListBox;
+    FPbMonitorCobaias: TPaintBox;
+    FLbAlvoSelecionado: TLabel;
     FLbRetratoMestre: TLabel;
     FCbRetratoMestre: TComboBox;
     FBtnImportarRetratoMestre: TSpeedButton;
@@ -87,6 +104,8 @@ type
     FPnlWrapEstadoMestre: TPanel;
     FEdEstadoMestre: TEdit;
     FBtnPushPortrait: TSpeedButton;
+    FBtnAtualizarMonitor: TSpeedButton;
+    FBtnMarcarObito: TSpeedButton;
     FLbPortraitMestreStatus: TLabel;
 
     FPnlMestreCodigo: TPanel;
@@ -112,14 +131,31 @@ type
       Cor: TColor; Negrito: Boolean = False; AlturaFonte: Integer = -11): TLabel;
     function CriarCard(AParent: TWinControl; const Titulo: string; TagAccent: Integer): TPanel;
     procedure CarregarListaRetratosMestre;
+    function CobaiaEstaMorta(const F: TCloudFichaResumo): Boolean;
+    function CobaiaEstaCritica(const F: TCloudFichaResumo): Boolean;
+    function CobaiaEstaInsana(const F: TCloudFichaResumo): Boolean;
+    procedure AtualizarLabelAlvoSelecionado;
+    function ContarRolagensFiltradas: Integer;
+    function RolagemPassaFiltro(const R: TCloudRolagemItem): Boolean;
+    function HitTestMonitor(X, Y: Integer): Integer;
 
     procedure PnlTopoPaint(Sender: TObject);
     procedure PbStatusPaint(Sender: TObject);
     procedure CardPaint(Sender: TObject);
     procedure WrapperPaint(Sender: TObject);
     procedure BotaoPaint(Sender: TObject);
+    procedure MestreBannerPaint(Sender: TObject);
+    procedure PbMonitorCobaiasPaint(Sender: TObject);
+    procedure PbFeedRolagensPaint(Sender: TObject);
     procedure ComboDarkDrawItem(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
+
+    procedure PbMonitorMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure PbMonitorMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure PbMonitorMouseLeave(Sender: TObject);
+    procedure PbFeedMouseWheel(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 
     procedure BtnGoogleClick(Sender: TObject);
     procedure BtnConectarClick(Sender: TObject);
@@ -128,9 +164,12 @@ type
     procedure BtnResgatarCodigoClick(Sender: TObject);
     procedure BtnEnviarFichaClick(Sender: TObject);
     procedure BtnBuscarPortraitClick(Sender: TObject);
+    procedure BtnFiltroFeedClick(Sender: TObject);
+    procedure BtnPreviewMestreDevClick(Sender: TObject);
     procedure BtnConvidarClick(Sender: TObject);
     procedure BtnImportarRetratoMestreClick(Sender: TObject);
     procedure BtnPushPortraitClick(Sender: TObject);
+    procedure BtnMarcarObitoClick(Sender: TObject);
     procedure BtnGerarCodigoClick(Sender: TObject);
 
     procedure AtualizarEstadosBotoes;
@@ -145,6 +184,8 @@ type
       ACatalogo: TGerenciadorCatalogoMesa);
     procedure AtualizarReferenciaCobaia(ACobaia: TCobaia);
     procedure AplicarTema(const ATema: TTemaPersonagemOVS);
+    procedure DefinirModoDev(Ativo: Boolean);
+    procedure CarregarDemoMestre;
     procedure ProcessarTickLogin;
     procedure ExecutarSincronizacaoCompleta(Silencioso: Boolean = True);
 
@@ -155,6 +196,7 @@ type
 
 implementation
 
+// Paleta padrão do jogador
 function ColDarkBgC: TColor; inline; begin Result := RGBToColor(10, 11, 13); end;
 function ColSidebarC: TColor; inline; begin Result := RGBToColor(15, 16, 19); end;
 function ColCardC: TColor; inline; begin Result := RGBToColor(22, 23, 27); end;
@@ -169,6 +211,19 @@ function ColTxtDimC: TColor; inline; begin Result := RGBToColor(100, 99, 106); e
 function ColGreenC: TColor; inline; begin Result := RGBToColor(68, 184, 120); end;
 function ColAmberC: TColor; inline; begin Result := RGBToColor(214, 146, 56); end;
 
+// Paleta Efúgio Cruel (exclusiva do Painel do Mestre — obsidiana, aço e carmesim arterial)
+function ColMestreBg: TColor; inline; begin Result := RGBToColor(10, 9, 12); end;
+function ColMestreCard: TColor; inline; begin Result := RGBToColor(16, 15, 18); end;
+function ColMestreHdr: TColor; inline; begin Result := RGBToColor(30, 12, 16); end;
+function ColMestreWell: TColor; inline; begin Result := RGBToColor(8, 8, 10); end;
+function ColMestreCrimson: TColor; inline; begin Result := RGBToColor(218, 24, 38); end;
+function ColMestreCrimsonVivo: TColor; inline; begin Result := RGBToColor(248, 52, 66); end;
+function ColMestreCrimsonEscuro: TColor; inline; begin Result := RGBToColor(78, 12, 18); end;
+function ColMestreAco: TColor; inline; begin Result := RGBToColor(60, 62, 70); end;
+function ColMestreOsso: TColor; inline; begin Result := RGBToColor(238, 234, 228); end;
+function ColMestreSan: TColor; inline; begin Result := RGBToColor(142, 108, 218); end;
+function ColMestreCyan: TColor; inline; begin Result := RGBToColor(78, 214, 224); end;
+
 { TPanelCloudOVS }
 
 procedure TPanelCloudOVS.AbrirNavegadorProc(const Url: string);
@@ -182,7 +237,7 @@ begin
   Result := TPanel.Create(Self);
   Result.Parent := AParent;
   Result.BevelOuter := bvNone;
-  Result.Color := ColWellC;
+  Result.Color := ColMestreWell;
   Result.Caption := '';
   Result.Height := 24;
   Result.OnPaint := @WrapperPaint;
@@ -190,10 +245,10 @@ begin
   Ed := TEdit.Create(Self);
   Ed.Parent := Result;
   Ed.BorderStyle := bsNone;
-  Ed.Color := ColWellC;
+  Ed.Color := ColMestreWell;
   Ed.Font.Name := 'Segoe UI';
   Ed.Font.Height := -11;
-  Ed.Font.Color := ColTxtPrimC;
+  Ed.Font.Color := ColMestreOsso;
   Ed.Text := '';
   Ed.TextHint := Placeholder;
   Ed.ReadOnly := ReadOnlyFlag;
@@ -225,11 +280,107 @@ begin
   Result := TPanel.Create(Self);
   Result.Parent := AParent;
   Result.BevelOuter := bvNone;
-  Result.Color := ColCardC;
+  if TagAccent = 5 then
+    Result.Color := ColMestreCard
+  else
+    Result.Color := ColCardC;
   Result.Caption := Titulo;
   Result.Tag := TagAccent;
   Result.DoubleBuffered := True;
   Result.OnPaint := @CardPaint;
+end;
+
+function TPanelCloudOVS.CobaiaEstaMorta(const F: TCloudFichaResumo): Boolean;
+var
+  Esc: TEscolhaMesa;
+begin
+  Result := F.VidaAtual <= 0;
+  if (not Result) and (FCatalogo <> nil) and (Trim(F.PersonagemId) <> '') then
+  begin
+    Esc := FCatalogo.ObterEscolha(F.PersonagemId);
+    if (Esc <> nil) and (Esc.Status = emMorto) then
+      Result := True;
+  end;
+end;
+
+function TPanelCloudOVS.CobaiaEstaCritica(const F: TCloudFichaResumo): Boolean;
+begin
+  Result := (not CobaiaEstaMorta(F)) and (F.VidaMax > 0) and (F.VidaAtual * 100 <= F.VidaMax * 30);
+end;
+
+function TPanelCloudOVS.CobaiaEstaInsana(const F: TCloudFichaResumo): Boolean;
+begin
+  Result := (not CobaiaEstaMorta(F)) and F.UsaSanidade and (F.SanidadeMax > 0) and
+    (F.SanidadeAtual * 100 <= F.SanidadeMax * 25);
+end;
+
+procedure TPanelCloudOVS.AtualizarLabelAlvoSelecionado;
+var
+  F: TCloudFichaResumo;
+  CondTxt, SanTxt: string;
+begin
+  if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
+  begin
+    FLbAlvoSelecionado.Font.Color := ColTxtDimC;
+    FLbAlvoSelecionado.Caption := 'ALVO: nenhuma cobaia selecionada — clique em um card acima.';
+    Exit;
+  end;
+
+  F := FFichasMesa[FSelectedFichaIdx];
+  if F.UsaSanidade then
+    SanTxt := Format('PS %d/%d', [F.SanidadeAtual, F.SanidadeMax])
+  else
+    SanTxt := 'PS ???';
+  CondTxt := Trim(F.Condicoes);
+  if CondTxt = '' then CondTxt := Trim(F.RetratoEstado);
+  if CondTxt = '' then CondTxt := 'Estável';
+
+  if CobaiaEstaMorta(F) then
+    FLbAlvoSelecionado.Font.Color := ColMestreCrimsonVivo
+  else if CobaiaEstaCritica(F) then
+    FLbAlvoSelecionado.Font.Color := ColMestreCrimsonVivo
+  else
+    FLbAlvoSelecionado.Font.Color := ColMestreOsso;
+
+  FLbAlvoSelecionado.Caption := Format('ALVO: %s (%s)  •  PV %d/%d  •  %s  •  %s',
+    [F.Nome, F.Jogador, F.VidaAtual, F.VidaMax, SanTxt, CondTxt]);
+end;
+
+function TPanelCloudOVS.RolagemPassaFiltro(const R: TCloudRolagemItem): Boolean;
+var
+  Up: string;
+begin
+  if FFiltroFeed = 0 then Exit(True);
+  Up := UpperCase(R.Resultado);
+  case FFiltroFeed of
+    1: Result := Pos('EXTREMO', Up) > 0;
+    2: Result := Pos('BOM', Up) > 0;
+    3: Result := (Pos('FRACASSO', Up) > 0) or (Pos('DESASTRE', Up) > 0) or (Pos('FALHA', Up) > 0);
+  else
+    Result := True;
+  end;
+end;
+
+function TPanelCloudOVS.ContarRolagensFiltradas: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to High(FRolagensMesa) do
+    if RolagemPassaFiltro(FRolagensMesa[i]) then
+      Inc(Result);
+end;
+
+function TPanelCloudOVS.HitTestMonitor(X, Y: Integer): Integer;
+var
+  i: Integer;
+  Pt: TPoint;
+begin
+  Result := -1;
+  Pt := Point(X, Y);
+  for i := 0 to High(FCardRects) do
+    if PtInRect(FCardRects[i], Pt) then
+      Exit(i);
 end;
 
 constructor TPanelCloudOVS.Create(AOwner: TComponent);
@@ -242,10 +393,18 @@ begin
 
   FTema := ObterTemaPadraoEfugio;
   FCaminhosRetratos := TStringList.Create;
+  FBufMonitor := TBitmap.Create;
+  FBufFeed := TBitmap.Create;
   FAutoSync := False;
   FLoginEmAndamento := False;
   FUltimoSyncTxt := '--';
   FCaminhoImportadoMestre := '';
+  FModoDev := False;
+  FModoDemoMestre := False;
+  FFiltroFeed := 0;
+  FScrollFeedIdx := 0;
+  FSelectedFichaIdx := -1;
+  FHoverFichaIdx := -1;
 
   // Barra superior Cloud
   FPnlTopo := TPanel.Create(Self);
@@ -369,64 +528,116 @@ begin
   FLbSyncFeedback := CriarLabelFixo(FPnlCardSync, 'Offline — ficha local ativa.', ColTxtMutC, False, -10);
 
   FPnlCardFeed := CriarCard(FPnlColEsq, 'FEED DE ROLAGENS DA MESA', 0);
-  FMmFeedRolagens := TMemo.Create(Self);
-  FMmFeedRolagens.Parent := FPnlCardFeed;
-  FMmFeedRolagens.ReadOnly := True;
-  FMmFeedRolagens.ScrollBars := ssVertical;
-  FMmFeedRolagens.BorderStyle := bsNone;
-  FMmFeedRolagens.Color := ColWellC;
-  FMmFeedRolagens.Font.Name := 'Consolas';
-  FMmFeedRolagens.Font.Height := -11;
-  FMmFeedRolagens.Font.Color := ColTxtPrimC;
-  FMmFeedRolagens.Lines.Text := 'Aguardando conexão com a mesa para listar rolagens em tempo real...';
+  FBtnFeedTodos := TSpeedButton.Create(Self);
+  FBtnFeedTodos.Parent := FPnlCardFeed;
+  FBtnFeedTodos.Tag := 10;
+  FBtnFeedTodos.Caption := 'TODOS';
+  FBtnFeedTodos.Cursor := crHandPoint;
+  FBtnFeedTodos.Flat := True;
+  FBtnFeedTodos.OnPaint := @BotaoPaint;
+  FBtnFeedTodos.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedExtremo := TSpeedButton.Create(Self);
+  FBtnFeedExtremo.Parent := FPnlCardFeed;
+  FBtnFeedExtremo.Tag := 11;
+  FBtnFeedExtremo.Caption := 'EXTREMO';
+  FBtnFeedExtremo.Cursor := crHandPoint;
+  FBtnFeedExtremo.Flat := True;
+  FBtnFeedExtremo.OnPaint := @BotaoPaint;
+  FBtnFeedExtremo.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedBom := TSpeedButton.Create(Self);
+  FBtnFeedBom.Parent := FPnlCardFeed;
+  FBtnFeedBom.Tag := 12;
+  FBtnFeedBom.Caption := 'BOM';
+  FBtnFeedBom.Cursor := crHandPoint;
+  FBtnFeedBom.Flat := True;
+  FBtnFeedBom.OnPaint := @BotaoPaint;
+  FBtnFeedBom.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedFracasso := TSpeedButton.Create(Self);
+  FBtnFeedFracasso.Parent := FPnlCardFeed;
+  FBtnFeedFracasso.Tag := 13;
+  FBtnFeedFracasso.Caption := 'FRACASSO';
+  FBtnFeedFracasso.Cursor := crHandPoint;
+  FBtnFeedFracasso.Flat := True;
+  FBtnFeedFracasso.OnPaint := @BotaoPaint;
+  FBtnFeedFracasso.OnClick := @BtnFiltroFeedClick;
+
+  FPbFeedRolagens := TPaintBox.Create(Self);
+  FPbFeedRolagens.Parent := FPnlCardFeed;
+  FPbFeedRolagens.OnPaint := @PbFeedRolagensPaint;
+  FPbFeedRolagens.OnMouseWheel := @PbFeedMouseWheel;
 
   // --- Coluna Direita (Aviso restrito ao Jogador) ---
-  FPnlJogadorTrava := CriarCard(FPnlColDir, 'PAINEL DO MESTRE (ACESSO RESTRITO)', 1);
-  FLbTravaTitulo := CriarLabelFixo(FPnlJogadorTrava, 'ACESSO EXCLUSIVO DO MESTRE', ColTxtPrimC, True, -13);
+  FPnlJogadorTrava := CriarCard(FPnlColDir, 'PAINEL DO MESTRE (ACESSO RESTRITO)', 5);
+  FLbTravaTitulo := CriarLabelFixo(FPnlJogadorTrava, 'ACESSO EXCLUSIVO DO MESTRE', ColMestreOsso, True, -13);
   FLbTravaMsg := CriarLabelFixo(FPnlJogadorTrava,
     'Painel restrito ao Mestre da mesa — jogadores não possuem acesso a controles administrativos ou segredos.' +
     LineEnding + LineEnding +
-    'Para monitorar cobaias, enviar alterações ao vivo de portrait ou gerar códigos únicos anti-duplicação, conecte-se como Mestre proprietário da mesa.',
+    'Para monitorar cobaias, declarar óbitos, enviar alterações ao vivo de portrait ou gerar códigos únicos anti-duplicação, conecte-se como Mestre proprietário da mesa.',
     ColTxtMutC, False, -11);
   FLbTravaMsg.WordWrap := True;
 
-  // --- Coluna Direita (Painel do Mestre) ---
+  FBtnPreviewMestreDev := TSpeedButton.Create(Self);
+  FBtnPreviewMestreDev.Parent := FPnlJogadorTrava;
+  FBtnPreviewMestreDev.Tag := 5;
+  FBtnPreviewMestreDev.Caption := 'PRÉVIA PAINEL DO MESTRE [DEV]';
+  FBtnPreviewMestreDev.Cursor := crHandPoint;
+  FBtnPreviewMestreDev.Flat := True;
+  FBtnPreviewMestreDev.Visible := False;
+  FBtnPreviewMestreDev.OnPaint := @BotaoPaint;
+  FBtnPreviewMestreDev.OnClick := @BtnPreviewMestreDevClick;
+
+  // --- Coluna Direita (Painel do Mestre — Efúgio Cruel) ---
   FPnlMestreCard := TPanel.Create(Self);
   FPnlMestreCard.Parent := FPnlColDir;
   FPnlMestreCard.BevelOuter := bvNone;
-  FPnlMestreCard.Color := ColDarkBgC;
+  FPnlMestreCard.Color := ColMestreBg;
   FPnlMestreCard.Caption := '';
   FPnlMestreCard.Visible := False;
 
-  FPnlMestreConvite := CriarCard(FPnlMestreCard, 'MESTRE // CONVIDAR JOGADOR', 1);
+  FPnlMestreBanner := TPanel.Create(Self);
+  FPnlMestreBanner.Parent := FPnlMestreCard;
+  FPnlMestreBanner.BevelOuter := bvNone;
+  FPnlMestreBanner.Color := ColMestreWell;
+  FPnlMestreBanner.Caption := '';
+  FPnlMestreBanner.DoubleBuffered := True;
+  FPnlMestreBanner.OnPaint := @MestreBannerPaint;
+
+  FPnlMestreConvite := CriarCard(FPnlMestreCard, 'MESTRE // CONVIDAR JOGADOR', 5);
   FLbConvite := CriarLabelFixo(FPnlMestreConvite, 'E-mail Google:', ColTxtMutC, True, -10);
   FPnlWrapConvite := CriarWrapperEdit(FPnlMestreConvite, FEdConviteEmail, 'jogador@gmail.com');
   FBtnConvidar := TSpeedButton.Create(Self);
   FBtnConvidar.Parent := FPnlMestreConvite;
-  FBtnConvidar.Tag := 0;
-  FBtnConvidar.Caption := 'Convidar';
+  FBtnConvidar.Tag := 5;
+  FBtnConvidar.Caption := 'CONVIDAR';
   FBtnConvidar.Cursor := crHandPoint;
   FBtnConvidar.Flat := True;
   FBtnConvidar.OnPaint := @BotaoPaint;
   FBtnConvidar.OnClick := @BtnConvidarClick;
-  FLbConviteStatus := CriarLabelFixo(FPnlMestreConvite, 'Convide o e-mail Google de cada jogador autorizado na mesa.', ColTxtDimC, False, -10);
+  FLbConviteStatus := CriarLabelFixo(FPnlMestreConvite, 'Convide o e-mail Google de cada cobaia autorizada na mesa.', ColTxtDimC, False, -10);
 
-  FPnlMestreCobaias := CriarCard(FPnlMestreCard, 'MESTRE // MONITOR DE COBAIAS & PORTRAIT AO VIVO', 1);
-  FLbListaCobaias := TListBox.Create(Self);
-  FLbListaCobaias.Parent := FPnlMestreCobaias;
-  FLbListaCobaias.Color := ColWellC;
-  FLbListaCobaias.Font.Name := 'Consolas';
-  FLbListaCobaias.Font.Height := -11;
-  FLbListaCobaias.Font.Color := ColTxtPrimC;
+  FPnlMestreCobaias := CriarCard(FPnlMestreCard, 'MESTRE // MONITOR DE COBAIAS & AÇÕES DE MESA', 5);
+  FPbMonitorCobaias := TPaintBox.Create(Self);
+  FPbMonitorCobaias.Parent := FPnlMestreCobaias;
+  FPbMonitorCobaias.Cursor := crHandPoint;
+  FPbMonitorCobaias.OnPaint := @PbMonitorCobaiasPaint;
+  FPbMonitorCobaias.OnMouseDown := @PbMonitorMouseDown;
+  FPbMonitorCobaias.OnMouseMove := @PbMonitorMouseMove;
+  FPbMonitorCobaias.OnMouseLeave := @PbMonitorMouseLeave;
+
+  FLbAlvoSelecionado := CriarLabelFixo(FPnlMestreCobaias,
+    'ALVO: nenhuma cobaia selecionada — clique em um card acima.', ColTxtDimC, True, -10);
 
   FLbRetratoMestre := CriarLabelFixo(FPnlMestreCobaias, 'Retrato:', ColTxtMutC, True, -10);
   FCbRetratoMestre := TComboBox.Create(Self);
   FCbRetratoMestre.Parent := FPnlMestreCobaias;
   FCbRetratoMestre.Style := csOwnerDrawFixed;
-  FCbRetratoMestre.Color := ColWellC;
+  FCbRetratoMestre.Color := ColMestreWell;
   FCbRetratoMestre.Font.Name := 'Segoe UI';
   FCbRetratoMestre.Font.Height := -11;
-  FCbRetratoMestre.Font.Color := ColTxtPrimC;
+  FCbRetratoMestre.Font.Color := ColMestreOsso;
   FCbRetratoMestre.ItemHeight := 20;
   FCbRetratoMestre.OnDrawItem := @ComboDarkDrawItem;
 
@@ -440,19 +651,39 @@ begin
   FBtnImportarRetratoMestre.OnClick := @BtnImportarRetratoMestreClick;
 
   FLbEstadoMestre := CriarLabelFixo(FPnlMestreCobaias, 'Estado:', ColTxtMutC, True, -10);
-  FPnlWrapEstadoMestre := CriarWrapperEdit(FPnlMestreCobaias, FEdEstadoMestre, 'Ex.: Ferido, Insano, Ira...');
+  FPnlWrapEstadoMestre := CriarWrapperEdit(FPnlMestreCobaias, FEdEstadoMestre, 'Ex.: Ferido, Insano, Hemorragia...');
 
   FBtnPushPortrait := TSpeedButton.Create(Self);
   FBtnPushPortrait.Parent := FPnlMestreCobaias;
-  FBtnPushPortrait.Tag := 1;
-  FBtnPushPortrait.Caption := 'ATUALIZAR PORTRAIT DO JOGADOR';
+  FBtnPushPortrait.Tag := 0;
+  FBtnPushPortrait.Caption := 'ATUALIZAR PORTRAIT';
   FBtnPushPortrait.Cursor := crHandPoint;
   FBtnPushPortrait.Flat := True;
   FBtnPushPortrait.OnPaint := @BotaoPaint;
   FBtnPushPortrait.OnClick := @BtnPushPortraitClick;
-  FLbPortraitMestreStatus := CriarLabelFixo(FPnlMestreCobaias, 'Selecione uma cobaia acima para empurrar novo portrait na hora.', ColTxtDimC, False, -10);
 
-  FPnlMestreCodigo := CriarCard(FPnlMestreCard, 'MESTRE // GERADOR DE CÓDIGO ÚNICO (ITEM)', 2);
+  FBtnAtualizarMonitor := TSpeedButton.Create(Self);
+  FBtnAtualizarMonitor.Parent := FPnlMestreCobaias;
+  FBtnAtualizarMonitor.Tag := 3;
+  FBtnAtualizarMonitor.Caption := 'ATUALIZAR MONITOR';
+  FBtnAtualizarMonitor.Cursor := crHandPoint;
+  FBtnAtualizarMonitor.Flat := True;
+  FBtnAtualizarMonitor.OnPaint := @BotaoPaint;
+  FBtnAtualizarMonitor.OnClick := @BtnSincronizarClick;
+
+  FBtnMarcarObito := TSpeedButton.Create(Self);
+  FBtnMarcarObito.Parent := FPnlMestreCobaias;
+  FBtnMarcarObito.Tag := 5;
+  FBtnMarcarObito.Caption := 'DECLARAR ÓBITO';
+  FBtnMarcarObito.Cursor := crHandPoint;
+  FBtnMarcarObito.Flat := True;
+  FBtnMarcarObito.OnPaint := @BotaoPaint;
+  FBtnMarcarObito.OnClick := @BtnMarcarObitoClick;
+
+  FLbPortraitMestreStatus := CriarLabelFixo(FPnlMestreCobaias,
+    'Selecione uma cobaia acima para empurrar portrait ou declarar óbito permanente.', ColTxtDimC, False, -10);
+
+  FPnlMestreCodigo := CriarCard(FPnlMestreCard, 'MESTRE // GERADOR DE CÓDIGO ÚNICO (ITEM)', 5);
   FLbItemNome := CriarLabelFixo(FPnlMestreCodigo, 'Item:', ColTxtMutC, True, -10);
   FPnlWrapItemNome := CriarWrapperEdit(FPnlMestreCodigo, FEdItemNome, 'Ex.: Soro Hemostático, Escopeta');
   FLbItemDims := CriarLabelFixo(FPnlMestreCodigo, 'L / A / Qtd / Mun:', ColTxtMutC, True, -10);
@@ -462,17 +693,17 @@ begin
   FSeItemQtd := TSpinEdit.Create(Self); FSeItemQtd.Parent := FPnlMestreCodigo; FSeItemQtd.MinValue := 1; FSeItemQtd.MaxValue := 99; FSeItemQtd.Value := 1;
   FSeItemMun := TSpinEdit.Create(Self); FSeItemMun.Parent := FPnlMestreCodigo; FSeItemMun.MinValue := 0; FSeItemMun.MaxValue := 99; FSeItemMun.Value := 0;
 
-  FSeItemL.Color := ColWellC; FSeItemL.Font.Color := ColTxtPrimC;
-  FSeItemA.Color := ColWellC; FSeItemA.Font.Color := ColTxtPrimC;
-  FSeItemQtd.Color := ColWellC; FSeItemQtd.Font.Color := ColTxtPrimC;
-  FSeItemMun.Color := ColWellC; FSeItemMun.Font.Color := ColTxtPrimC;
+  FSeItemL.Color := ColMestreWell; FSeItemL.Font.Color := ColMestreOsso;
+  FSeItemA.Color := ColMestreWell; FSeItemA.Font.Color := ColMestreOsso;
+  FSeItemQtd.Color := ColMestreWell; FSeItemQtd.Font.Color := ColMestreOsso;
+  FSeItemMun.Color := ColMestreWell; FSeItemMun.Font.Color := ColMestreOsso;
 
   FLbItemDesc := CriarLabelFixo(FPnlMestreCodigo, 'Descrição:', ColTxtMutC, True, -10);
   FPnlWrapItemDesc := CriarWrapperEdit(FPnlMestreCodigo, FEdItemDesc, 'Descrição clínica/tática do equipamento...');
 
   FBtnGerarCodigo := TSpeedButton.Create(Self);
   FBtnGerarCodigo.Parent := FPnlMestreCodigo;
-  FBtnGerarCodigo.Tag := 1;
+  FBtnGerarCodigo.Tag := 5;
   FBtnGerarCodigo.Caption := 'GERAR CÓDIGO ÚNICO';
   FBtnGerarCodigo.Cursor := crHandPoint;
   FBtnGerarCodigo.Flat := True;
@@ -491,6 +722,8 @@ end;
 
 destructor TPanelCloudOVS.Destroy;
 begin
+  FBufFeed.Free;
+  FBufMonitor.Free;
   FCaminhosRetratos.Free;
   inherited Destroy;
 end;
@@ -564,25 +797,162 @@ begin
   FPnlBody.Color := Color;
   FPnlColEsq.Color := Color;
   FPnlColDir.Color := Color;
+  FPnlMestreCard.Color := Color;
   Invalidate;
   FPnlTopo.Invalidate;
   FPbStatus.Invalidate;
   FPnlCardResgate.Invalidate;
   FPnlCardSync.Invalidate;
   FPnlCardFeed.Invalidate;
+  FPbFeedRolagens.Invalidate;
   FPnlJogadorTrava.Invalidate;
+  FPnlMestreBanner.Invalidate;
   FPnlMestreConvite.Invalidate;
   FPnlMestreCobaias.Invalidate;
+  FPbMonitorCobaias.Invalidate;
   FPnlMestreCodigo.Invalidate;
+end;
+
+procedure TPanelCloudOVS.DefinirModoDev(Ativo: Boolean);
+begin
+  FModoDev := Ativo;
+  if not Ativo then
+    FModoDemoMestre := False;
+  AtualizarEstadosBotoes;
+  AtualizarLayout;
+end;
+
+procedure TPanelCloudOVS.CarregarDemoMestre;
+begin
+  FModoDemoMestre := True;
+  SetLength(FFichasMesa, 4);
+
+  FFichasMesa[0].DocId := 'demo-alan';
+  FFichasMesa[0].OwnerId := 'uid-demo-alan';
+  FFichasMesa[0].PersonagemId := 'alan-batista';
+  FFichasMesa[0].Nome := 'Alan Batista';
+  FFichasMesa[0].Jogador := 'Renan';
+  FFichasMesa[0].VidaAtual := 14;
+  FFichasMesa[0].VidaMax := 16;
+  FFichasMesa[0].SanidadeAtual := 22;
+  FFichasMesa[0].SanidadeMax := 28;
+  FFichasMesa[0].UsaSanidade := True;
+  FFichasMesa[0].Rublos := 140;
+  FFichasMesa[0].Condicoes := '';
+  FFichasMesa[0].RetratoEstado := 'Estável';
+  FFichasMesa[0].RetratoRevisao := 2;
+
+  FFichasMesa[1].DocId := 'demo-katya';
+  FFichasMesa[1].OwnerId := 'uid-demo-katya';
+  FFichasMesa[1].PersonagemId := 'katya-ivanev';
+  FFichasMesa[1].Nome := 'Katya Ivanev';
+  FFichasMesa[1].Jogador := 'Lívia';
+  FFichasMesa[1].VidaAtual := 3;
+  FFichasMesa[1].VidaMax := 12;
+  FFichasMesa[1].SanidadeAtual := 5;
+  FFichasMesa[1].SanidadeMax := 20;
+  FFichasMesa[1].UsaSanidade := True;
+  FFichasMesa[1].Rublos := 65;
+  FFichasMesa[1].Condicoes := 'Sangrando, Aflito';
+  FFichasMesa[1].RetratoEstado := 'Ferida';
+  FFichasMesa[1].RetratoRevisao := 4;
+
+  FFichasMesa[2].DocId := 'demo-colombiano';
+  FFichasMesa[2].OwnerId := 'uid-demo-col';
+  FFichasMesa[2].PersonagemId := 'colombiano';
+  FFichasMesa[2].Nome := 'Colombiano';
+  FFichasMesa[2].Jogador := 'Bruno';
+  FFichasMesa[2].VidaAtual := 7;
+  FFichasMesa[2].VidaMax := 9;
+  FFichasMesa[2].SanidadeAtual := 0;
+  FFichasMesa[2].SanidadeMax := 0;
+  FFichasMesa[2].UsaSanidade := False;
+  FFichasMesa[2].Rublos := 0;
+  FFichasMesa[2].Condicoes := 'Incontrolável';
+  FFichasMesa[2].RetratoEstado := 'Fúria';
+  FFichasMesa[2].RetratoRevisao := 1;
+
+  FFichasMesa[3].DocId := 'demo-aiden';
+  FFichasMesa[3].OwnerId := 'uid-demo-aiden';
+  FFichasMesa[3].PersonagemId := 'aiden';
+  FFichasMesa[3].Nome := 'Aiden';
+  FFichasMesa[3].Jogador := 'Rafael';
+  FFichasMesa[3].VidaAtual := 0;
+  FFichasMesa[3].VidaMax := 10;
+  FFichasMesa[3].SanidadeAtual := 0;
+  FFichasMesa[3].SanidadeMax := 30;
+  FFichasMesa[3].UsaSanidade := True;
+  FFichasMesa[3].Rublos := 210;
+  FFichasMesa[3].Condicoes := 'Óbito';
+  FFichasMesa[3].RetratoEstado := 'Morto';
+  FFichasMesa[3].RetratoRevisao := 3;
+
+  SetLength(FRolagensMesa, 5);
+  FRolagensMesa[0].PersonagemNome := 'Katya Ivanev';
+  FRolagensMesa[0].JogadorNome := 'Lívia';
+  FRolagensMesa[0].Pericia := 'Esquiva';
+  FRolagensMesa[0].ValorPericia := 55;
+  FRolagensMesa[0].RolagemFinal := 94;
+  FRolagensMesa[0].Resultado := 'FRACASSO';
+  FRolagensMesa[0].Resumo := 'Katya Ivanev rolou 94 vs 55 em Esquiva — atingida pela lâmina no corredor B.';
+
+  FRolagensMesa[1].PersonagemNome := 'Alan Batista';
+  FRolagensMesa[1].JogadorNome := 'Renan';
+  FRolagensMesa[1].Pericia := 'Encontrar';
+  FRolagensMesa[1].ValorPericia := 65;
+  FRolagensMesa[1].RolagemFinal := 07;
+  FRolagensMesa[1].Resultado := 'EXTREMO';
+  FRolagensMesa[1].Resumo := 'Alan Batista rolou 07 vs 65 em Encontrar — lacre rompido no arquivo russo.';
+
+  FRolagensMesa[2].PersonagemNome := 'Colombiano';
+  FRolagensMesa[2].JogadorNome := 'Bruno';
+  FRolagensMesa[2].Pericia := 'Intimidar';
+  FRolagensMesa[2].ValorPericia := 99;
+  FRolagensMesa[2].RolagemFinal := 28;
+  FRolagensMesa[2].Resultado := 'BOM';
+  FRolagensMesa[2].Resumo := 'Colombiano rolou 28 vs 99 em Intimidar — o guarda recuou em silêncio.';
+
+  FRolagensMesa[3].PersonagemNome := 'Aiden';
+  FRolagensMesa[3].JogadorNome := 'Rafael';
+  FRolagensMesa[3].Pericia := 'Furtividade';
+  FRolagensMesa[3].ValorPericia := 75;
+  FRolagensMesa[3].RolagemFinal := 88;
+  FRolagensMesa[3].Resultado := 'FRACASSO';
+  FRolagensMesa[3].Resumo := 'Aiden rolou 88 vs 75 em Furtividade — eco denunciou sua posição.';
+
+  FRolagensMesa[4].PersonagemNome := 'Alan Batista';
+  FRolagensMesa[4].JogadorNome := 'Renan';
+  FRolagensMesa[4].Pericia := 'Primeiros Socorros';
+  FRolagensMesa[4].ValorPericia := 50;
+  FRolagensMesa[4].RolagemFinal := 41;
+  FRolagensMesa[4].Resultado := 'NORMAL';
+  FRolagensMesa[4].Resumo := 'Alan Batista rolou 41 vs 50 em Primeiros Socorros — estancamento provisório.';
+
+  FSelectedFichaIdx := 1;
+  FHoverFichaIdx := -1;
+  FFiltroFeed := 0;
+  FScrollFeedIdx := 0;
+  FUltimoSyncTxt := 'PRÉVIA';
+  FLbSyncFeedback.Caption := 'Modo prévia do Painel do Mestre ativo (dados locais simulados).';
+  FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+  FLbPortraitMestreStatus.Caption := 'PRÉVIA [DEV] — ações abaixo afetam apenas esta simulação.';
+
+  AtualizarLabelAlvoSelecionado;
+  AtualizarEstadosBotoes;
+  AtualizarLayout;
+  FPnlMestreBanner.Invalidate;
+  FPbMonitorCobaias.Invalidate;
+  FPbFeedRolagens.Invalidate;
 end;
 
 procedure TPanelCloudOVS.AtualizarEstadosBotoes;
 var
-  Logado, NaMesa, EhMestre: Boolean;
+  Logado, NaMesa, EhMestre, MostrarMestre: Boolean;
 begin
   Logado := (FCliente <> nil) and FCliente.Sessao.Logado;
   NaMesa := (FCliente <> nil) and FCliente.ConectadoNaMesa;
   EhMestre := (FCliente <> nil) and FCliente.EhMestre and NaMesa;
+  MostrarMestre := EhMestre or FModoDemoMestre;
 
   if Logado then
     FBtnGoogle.Caption := 'Sair'
@@ -597,20 +967,25 @@ begin
   FBtnResgatarCodigo.Enabled := NaMesa;
   FBtnEnviarFicha.Enabled := NaMesa;
   FBtnBuscarPortrait.Enabled := NaMesa;
+  FBtnAtualizarMonitor.Enabled := NaMesa;
+  FBtnMarcarObito.Enabled := MostrarMestre and (Length(FFichasMesa) > 0);
+  FBtnPushPortrait.Enabled := MostrarMestre and (Length(FFichasMesa) > 0);
 
   if FAutoSync then
     FBtnAutoSync.Caption := 'Auto-Sync: ON'
   else
     FBtnAutoSync.Caption := 'Auto-Sync: OFF';
 
-  FPnlMestreCard.Visible := EhMestre;
-  FPnlJogadorTrava.Visible := not EhMestre;
+  FPnlMestreCard.Visible := MostrarMestre;
+  FPnlJogadorTrava.Visible := not MostrarMestre;
+  FBtnPreviewMestreDev.Visible := FModoDev and (not MostrarMestre);
 
   if FCobaia <> nil then
     FLbStatusFicha.Caption := Format('Portrait Rev #%d  •  Último sync: %s', [FCobaia.RetratoRevisao, FUltimoSyncTxt]);
 
   FPbStatus.Invalidate;
   FPnlTopo.Invalidate;
+  FPnlMestreBanner.Invalidate;
 end;
 
 procedure TPanelCloudOVS.ProcessarTickLogin;
@@ -638,8 +1013,6 @@ var
   MsgErr: string;
   Rolagens: TCloudRolagemArray;
   Fichas: TCloudFichaArray;
-  i, SelIdx: Integer;
-  SL: TStringList;
 begin
   if (FCliente = nil) or (not FCliente.ConectadoNaMesa) then Exit;
 
@@ -659,40 +1032,26 @@ begin
 
   if FCliente.ListarRolagensMesa(FCliente.MesaAtualId, Rolagens, MsgErr) then
   begin
-    SL := TStringList.Create;
-    try
-      if Length(Rolagens) = 0 then
-        SL.Add('Nenhuma rolagem registrada nesta mesa ainda.')
-      else
-        for i := 0 to High(Rolagens) do
-          SL.Add(Rolagens[i].Resumo);
-      FMmFeedRolagens.Lines.Assign(SL);
-    finally
-      SL.Free;
-    end;
+    FRolagensMesa := Rolagens;
+    FScrollFeedIdx := 0;
+    FPbFeedRolagens.Invalidate;
   end;
 
   if FCliente.EhMestre then
   begin
     if FCliente.ListarFichasMesa(FCliente.MesaAtualId, Fichas, MsgErr) then
     begin
-      SelIdx := FLbListaCobaias.ItemIndex;
+      FModoDemoMestre := False;
       FFichasMesa := Fichas;
-      FLbListaCobaias.Items.BeginUpdate;
-      try
-        FLbListaCobaias.Items.Clear;
-        for i := 0 to High(FFichasMesa) do
-          FLbListaCobaias.Items.Add(Format('%s (%s) | PV %d/%d | PS %d/%d | Rev#%d',
-            [FFichasMesa[i].Nome, FFichasMesa[i].Jogador, FFichasMesa[i].VidaAtual,
-             FFichasMesa[i].VidaMax, FFichasMesa[i].SanidadeAtual, FFichasMesa[i].SanidadeMax,
-             FFichasMesa[i].RetratoRevisao]));
-        if (SelIdx >= 0) and (SelIdx < FLbListaCobaias.Items.Count) then
-          FLbListaCobaias.ItemIndex := SelIdx
-        else if FLbListaCobaias.Items.Count > 0 then
-          FLbListaCobaias.ItemIndex := 0;
-      finally
-        FLbListaCobaias.Items.EndUpdate;
-      end;
+      if Length(FFichasMesa) = 0 then
+        FSelectedFichaIdx := -1
+      else if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
+        FSelectedFichaIdx := 0;
+      AtualizarLabelAlvoSelecionado;
+      AtualizarEstadosBotoes;
+      AtualizarLayout;
+      FPbMonitorCobaias.Invalidate;
+      FPnlMestreBanner.Invalidate;
     end;
   end;
 
@@ -825,10 +1184,34 @@ begin
     FLbSyncFeedback.Caption := MsgErr;
 end;
 
+procedure TPanelCloudOVS.BtnFiltroFeedClick(Sender: TObject);
+begin
+  if not (Sender is TSpeedButton) then Exit;
+  FFiltroFeed := TSpeedButton(Sender).Tag - 10;
+  FScrollFeedIdx := 0;
+  FBtnFeedTodos.Invalidate;
+  FBtnFeedExtremo.Invalidate;
+  FBtnFeedBom.Invalidate;
+  FBtnFeedFracasso.Invalidate;
+  FPbFeedRolagens.Invalidate;
+end;
+
+procedure TPanelCloudOVS.BtnPreviewMestreDevClick(Sender: TObject);
+begin
+  if not FModoDev then Exit;
+  CarregarDemoMestre;
+end;
+
 procedure TPanelCloudOVS.BtnConvidarClick(Sender: TObject);
 var
   MsgErr: string;
 begin
+  if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
+  begin
+    FLbConviteStatus.Font.Color := ColAmberC;
+    FLbConviteStatus.Caption := 'PRÉVIA [DEV]: convite simulado para ' + LowerCase(Trim(FEdConviteEmail.Text));
+    Exit;
+  end;
   if FCliente = nil then Exit;
   if FCliente.ConvidarEmailMesa(FCliente.MesaAtualId, FEdConviteEmail.Text, MsgErr) then
   begin
@@ -838,7 +1221,7 @@ begin
   end
   else
   begin
-    FLbConviteStatus.Font.Color := FTema.CorAcentoTexto;
+    FLbConviteStatus.Font.Color := ColMestreCrimsonVivo;
     FLbConviteStatus.Caption := MsgErr;
   end;
 end;
@@ -854,6 +1237,7 @@ begin
     if Dlg.Execute then
     begin
       FCaminhoImportadoMestre := Dlg.FileName;
+      FLbPortraitMestreStatus.Font.Color := ColMestreOsso;
       FLbPortraitMestreStatus.Caption := 'Arquivo pronto: ' + ExtractFileName(FCaminhoImportadoMestre);
     end;
   finally
@@ -863,17 +1247,30 @@ end;
 
 procedure TPanelCloudOVS.BtnPushPortraitClick(Sender: TObject);
 var
-  Idx: Integer;
   AlvoUid, Cam, MsgErr: string;
 begin
-  if FCliente = nil then Exit;
-  Idx := FLbListaCobaias.ItemIndex;
-  if (Idx < 0) or (Idx > High(FFichasMesa)) then
+  if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
   begin
-    FLbPortraitMestreStatus.Caption := 'Selecione uma cobaia na lista.';
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := 'Selecione uma cobaia clicando no card acima.';
     Exit;
   end;
-  AlvoUid := FFichasMesa[Idx].OwnerId;
+
+  if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
+  begin
+    if Trim(FEdEstadoMestre.Text) <> '' then
+      FFichasMesa[FSelectedFichaIdx].RetratoEstado := Trim(FEdEstadoMestre.Text);
+    Inc(FFichasMesa[FSelectedFichaIdx].RetratoRevisao);
+    FLbPortraitMestreStatus.Font.Color := ColGreenC;
+    FLbPortraitMestreStatus.Caption := Format('PRÉVIA [DEV]: portrait Rev#%d simulado para %s.',
+      [FFichasMesa[FSelectedFichaIdx].RetratoRevisao, FFichasMesa[FSelectedFichaIdx].Nome]);
+    AtualizarLabelAlvoSelecionado;
+    FPbMonitorCobaias.Invalidate;
+    Exit;
+  end;
+
+  if FCliente = nil then Exit;
+  AlvoUid := FFichasMesa[FSelectedFichaIdx].OwnerId;
 
   if Trim(FCaminhoImportadoMestre) <> '' then
     Cam := FCaminhoImportadoMestre
@@ -886,12 +1283,73 @@ begin
   begin
     FCaminhoImportadoMestre := '';
     FLbPortraitMestreStatus.Font.Color := ColGreenC;
-    FLbPortraitMestreStatus.Caption := 'Portrait enviado ao vivo para ' + FFichasMesa[Idx].Nome + '!';
+    FLbPortraitMestreStatus.Caption := 'Portrait enviado ao vivo para ' + FFichasMesa[FSelectedFichaIdx].Nome + '!';
     ExecutarSincronizacaoCompleta(True);
   end
   else
   begin
-    FLbPortraitMestreStatus.Font.Color := FTema.CorAcentoTexto;
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := MsgErr;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnMarcarObitoClick(Sender: TObject);
+var
+  Alvo: TCloudFichaResumo;
+  MsgErr: string;
+begin
+  if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
+  begin
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := 'Selecione uma cobaia antes de declarar óbito.';
+    Exit;
+  end;
+
+  Alvo := FFichasMesa[FSelectedFichaIdx];
+  if Trim(Alvo.PersonagemId) = '' then
+  begin
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := 'Cobaia selecionada não possui ID de personagem vinculado.';
+    Exit;
+  end;
+
+  if MessageDlg('Declarar Óbito Permanente',
+    'Confirmar MORTE PERMANENTE de "' + Alvo.Nome + '" (' + Alvo.Jogador + ')?' + LineEnding +
+    'O personagem será bloqueado definitivamente na mesa.',
+    mtWarning, [mbYes, mbNo], 0) <> mrYes then
+    Exit;
+
+  if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
+  begin
+    FFichasMesa[FSelectedFichaIdx].VidaAtual := 0;
+    FFichasMesa[FSelectedFichaIdx].RetratoEstado := 'Morto';
+    if Pos('Óbito', FFichasMesa[FSelectedFichaIdx].Condicoes) = 0 then
+    begin
+      if Trim(FFichasMesa[FSelectedFichaIdx].Condicoes) <> '' then
+        FFichasMesa[FSelectedFichaIdx].Condicoes := FFichasMesa[FSelectedFichaIdx].Condicoes + ', Óbito'
+      else
+        FFichasMesa[FSelectedFichaIdx].Condicoes := 'Óbito';
+    end;
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := 'PRÉVIA [DEV]: óbito registrado para ' + Alvo.Nome + '.';
+    AtualizarLabelAlvoSelecionado;
+    FPbMonitorCobaias.Invalidate;
+    FPnlMestreBanner.Invalidate;
+    Exit;
+  end;
+
+  if FCliente = nil then Exit;
+  if FCliente.MarcarMortePermanenteNuvem(FCliente.MesaAtualId, Alvo.PersonagemId, MsgErr) then
+  begin
+    if FCatalogo <> nil then
+      FCatalogo.MarcarMortePermanente(Alvo.PersonagemId);
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbPortraitMestreStatus.Caption := 'ÓBITO CONFIRMADO — ' + Alvo.Nome + ' bloqueado na mesa.';
+    ExecutarSincronizacaoCompleta(True);
+  end
+  else
+  begin
+    FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
     FLbPortraitMestreStatus.Caption := MsgErr;
   end;
 end;
@@ -900,12 +1358,17 @@ procedure TPanelCloudOVS.BtnGerarCodigoClick(Sender: TObject);
 var
   Cod, MsgErr: string;
 begin
-  if FCliente = nil then Exit;
   if Trim(FEdItemNome.Text) = '' then
   begin
     FEdCodigoGerado.Text := 'Informe o nome do item';
     Exit;
   end;
+  if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
+  begin
+    FEdCodigoGerado.Text := GerarCodigoAleatorioOVS;
+    Exit;
+  end;
+  if FCliente = nil then Exit;
   if FCliente.GerarCodigoItemUnico(FCliente.MesaAtualId, FEdItemNome.Text, FEdItemDesc.Text, '',
     FSeItemL.Value, FSeItemA.Value, FSeItemQtd.Value, FSeItemMun.Value, FSeItemMun.Value,
     Integer(RGBToColor(110, 48, 52)), Cod, MsgErr) then
@@ -914,29 +1377,83 @@ begin
     FEdCodigoGerado.Text := 'Erro: ' + Copy(MsgErr, 1, 40);
 end;
 
+procedure TPanelCloudOVS.PbMonitorMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Idx: Integer;
+begin
+  if Button <> mbLeft then Exit;
+  Idx := HitTestMonitor(X, Y);
+  if (Idx >= 0) and (Idx <= High(FFichasMesa)) then
+  begin
+    FSelectedFichaIdx := Idx;
+    AtualizarLabelAlvoSelecionado;
+    FPbMonitorCobaias.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbMonitorMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  Idx: Integer;
+begin
+  Idx := HitTestMonitor(X, Y);
+  if Idx <> FHoverFichaIdx then
+  begin
+    FHoverFichaIdx := Idx;
+    FPbMonitorCobaias.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbMonitorMouseLeave(Sender: TObject);
+begin
+  if FHoverFichaIdx <> -1 then
+  begin
+    FHoverFichaIdx := -1;
+    FPbMonitorCobaias.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbFeedMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+var
+  Total, Visiveis, MaxScroll: Integer;
+begin
+  Total := ContarRolagensFiltradas;
+  Visiveis := Max(1, FPbFeedRolagens.Height div 42);
+  MaxScroll := Max(0, Total - Visiveis);
+  if WheelDelta < 0 then
+    Inc(FScrollFeedIdx)
+  else if WheelDelta > 0 then
+    Dec(FScrollFeedIdx);
+  FScrollFeedIdx := EnsureRange(FScrollFeedIdx, 0, MaxScroll);
+  FPbFeedRolagens.Invalidate;
+  Handled := True;
+end;
+
 procedure TPanelCloudOVS.AtualizarLayout;
 var
   Compacto: Boolean;
   AvailW, ColW, ColEsqH, ColDirH, BodyH, Gap: Integer;
-  CardW: Integer;
+  CardW, MonitorCols, MonitorRows, MonitorH, CobaiasH, BtnW3, FilterW: Integer;
+  YCur, CodTop: Integer;
 begin
   if (not FInicializado) or FAtualizandoLayout then Exit;
   FAtualizandoLayout := True;
   try
-    Compacto := Width < 920;
+    Compacto := Width < 1040;
     if Compacto then
     begin
       if FPnlTopo.Height <> 84 then FPnlTopo.Height := 84;
-      FPbStatus.SetBounds(10, 8, Max(140, Width - 280), 30);
-      FBtnGoogle.SetBounds(Max(160, Width - 262), 8, 142, 30);
-      FBtnAutoSync.SetBounds(Max(310, Width - 114), 8, 104, 30);
+      FPbStatus.SetBounds(10, 8, Max(160, Width - 284), 30);
+      FBtnGoogle.SetBounds(Max(178, Width - 266), 8, 142, 30);
+      FBtnAutoSync.SetBounds(Max(326, Width - 118), 8, 108, 30);
 
       FLbMesa.SetBounds(10, 50, 42, 20);
-      FPnlWrapMesa.SetBounds(54, 46, Max(120, Width - 294), 26);
-      FBtnConectar.SetBounds(Max(182, Width - 232), 46, 112, 26);
-      FBtnSincronizar.SetBounds(Max(298, Width - 114), 46, 104, 26);
+      FPnlWrapMesa.SetBounds(54, 46, Max(120, Width - 298), 26);
+      FBtnConectar.SetBounds(Max(182, Width - 236), 46, 112, 26);
+      FBtnSincronizar.SetBounds(Max(300, Width - 118), 46, 108, 26);
     end
-    else if Width >= 1000 then
+    else
     begin
       if FPnlTopo.Height <> 52 then FPnlTopo.Height := 52;
       FPbStatus.SetBounds(12, 11, Max(180, Width - 694), 30);
@@ -946,17 +1463,6 @@ begin
       FBtnConectar.SetBounds(Width - 334, 11, 110, 30);
       FBtnSincronizar.SetBounds(Width - 218, 11, 92, 30);
       FBtnAutoSync.SetBounds(Width - 120, 11, 108, 30);
-    end
-    else
-    begin
-      if FPnlTopo.Height <> 52 then FPnlTopo.Height := 52;
-      FPbStatus.SetBounds(12, 11, Max(180, Width - 624), 30);
-      FBtnGoogle.SetBounds(Max(200, Width - 604), 11, 138, 30);
-      FLbMesa.SetBounds(Max(340, Width - 458), 16, 42, 20);
-      FPnlWrapMesa.SetBounds(Max(384, Width - 414), 13, 140, 26);
-      FBtnConectar.SetBounds(Max(530, Width - 268), 11, 108, 30);
-      FBtnSincronizar.SetBounds(Max(644, Width - 154), 11, 76, 30);
-      FBtnAutoSync.SetBounds(Max(724, Width - 74), 11, 64, 30);
     end;
 
     AvailW := Max(620, FSbBody.ClientWidth);
@@ -977,51 +1483,82 @@ begin
     FLbStatusFicha.SetBounds(12, 76, CardW - 24, 16);
     FLbSyncFeedback.SetBounds(12, 96, CardW - 24, 22);
 
-    FPnlCardFeed.SetBounds(0, 276, CardW, 240);
-    FMmFeedRolagens.SetBounds(10, 36, CardW - 20, 194);
-    ColEsqH := 526;
+    FPnlCardFeed.SetBounds(0, 276, CardW, 336);
+    FilterW := (CardW - 20 - 18) div 4;
+    FBtnFeedTodos.SetBounds(10, 34, FilterW, 24);
+    FBtnFeedExtremo.SetBounds(10 + (FilterW + 6), 34, FilterW, 24);
+    FBtnFeedBom.SetBounds(10 + (FilterW + 6) * 2, 34, FilterW, 24);
+    FBtnFeedFracasso.SetBounds(10 + (FilterW + 6) * 3, 34, CardW - 10 - (10 + (FilterW + 6) * 3), 24);
+    FPbFeedRolagens.SetBounds(10, 64, CardW - 20, 260);
+    ColEsqH := 612;
 
-    // Coluna Direita
-    FPnlJogadorTrava.SetBounds(0, 0, CardW, 220);
+    // Coluna Direita — Aviso Jogador
+    FPnlJogadorTrava.SetBounds(0, 0, CardW, 250);
     FLbTravaTitulo.SetBounds(14, 42, CardW - 28, 22);
-    FLbTravaMsg.SetBounds(14, 72, CardW - 28, 132);
+    FLbTravaMsg.SetBounds(14, 72, CardW - 28, 122);
+    FBtnPreviewMestreDev.SetBounds(14, 202, CardW - 28, 32);
 
-    FPnlMestreCard.SetBounds(0, 0, CardW, 526);
-    FPnlMestreConvite.SetBounds(0, 0, CardW, 96);
+    // Coluna Direita — Painel do Mestre (Efúgio Cruel)
+    FPnlMestreBanner.SetBounds(0, 0, CardW, 50);
+    FPnlMestreConvite.SetBounds(0, 60, CardW, 92);
     FLbConvite.SetBounds(12, 36, 86, 18);
-    FPnlWrapConvite.SetBounds(102, 34, Max(90, CardW - 202), 24);
-    FBtnConvidar.SetBounds(CardW - 92, 32, 80, 28);
-    FLbConviteStatus.SetBounds(12, 66, CardW - 24, 20);
+    FPnlWrapConvite.SetBounds(102, 34, Max(90, CardW - 204), 24);
+    FBtnConvidar.SetBounds(CardW - 94, 32, 82, 28);
+    FLbConviteStatus.SetBounds(12, 64, CardW - 24, 20);
 
-    FPnlMestreCobaias.SetBounds(0, 108, CardW, 232);
-    FLbListaCobaias.SetBounds(10, 34, CardW - 20, 82);
-    FLbRetratoMestre.SetBounds(12, 124, 52, 18);
-    FCbRetratoMestre.SetBounds(68, 122, Max(90, CardW - 144), 24);
-    FBtnImportarRetratoMestre.SetBounds(CardW - 68, 122, 56, 24);
-    FLbEstadoMestre.SetBounds(12, 154, 52, 18);
-    FPnlWrapEstadoMestre.SetBounds(68, 152, CardW - 80, 24);
-    FBtnPushPortrait.SetBounds(12, 182, CardW - 24, 28);
-    FLbPortraitMestreStatus.SetBounds(12, 212, CardW - 24, 16);
+    // Monitor dinâmico de cobaias
+    if (CardW - 20) >= 440 then
+      MonitorCols := 2
+    else
+      MonitorCols := 1;
+    if Length(FFichasMesa) = 0 then
+      MonitorRows := 1
+    else
+      MonitorRows := (Length(FFichasMesa) + MonitorCols - 1) div MonitorCols;
+    MonitorH := EnsureRange(MonitorRows * 102 + 12, 114, 318);
+    CobaiasH := MonitorH + 178;
 
-    FPnlMestreCodigo.SetBounds(0, 352, CardW, 174);
+    FPnlMestreCobaias.SetBounds(0, 162, CardW, CobaiasH);
+    FPbMonitorCobaias.SetBounds(10, 34, CardW - 20, MonitorH);
+    YCur := 34 + MonitorH + 8;
+    FLbAlvoSelecionado.SetBounds(12, YCur, CardW - 24, 18);
+    Inc(YCur, 24);
+    FLbRetratoMestre.SetBounds(12, YCur + 2, 52, 18);
+    FCbRetratoMestre.SetBounds(68, YCur, Max(90, CardW - 144), FCbRetratoMestre.Height);
+    FBtnImportarRetratoMestre.SetBounds(CardW - 68, YCur, 56, 24);
+    Inc(YCur, 30);
+    FLbEstadoMestre.SetBounds(12, YCur + 2, 52, 18);
+    FPnlWrapEstadoMestre.SetBounds(68, YCur, CardW - 80, 24);
+    Inc(YCur, 30);
+    BtnW3 := (CardW - 24 - 16) div 3;
+    FBtnPushPortrait.SetBounds(12, YCur, BtnW3, 28);
+    FBtnAtualizarMonitor.SetBounds(12 + BtnW3 + 8, YCur, BtnW3, 28);
+    FBtnMarcarObito.SetBounds(12 + (BtnW3 + 8) * 2, YCur, CardW - 12 - (12 + (BtnW3 + 8) * 2), 28);
+    Inc(YCur, 34);
+    FLbPortraitMestreStatus.SetBounds(12, YCur, CardW - 24, 18);
+
+    CodTop := 162 + CobaiasH + 12;
+    FPnlMestreCodigo.SetBounds(0, CodTop, CardW, 174);
     FLbItemNome.SetBounds(12, 36, 36, 18);
     FPnlWrapItemNome.SetBounds(52, 34, CardW - 64, 24);
     FLbItemDims.SetBounds(12, 66, 96, 18);
-    FSeItemL.SetBounds(112, 63, 44, 24);
-    FSeItemA.SetBounds(160, 63, 44, 24);
-    FSeItemQtd.SetBounds(208, 63, 46, 24);
-    FSeItemMun.SetBounds(258, 63, 46, 24);
+    FSeItemL.SetBounds(112, 63, 44, FSeItemL.Height);
+    FSeItemA.SetBounds(160, 63, 44, FSeItemA.Height);
+    FSeItemQtd.SetBounds(208, 63, 46, FSeItemQtd.Height);
+    FSeItemMun.SetBounds(258, 63, 46, FSeItemMun.Height);
     FLbItemDesc.SetBounds(12, 95, 62, 18);
     FPnlWrapItemDesc.SetBounds(78, 93, CardW - 90, 24);
     FBtnGerarCodigo.SetBounds(12, 128, (CardW - 32) div 2, 30);
     FPnlWrapCodigoGerado.SetBounds(20 + (CardW - 32) div 2, 131, (CardW - 32) div 2, 24);
 
-    if FPnlMestreCard.Visible then
-      ColDirH := 526
-    else
-      ColDirH := 230;
+    FPnlMestreCard.SetBounds(0, 0, CardW, CodTop + 174);
 
-    BodyH := Max(Max(ColEsqH, ColDirH) + 20, FSbBody.ClientHeight);
+    if FPnlMestreCard.Visible then
+      ColDirH := CodTop + 174
+    else
+      ColDirH := 250;
+
+    BodyH := Max(Max(ColEsqH, ColDirH) + 24, FSbBody.ClientHeight);
     if (FPnlBody.Width <> AvailW) or (FPnlBody.Height <> BodyH) then
       FPnlBody.SetBounds(0, 0, AvailW, BodyH);
     FPnlColEsq.SetBounds(Gap, 10, CardW, ColEsqH);
@@ -1045,15 +1582,15 @@ begin
 end;
 
 procedure TPanelCloudOVS.PnlTopoPaint(Sender: TObject);
+var
+  C: TCanvas;
 begin
-  with FPnlTopo.Canvas do
-  begin
-    Brush.Color := ColSidebarC;
-    FillRect(0, 0, FPnlTopo.Width, FPnlTopo.Height);
-    Pen.Color := ColBorderC;
-    MoveTo(0, FPnlTopo.Height - 1);
-    LineTo(FPnlTopo.Width, FPnlTopo.Height - 1);
-  end;
+  C := FPnlTopo.Canvas;
+  C.Brush.Color := ColSidebarC;
+  C.FillRect(0, 0, FPnlTopo.Width, FPnlTopo.Height);
+  C.Pen.Color := ColBorderC;
+  C.MoveTo(0, FPnlTopo.Height - 1);
+  C.LineTo(FPnlTopo.Width, FPnlTopo.Height - 1);
 end;
 
 procedure TPanelCloudOVS.PbStatusPaint(Sender: TObject);
@@ -1062,6 +1599,7 @@ var
   Txt: string;
   ColBdr, ColTxt: TColor;
   TS: TTextStyle;
+  C: TCanvas;
 begin
   W := FPbStatus.Width;
   H := FPbStatus.Height;
@@ -1073,6 +1611,12 @@ begin
       Txt := Format('CLOUD: MESA %s (JOGADOR) • %s', [FCliente.MesaAtualId, FCliente.Sessao.Email]);
     ColBdr := ColGreenC;
     ColTxt := ColGreenC;
+  end
+  else if FModoDemoMestre then
+  begin
+    Txt := 'MESTRE // PRÉVIA [DEV] — EFÚGIO CRUEL';
+    ColBdr := ColMestreCrimsonVivo;
+    ColTxt := ColMestreCrimsonVivo;
   end
   else if (FCliente <> nil) and FCliente.Sessao.Logado then
   begin
@@ -1087,101 +1631,620 @@ begin
     ColTxt := FTema.CorAcentoTexto;
   end;
 
-  with FPbStatus.Canvas do
+  C := FPbStatus.Canvas;
+  C.Brush.Color := ColWellC;
+  C.Pen.Color := ColBdr;
+  C.Rectangle(0, 0, W, H);
+  C.Brush.Color := ColBdr;
+  C.FillRect(Classes.Rect(1, 1, 4, H - 1));
+  C.Brush.Style := bsClear;
+  C.Font.Name := 'Segoe UI';
+  C.Font.Height := -11;
+  C.Font.Style := [fsBold];
+  C.Font.Color := ColTxt;
+  TS := C.TextStyle;
+  TS.Alignment := taLeftJustify;
+  TS.Layout := tlCenter;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  C.TextRect(Classes.Rect(10, 0, W - 6, H), 10, 0, Txt, TS);
+  C.Brush.Style := bsSolid;
+end;
+
+procedure TPanelCloudOVS.MestreBannerPaint(Sender: TObject);
+var
+  C: TCanvas;
+  W, H, i, Ativos, Criticos, Mortos, XBadge: Integer;
+  SubTxt: string;
+  TS: TTextStyle;
+
+  procedure DrawBadge(const Cap: string; CorFundo, CorBorda, CorTexto: TColor; Larg: Integer);
+  var
+    R: TRect;
+    BTS: TTextStyle;
   begin
-    Brush.Color := ColWellC;
-    Pen.Color := ColBdr;
-    Rectangle(0, 0, W, H);
-    Brush.Color := ColBdr;
-    FillRect(Classes.Rect(1, 1, 4, H - 1));
-    Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
-    Font.Height := -11;
-    Font.Style := [fsBold];
-    Font.Color := ColTxt;
-    TS := TextStyle;
-    TS.Alignment := taLeftJustify;
-    TS.Layout := tlCenter;
-    TS.SingleLine := True;
-    TS.Clipping := True;
-    TS.EndEllipsis := True;
-    TextRect(Classes.Rect(10, 0, W - 6, H), 10, 0, Txt, TS);
-    Brush.Style := bsSolid;
+    Dec(XBadge, Larg + 6);
+    R := Classes.Rect(XBadge, (H - 22) div 2, XBadge + Larg, (H + 22) div 2);
+    C.Brush.Color := CorFundo;
+    C.Pen.Color := CorBorda;
+    C.Rectangle(R);
+    C.Brush.Style := bsClear;
+    C.Font.Height := -9;
+    C.Font.Style := [fsBold];
+    C.Font.Color := CorTexto;
+    BTS := C.TextStyle;
+    BTS.Alignment := taCenter;
+    BTS.Layout := tlCenter;
+    BTS.SingleLine := True;
+    BTS.Clipping := True;
+    C.TextRect(R, R.Left, R.Top, Cap, BTS);
+    C.Brush.Style := bsSolid;
   end;
+
+begin
+  W := FPnlMestreBanner.ClientWidth;
+  H := FPnlMestreBanner.ClientHeight;
+  if (W <= 0) or (H <= 0) then Exit;
+
+  Ativos := 0;
+  Criticos := 0;
+  Mortos := 0;
+  for i := 0 to High(FFichasMesa) do
+  begin
+    if CobaiaEstaMorta(FFichasMesa[i]) then
+      Inc(Mortos)
+    else if CobaiaEstaCritica(FFichasMesa[i]) then
+      Inc(Criticos)
+    else
+      Inc(Ativos);
+  end;
+
+  C := FPnlMestreBanner.Canvas;
+  C.Brush.Color := ColMestreWell;
+  C.FillRect(0, 0, W, H);
+  // Subtle crimson wash on top header strip
+  C.Brush.Color := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.45);
+  C.FillRect(1, 1, W - 1, 24);
+  // Stark top crimson line & left arterial stripe
+  C.Brush.Color := ColMestreCrimsonVivo;
+  C.FillRect(0, 0, W, 2);
+  C.FillRect(0, 0, 4, H);
+  // Outer border
+  C.Brush.Style := bsClear;
+  C.Pen.Color := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.45);
+  C.Rectangle(0, 0, W, H);
+
+  // Title & subtitle
+  TS := C.TextStyle;
+  TS.Alignment := taLeftJustify;
+  TS.Layout := tlCenter;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+
+  C.Font.Name := 'Segoe UI';
+  C.Font.Height := -12;
+  C.Font.Style := [fsBold];
+  C.Font.Color := ColMestreOsso;
+  C.TextRect(Classes.Rect(12, 5, Max(120, W - 208), 25), 12, 5,
+    'PROTOCOLO DO MESTRE // OVS', TS);
+
+  if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
+    SubTxt := 'MAR NEGRO • PRÉVIA OFFLINE [DEV]'
+  else
+    SubTxt := 'MAR NEGRO • TEMPO REAL';
+
+  C.Font.Height := -9;
+  C.Font.Style := [fsBold];
+  C.Font.Color := ColMestreCrimsonVivo;
+  C.TextRect(Classes.Rect(12, 26, Max(120, W - 208), 44), 12, 26, SubTxt, TS);
+  C.Brush.Style := bsSolid;
+
+  if W >= 400 then
+  begin
+    XBadge := W - 6;
+    DrawBadge(Format('ROL %d', [Length(FRolagensMesa)]), ColMestreCard, ColMestreAco, ColTxtMutC, 50);
+    DrawBadge(Format('CRÍT/ÓB %d', [Criticos + Mortos]), ColMestreCrimsonEscuro, ColMestreCrimsonVivo, ColMestreOsso, 72);
+    DrawBadge(Format('ATIVAS %d', [Ativos]), MisturarCorTema(ColMestreCard, ColGreenC, 0.16), ColGreenC, ColGreenC, 62);
+  end;
+end;
+
+procedure TPanelCloudOVS.PbMonitorCobaiasPaint(Sender: TObject);
+var
+  W, H, i, Cols, Pad, Gap, CardW, CardH, ColIdx, RowIdx, X0, Y0: Integer;
+  TrackL, TrackR, TrackW, FillW: Integer;
+  C: TCanvas;
+  R, PillR: TRect;
+  F: TCloudFichaResumo;
+  EhMorto, EhCritico, EhInsano, EhSel, EhHover: Boolean;
+  BdrCol, FillCol, BarCol, StatusCol, StatusFill: TColor;
+  StatusTxt, CondTxt, SanTxt, PvTxt: string;
+  Pct: Double;
+  TS: TTextStyle;
+begin
+  W := FPbMonitorCobaias.Width;
+  H := FPbMonitorCobaias.Height;
+  if (W <= 0) or (H <= 0) then Exit;
+
+  if (FBufMonitor.Width <> W) or (FBufMonitor.Height <> H) then
+    FBufMonitor.SetSize(W, H);
+
+  C := FBufMonitor.Canvas;
+  C.Brush.Color := ColMestreWell;
+  C.FillRect(0, 0, W, H);
+  C.Pen.Color := ColMestreAco;
+  C.Brush.Style := bsClear;
+  C.Rectangle(0, 0, W, H);
+  C.Brush.Style := bsSolid;
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  TS.Layout := tlCenter;
+
+  if Length(FFichasMesa) = 0 then
+  begin
+    SetLength(FCardRects, 0);
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -11;
+    C.Font.Style := [fsBold];
+    C.Font.Color := ColTxtDimC;
+    TS.Alignment := taCenter;
+    C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0,
+      'NENHUMA COBAIA DETECTADA NA MESA — AGUARDANDO SINCRONIZAÇÃO', TS);
+    C.Brush.Style := bsSolid;
+    FPbMonitorCobaias.Canvas.Draw(0, 0, FBufMonitor);
+    Exit;
+  end;
+
+  Pad := 8;
+  Gap := 8;
+  if W >= 440 then Cols := 2 else Cols := 1;
+  CardW := (W - 2 * Pad - (Cols - 1) * Gap) div Cols;
+  CardH := 94;
+  SetLength(FCardRects, Length(FFichasMesa));
+
+  for i := 0 to High(FFichasMesa) do
+  begin
+    F := FFichasMesa[i];
+    ColIdx := i mod Cols;
+    RowIdx := i div Cols;
+    X0 := Pad + ColIdx * (CardW + Gap);
+    Y0 := Pad + RowIdx * (CardH + Gap);
+    R := Classes.Rect(X0, Y0, X0 + CardW, Y0 + CardH);
+    FCardRects[i] := R;
+
+    if (R.Top >= H) or (R.Bottom <= 0) then Continue;
+
+    EhMorto := CobaiaEstaMorta(F);
+    EhCritico := CobaiaEstaCritica(F);
+    EhInsano := CobaiaEstaInsana(F);
+    EhSel := (i = FSelectedFichaIdx);
+    EhHover := (i = FHoverFichaIdx);
+
+    if EhMorto then
+    begin
+      FillCol := RGBToColor(12, 11, 13);
+      StatusTxt := 'ÓBITO';
+      StatusCol := ColMestreCrimsonVivo;
+      StatusFill := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.70);
+      BarCol := ColMestreAco;
+    end
+    else if EhCritico then
+    begin
+      FillCol := MisturarCorTema(ColMestreCard, ColMestreCrimsonEscuro, 0.42);
+      StatusTxt := 'CRÍTICO';
+      StatusCol := ColMestreOsso;
+      StatusFill := ColMestreCrimson;
+      BarCol := ColMestreCrimsonVivo;
+    end
+    else if EhInsano then
+    begin
+      FillCol := MisturarCorTema(ColMestreCard, ColMestreSan, 0.14);
+      StatusTxt := 'INSANO';
+      StatusCol := ColMestreOsso;
+      StatusFill := MisturarCorTema(ColMestreWell, ColMestreSan, 0.55);
+      BarCol := ColMestreCrimson;
+    end
+    else
+    begin
+      FillCol := ColMestreCard;
+      StatusTxt := 'ATIVO';
+      StatusCol := ColGreenC;
+      StatusFill := MisturarCorTema(ColMestreCard, ColGreenC, 0.16);
+      BarCol := ColMestreCrimson;
+    end;
+
+    if EhSel then
+    begin
+      FillCol := MisturarCorTema(FillCol, ColMestreCrimsonEscuro, 0.35);
+      BdrCol := ColMestreCrimsonVivo;
+    end
+    else if EhHover or EhCritico then
+      BdrCol := ColMestreCrimson
+    else
+      BdrCol := ColMestreAco;
+
+    // Card surface + left stripe + border
+    C.Brush.Color := FillCol;
+    C.FillRect(R);
+    C.Brush.Color := BarCol;
+    C.FillRect(Classes.Rect(R.Left, R.Top, R.Left + 3, R.Bottom));
+    C.Brush.Style := bsClear;
+    C.Pen.Color := BdrCol;
+    C.Rectangle(R);
+    C.Brush.Style := bsSolid;
+
+    // Row 1: Name (Player) + Status pill
+    PillR := Classes.Rect(R.Right - 60, R.Top + 6, R.Right - 7, R.Top + 22);
+    C.Brush.Color := StatusFill;
+    C.Pen.Color := StatusCol;
+    C.Rectangle(PillR);
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -9;
+    C.Font.Style := [fsBold];
+    C.Font.Color := StatusCol;
+    TS.Alignment := taCenter;
+    C.TextRect(PillR, PillR.Left, PillR.Top, StatusTxt, TS);
+
+    C.Font.Height := -11;
+    C.Font.Style := [fsBold];
+    if EhMorto then
+      C.Font.Color := ColTxtMutC
+    else
+      C.Font.Color := ColMestreOsso;
+    TS.Alignment := taLeftJustify;
+    C.TextRect(Classes.Rect(R.Left + 9, R.Top + 4, PillR.Left - 6, R.Top + 23),
+      R.Left + 9, R.Top + 4, Format('%s (%s)', [F.Nome, F.Jogador]), TS);
+    C.Brush.Style := bsSolid;
+
+    // Row 2: PV Bar
+    TrackL := R.Left + 68;
+    TrackR := R.Right - 8;
+    TrackW := Max(24, TrackR - TrackL);
+    PvTxt := Format('PV %d/%d', [F.VidaAtual, F.VidaMax]);
+
+    C.Brush.Style := bsClear;
+    C.Font.Height := -10;
+    C.Font.Style := [fsBold];
+    if EhCritico or EhMorto then
+      C.Font.Color := ColMestreCrimsonVivo
+    else
+      C.Font.Color := ColMestreOsso;
+    C.TextRect(Classes.Rect(R.Left + 9, R.Top + 26, TrackL - 4, R.Top + 41),
+      R.Left + 9, R.Top + 26, PvTxt, TS);
+    C.Brush.Style := bsSolid;
+
+    C.Brush.Color := ColMestreWell;
+    C.Pen.Color := ColBorderC;
+    C.Rectangle(TrackL, R.Top + 29, TrackR, R.Top + 39);
+    if F.VidaMax > 0 then
+      Pct := EnsureRange(F.VidaAtual / F.VidaMax, 0.0, 1.0)
+    else
+      Pct := 0.0;
+    FillW := Round((TrackW - 2) * Pct);
+    if FillW > 0 then
+    begin
+      if EhCritico then
+        C.Brush.Color := ColMestreCrimsonVivo
+      else
+        C.Brush.Color := ColMestreCrimson;
+      C.FillRect(Classes.Rect(TrackL + 1, R.Top + 30, TrackL + 1 + FillW, R.Top + 38));
+    end;
+
+    // Row 3: PS Bar
+    if F.UsaSanidade then
+    begin
+      SanTxt := Format('PS %d/%d', [F.SanidadeAtual, F.SanidadeMax]);
+      C.Brush.Style := bsClear;
+      C.Font.Height := -10;
+      C.Font.Style := [fsBold];
+      if EhInsano then
+        C.Font.Color := ColMestreCrimsonVivo
+      else
+        C.Font.Color := ColTxtMutC;
+      C.TextRect(Classes.Rect(R.Left + 9, R.Top + 46, TrackL - 4, R.Top + 61),
+        R.Left + 9, R.Top + 46, SanTxt, TS);
+      C.Brush.Style := bsSolid;
+
+      C.Brush.Color := ColMestreWell;
+      C.Pen.Color := ColBorderC;
+      C.Rectangle(TrackL, R.Top + 49, TrackR, R.Top + 59);
+      if F.SanidadeMax > 0 then
+        Pct := EnsureRange(F.SanidadeAtual / F.SanidadeMax, 0.0, 1.0)
+      else
+        Pct := 0.0;
+      FillW := Round((TrackW - 2) * Pct);
+      if FillW > 0 then
+      begin
+        if EhInsano then
+          C.Brush.Color := ColMestreCrimsonVivo
+        else
+          C.Brush.Color := ColMestreSan;
+        C.FillRect(Classes.Rect(TrackL + 1, R.Top + 50, TrackL + 1 + FillW, R.Top + 58));
+      end;
+    end
+    else
+    begin
+      C.Brush.Color := MisturarCorTema(ColMestreWell, ColMestreCrimsonEscuro, 0.35);
+      C.Pen.Color := ColMestreCrimsonEscuro;
+      C.Rectangle(R.Left + 9, R.Top + 47, TrackR, R.Top + 61);
+      C.Brush.Style := bsClear;
+      C.Font.Height := -9;
+      C.Font.Style := [fsBold];
+      C.Font.Color := ColMestreCrimsonVivo;
+      TS.Alignment := taCenter;
+      C.TextRect(Classes.Rect(R.Left + 11, R.Top + 47, TrackR - 2, R.Top + 61),
+        R.Left + 11, R.Top + 47, 'PS ??? // SEM SANIDADE', TS);
+      TS.Alignment := taLeftJustify;
+      C.Brush.Style := bsSolid;
+    end;
+
+    // Row 4: Conditions / State + Rev/Rublos
+    CondTxt := Trim(F.Condicoes);
+    if CondTxt = '' then CondTxt := Trim(F.RetratoEstado);
+    if CondTxt = '' then CondTxt := 'Estável';
+
+    C.Brush.Style := bsClear;
+    C.Font.Height := -9;
+    C.Font.Style := [fsBold];
+    if (Trim(F.Condicoes) <> '') or EhMorto then
+      C.Font.Color := ColMestreCrimsonVivo
+    else
+      C.Font.Color := ColTxtDimC;
+    C.TextRect(Classes.Rect(R.Left + 9, R.Top + 68, R.Right - 88, R.Top + 86),
+      R.Left + 9, R.Top + 68, CondTxt, TS);
+
+    C.Font.Style := [];
+    C.Font.Color := ColTxtDimC;
+    TS.Alignment := taRightJustify;
+    C.TextRect(Classes.Rect(R.Right - 88, R.Top + 68, R.Right - 7, R.Top + 86),
+      R.Right - 88, R.Top + 68, Format('Rev#%d • ₽%d', [F.RetratoRevisao, F.Rublos]), TS);
+    TS.Alignment := taLeftJustify;
+    C.Brush.Style := bsSolid;
+  end;
+
+  FPbMonitorCobaias.Canvas.Draw(0, 0, FBufMonitor);
+end;
+
+procedure TPanelCloudOVS.PbFeedRolagensPaint(Sender: TObject);
+var
+  W, H, i, RowH, Y, VisCount, Total, SkipCount, Drawn: Integer;
+  C: TCanvas;
+  R: TRect;
+  Item: TCloudRolagemItem;
+  OutcomeCol, RowBg: TColor;
+  UpRes, BadgeTxt: string;
+  TS: TTextStyle;
+begin
+  W := FPbFeedRolagens.Width;
+  H := FPbFeedRolagens.Height;
+  if (W <= 0) or (H <= 0) then Exit;
+
+  if (FBufFeed.Width <> W) or (FBufFeed.Height <> H) then
+    FBufFeed.SetSize(W, H);
+
+  C := FBufFeed.Canvas;
+  C.Brush.Color := ColMestreWell;
+  C.FillRect(0, 0, W, H);
+  C.Brush.Style := bsClear;
+  C.Pen.Color := ColBorderC;
+  C.Rectangle(0, 0, W, H);
+  C.Brush.Style := bsSolid;
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  TS.Layout := tlCenter;
+
+  Total := ContarRolagensFiltradas;
+  if Total = 0 then
+  begin
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -11;
+    C.Font.Style := [];
+    C.Font.Color := ColTxtDimC;
+    TS.Alignment := taCenter;
+    if Length(FRolagensMesa) = 0 then
+      C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0, 'Aguardando rolagens da mesa...', TS)
+    else
+      C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0, 'Nenhuma rolagem para este filtro.', TS);
+    C.Brush.Style := bsSolid;
+    FPbFeedRolagens.Canvas.Draw(0, 0, FBufFeed);
+    Exit;
+  end;
+
+  RowH := 42;
+  VisCount := Max(1, (H - 4) div RowH);
+  FScrollFeedIdx := EnsureRange(FScrollFeedIdx, 0, Max(0, Total - VisCount));
+  SkipCount := FScrollFeedIdx;
+  Drawn := 0;
+  Y := 2;
+
+  for i := 0 to High(FRolagensMesa) do
+  begin
+    if not RolagemPassaFiltro(FRolagensMesa[i]) then Continue;
+    if SkipCount > 0 then
+    begin
+      Dec(SkipCount);
+      Continue;
+    end;
+    if Y + RowH > H - 1 then Break;
+
+    Item := FRolagensMesa[i];
+    UpRes := UpperCase(Item.Resultado);
+    if Pos('EXTREMO', UpRes) > 0 then
+      OutcomeCol := ColMestreCyan
+    else if Pos('BOM', UpRes) > 0 then
+      OutcomeCol := ColGreenC
+    else if (Pos('FRACASSO', UpRes) > 0) or (Pos('DESASTRE', UpRes) > 0) or (Pos('FALHA', UpRes) > 0) then
+      OutcomeCol := ColMestreCrimsonVivo
+    else
+      OutcomeCol := ColMestreOsso;
+
+    if (Drawn mod 2) = 0 then
+      RowBg := ColMestreWell
+    else
+      RowBg := RGBToColor(14, 14, 17);
+
+    R := Classes.Rect(2, Y, W - 2, Y + RowH - 2);
+    C.Brush.Color := RowBg;
+    C.FillRect(R);
+    C.Brush.Color := OutcomeCol;
+    C.FillRect(Classes.Rect(R.Left, R.Top, R.Left + 3, R.Bottom));
+
+    if Trim(Item.Resultado) <> '' then
+      BadgeTxt := Format('[%s • %.2d]', [UpRes, Item.RolagemFinal])
+    else
+      BadgeTxt := Format('[%.2d]', [Item.RolagemFinal]);
+
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -10;
+    C.Font.Style := [fsBold];
+    C.Font.Color := OutcomeCol;
+    TS.Alignment := taRightJustify;
+    C.TextRect(Classes.Rect(R.Right - 118, R.Top + 3, R.Right - 6, R.Top + 20),
+      R.Right - 118, R.Top + 3, BadgeTxt, TS);
+
+    C.Font.Color := ColMestreOsso;
+    TS.Alignment := taLeftJustify;
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 3, R.Right - 122, R.Top + 20),
+      R.Left + 10, R.Top + 3, Item.PersonagemNome + ' • ' + Item.Pericia, TS);
+
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -10;
+    C.Font.Style := [];
+    C.Font.Color := ColTxtDimC;
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 21, R.Right - 8, R.Top + 38),
+      R.Left + 10, R.Top + 21, Item.Resumo, TS);
+    C.Brush.Style := bsSolid;
+
+    Inc(Y, RowH);
+    Inc(Drawn);
+  end;
+
+  FPbFeedRolagens.Canvas.Draw(0, 0, FBufFeed);
 end;
 
 procedure TPanelCloudOVS.CardPaint(Sender: TObject);
 var
   P: TPanel;
   W, H: Integer;
-  Accent: TColor;
+  Accent, BodyCol, HdrCol, BdrCol, TitleCol: TColor;
+  C: TCanvas;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
   W := P.ClientWidth;
   H := P.ClientHeight;
-  case P.Tag of
-    1: Accent := FTema.CorAcentoVivo;
-    2: Accent := ColAmberC;
+
+  if P.Tag = 5 then
+  begin
+    BodyCol := ColMestreCard;
+    HdrCol := ColMestreHdr;
+    Accent := ColMestreCrimsonVivo;
+    BdrCol := MisturarCorTema(ColMestreAco, ColMestreCrimson, 0.35);
+    TitleCol := ColMestreOsso;
+  end
   else
-    Accent := ColBorderHiC;
+  begin
+    BodyCol := ColCardC;
+    HdrCol := ColCardHdrC;
+    BdrCol := ColBorderC;
+    TitleCol := ColTxtPrimC;
+    case P.Tag of
+      1: Accent := FTema.CorAcentoVivo;
+      2: Accent := ColAmberC;
+    else
+      Accent := ColBorderHiC;
+    end;
   end;
 
-  with P.Canvas do
-  begin
-    Brush.Color := ColCardC;
-    FillRect(0, 0, W, H);
-    Brush.Color := ColCardHdrC;
-    FillRect(1, 1, W - 1, 26);
-    Brush.Color := Accent;
-    FillRect(1, 1, 4, 26);
-    Pen.Color := ColBorderC;
-    MoveTo(1, 26);
-    LineTo(W - 1, 26);
-    Brush.Style := bsClear;
-    Rectangle(0, 0, W, H);
-    Font.Name := 'Segoe UI';
-    Font.Height := -11;
-    Font.Style := [fsBold];
-    Font.Color := ColTxtPrimC;
-    TextOut(10, 6, P.Caption);
-    Brush.Style := bsSolid;
-  end;
+  C := P.Canvas;
+  C.Brush.Color := BodyCol;
+  C.FillRect(0, 0, W, H);
+  C.Brush.Color := HdrCol;
+  C.FillRect(1, 1, W - 1, 26);
+  C.Brush.Color := Accent;
+  C.FillRect(1, 1, 4, 26);
+  C.Pen.Color := BdrCol;
+  C.MoveTo(1, 26);
+  C.LineTo(W - 1, 26);
+  C.Brush.Style := bsClear;
+  C.Rectangle(0, 0, W, H);
+  C.Font.Name := 'Segoe UI';
+  C.Font.Height := -11;
+  C.Font.Style := [fsBold];
+  C.Font.Color := TitleCol;
+  C.TextOut(10, 6, P.Caption);
+  C.Brush.Style := bsSolid;
 end;
 
 procedure TPanelCloudOVS.WrapperPaint(Sender: TObject);
 var
   P: TPanel;
+  C: TCanvas;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
-  with P.Canvas do
-  begin
-    Brush.Color := ColWellC;
-    Pen.Color := ColBorderHiC;
-    Rectangle(0, 0, P.Width, P.Height);
-  end;
+  C := P.Canvas;
+  C.Brush.Color := ColMestreWell;
+  C.Pen.Color := ColMestreAco;
+  C.Rectangle(0, 0, P.Width, P.Height);
 end;
 
 procedure TPanelCloudOVS.BotaoPaint(Sender: TObject);
 var
   Btn: TSpeedButton;
-  IsHover, IsAtivo: Boolean;
+  IsHover, IsAtivo, IsFilterAtivo: Boolean;
   FillCol, BdrCol, TxtCol: TColor;
   TS: TTextStyle;
   Pt: TPoint;
+  C: TCanvas;
 begin
   if not (Sender is TSpeedButton) then Exit;
   Btn := TSpeedButton(Sender);
   Pt := Btn.ScreenToClient(Mouse.CursorPos);
   IsHover := Btn.Enabled and PtInRect(Btn.ClientRect, Pt);
   IsAtivo := (Btn.Tag = 4) and FAutoSync;
+  IsFilterAtivo := (Btn.Tag >= 10) and (Btn.Tag <= 13) and ((Btn.Tag - 10) = FFiltroFeed);
 
   if not Btn.Enabled then
   begin
-    FillCol := ColWellC;
+    FillCol := ColMestreWell;
     BdrCol := ColBorderC;
     TxtCol := ColTxtDimC;
+  end
+  else if Btn.Tag = 5 then
+  begin
+    if IsHover then
+      FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.62)
+    else
+      FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.38);
+    BdrCol := ColMestreCrimsonVivo;
+    TxtCol := ColMestreOsso;
+  end
+  else if (Btn.Tag >= 10) and (Btn.Tag <= 13) then
+  begin
+    if IsFilterAtivo then
+    begin
+      FillCol := MisturarCorTema(ColMestreCrimsonEscuro, ColMestreCrimson, 0.35);
+      BdrCol := ColMestreCrimsonVivo;
+      TxtCol := ColMestreOsso;
+    end
+    else
+    begin
+      if IsHover then FillCol := ColHoverC else FillCol := ColMestreCard;
+      BdrCol := ColMestreAco;
+      TxtCol := ColTxtMutC;
+    end;
   end
   else if (Btn.Tag = 1) or IsAtivo then
   begin
@@ -1208,25 +2271,26 @@ begin
     TxtCol := ColTxtPrimC;
   end;
 
-  with Btn.Canvas do
-  begin
-    Brush.Color := FillCol;
-    Pen.Color := BdrCol;
-    Rectangle(0, 0, Btn.Width, Btn.Height);
-    Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
-    Font.Height := -11;
-    Font.Style := [fsBold];
-    Font.Color := TxtCol;
-    TS := TextStyle;
-    TS.Alignment := taCenter;
-    TS.Layout := tlCenter;
-    TS.SingleLine := True;
-    TS.Clipping := True;
-    TS.EndEllipsis := True;
-    TextRect(Classes.Rect(4, 0, Btn.Width - 4, Btn.Height), 4, 0, Btn.Caption, TS);
-    Brush.Style := bsSolid;
-  end;
+  C := Btn.Canvas;
+  C.Brush.Color := FillCol;
+  C.Pen.Color := BdrCol;
+  C.Rectangle(0, 0, Btn.Width, Btn.Height);
+  C.Brush.Style := bsClear;
+  C.Font.Name := 'Segoe UI';
+  if (Btn.Tag >= 10) and (Btn.Tag <= 13) then
+    C.Font.Height := -9
+  else
+    C.Font.Height := -11;
+  C.Font.Style := [fsBold];
+  C.Font.Color := TxtCol;
+  TS := C.TextStyle;
+  TS.Alignment := taCenter;
+  TS.Layout := tlCenter;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  C.TextRect(Classes.Rect(4, 0, Btn.Width - 4, Btn.Height), 4, 0, Btn.Caption, TS);
+  C.Brush.Style := bsSolid;
 end;
 
 procedure TPanelCloudOVS.ComboDarkDrawItem(Control: TWinControl; Index: Integer;
@@ -1234,30 +2298,29 @@ procedure TPanelCloudOVS.ComboDarkDrawItem(Control: TWinControl; Index: Integer;
 var
   CB: TComboBox;
   TS: TTextStyle;
+  C: TCanvas;
 begin
   if not (Control is TComboBox) then Exit;
   CB := TComboBox(Control);
-  with CB.Canvas do
-  begin
-    if odSelected in State then
-      Brush.Color := MisturarCorTema(ColCardHdrC, FTema.CorAcento, 0.35)
-    else
-      Brush.Color := ColWellC;
-    FillRect(ARect);
-    Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
-    Font.Height := -11;
-    Font.Style := [];
-    Font.Color := ColTxtPrimC;
-    TS := TextStyle;
-    TS.Alignment := taLeftJustify;
-    TS.Layout := tlCenter;
-    TS.SingleLine := True;
-    TS.Clipping := True;
-    if (Index >= 0) and (Index < CB.Items.Count) then
-      TextRect(ARect, ARect.Left + 6, ARect.Top, CB.Items[Index], TS);
-    Brush.Style := bsSolid;
-  end;
+  C := CB.Canvas;
+  if odSelected in State then
+    C.Brush.Color := MisturarCorTema(ColMestreHdr, ColMestreCrimson, 0.45)
+  else
+    C.Brush.Color := ColMestreWell;
+  C.FillRect(ARect);
+  C.Brush.Style := bsClear;
+  C.Font.Name := 'Segoe UI';
+  C.Font.Height := -11;
+  C.Font.Style := [];
+  C.Font.Color := ColMestreOsso;
+  TS := C.TextStyle;
+  TS.Alignment := taLeftJustify;
+  TS.Layout := tlCenter;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  if (Index >= 0) and (Index < CB.Items.Count) then
+    C.TextRect(ARect, ARect.Left + 6, ARect.Top, CB.Items[Index], TS);
+  C.Brush.Style := bsSolid;
 end;
 
 end.
