@@ -1952,7 +1952,7 @@ begin
   FPicEmblemaWatermark := TPicture.Create;
 
   CobaiaPlayer := TCobaia.Create('Cobaia #07', 12, 12);
-  CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, 0, 0, RGBToColor(62, 74, 90), 'assets/itens/pistola.png');
+  CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, 0, 0, RGBToColor(62, 74, 90), 'assets/itens/armas-de-fogo/pistola.png');
   It := CobaiaPlayer.ObterItemNaPosicao(0, 0);
   if It <> nil then
   begin
@@ -1961,14 +1961,14 @@ begin
     It.MunicaoMax := 15;
     It.Descricao := 'Arma leve semiautomática 9mm. Empunhadura tática desgastada.';
   end;
-  CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, 2, 0, RGBToColor(46, 92, 66), 'assets/itens/kit-medico.png');
+  CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, 2, 0, RGBToColor(46, 92, 66), 'assets/itens/cura/kit.png');
   It := CobaiaPlayer.ObterItemNaPosicao(2, 0);
   if It <> nil then
   begin
     It.Quantidade := 2;
     It.Descricao := 'Maleta estéril com gaze hemostática, sutura e analgésico clínico.';
   end;
-  CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, 0, 2, RGBToColor(96, 68, 46), 'assets/itens/escopeta.png');
+  CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, 0, 2, RGBToColor(96, 68, 46), 'assets/itens/armas-de-fogo/espingarda.png');
   It := CobaiaPlayer.ObterItemNaPosicao(0, 2);
   if It <> nil then
   begin
@@ -2096,19 +2096,19 @@ begin
       begin
         if CobaiaPlayer.EncontrarVaga(2, 1, VagaX, VagaY) then
         begin
-          CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, VagaX, VagaY, RGBToColor(62, 74, 90), 'assets/itens/pistola.png');
+          CobaiaPlayer.AddItem('Pistola 9mm', 2, 1, VagaX, VagaY, RGBToColor(62, 74, 90), 'assets/itens/armas-de-fogo/pistola.png');
           It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
           if It <> nil then begin It.Equipado := True; It.MunicaoAtual := 12; It.MunicaoMax := 15; end;
         end;
         if CobaiaPlayer.EncontrarVaga(2, 2, VagaX, VagaY) then
         begin
-          CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, VagaX, VagaY, RGBToColor(46, 92, 66), 'assets/itens/kit-medico.png');
+          CobaiaPlayer.AddItem('Kit Cirúrgico', 2, 2, VagaX, VagaY, RGBToColor(46, 92, 66), 'assets/itens/cura/kit.png');
           It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
           if It <> nil then It.Quantidade := 2;
         end;
         if CobaiaPlayer.EncontrarVaga(4, 1, VagaX, VagaY) then
         begin
-          CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, VagaX, VagaY, RGBToColor(96, 68, 46), 'assets/itens/escopeta.png');
+          CobaiaPlayer.AddItem('Escopeta Tática', 4, 1, VagaX, VagaY, RGBToColor(96, 68, 46), 'assets/itens/armas-de-fogo/espingarda.png');
           It := CobaiaPlayer.ObterItemNaPosicao(VagaX, VagaY);
           if It <> nil then begin It.MunicaoAtual := 4; It.MunicaoMax := 6; end;
         end;

@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento;
+  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data;
 
 var
   Passos, Falhas: Integer;
@@ -1010,6 +1010,106 @@ begin
   end;
 end;
 
+procedure TestCatalogoItensEDocs;
+var
+  Cat: TItemCatalogoArray;
+  Counts: array[TCategoriaItemOVS] of Integer;
+  c: TCategoriaItemOVS;
+  i, DocCount, DocTestados: Integer;
+  RootDir, FullPath, DocsDir, Tit: string;
+  Pic: TPicture;
+  SR: TSearchRec;
+  DocFiles: TStringList;
+begin
+  WriteLn('Running TestCatalogoItensEDocs...');
+  RootDir := GetCurrentDir;
+  if not DirectoryExists(IncludeTrailingPathDelimiter(RootDir) + 'assets' + PathDelim + 'itens') then
+    RootDir := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..');
+
+  Cat := ObterCatalogoItensMestre;
+  AssertEqInt(80, Length(Cat), 'Catalogo de itens deve conter exatamente 80 itens');
+
+  for c := Low(TCategoriaItemOVS) to High(TCategoriaItemOVS) do
+    Counts[c] := 0;
+
+  Pic := TPicture.Create;
+  DocFiles := TStringList.Create;
+  try
+    for i := 0 to High(Cat) do
+    begin
+      Inc(Counts[Cat[i].Categoria]);
+      AssertTrue(Trim(Cat[i].Nome) <> '', 'Item ' + IntToStr(i) + ' sem nome');
+      AssertTrue(Cat[i].Largura >= 1, 'Item ' + Cat[i].Id + ' largura >= 1');
+      AssertTrue(Cat[i].Altura >= 1, 'Item ' + Cat[i].Id + ' altura >= 1');
+      FullPath := IncludeTrailingPathDelimiter(RootDir) + SetDirSeparators(Cat[i].ImagemArquivo);
+      AssertTrue(FileExists(FullPath), 'Asset de item ausente: ' + FullPath);
+      if FileExists(FullPath) then
+      begin
+        Pic.Clear;
+        Pic.LoadFromFile(FullPath);
+        AssertTrue((Pic.Width > 0) and (Pic.Height > 0), 'Falha ao decodificar sprite: ' + Cat[i].ImagemArquivo);
+      end;
+    end;
+
+    AssertEqInt(6, Counts[ciAcessorios], 'Qtd ciAcessorios');
+    AssertEqInt(24, Counts[ciArmasBrancas], 'Qtd ciArmasBrancas');
+    AssertEqInt(26, Counts[ciArmasFogo], 'Qtd ciArmasFogo');
+    AssertEqInt(3, Counts[ciArremessaveis], 'Qtd ciArremessaveis');
+    AssertEqInt(1, Counts[ciCura], 'Qtd ciCura');
+    AssertEqInt(3, Counts[ciExclusivoLoja], 'Qtd ciExclusivoLoja');
+    AssertEqInt(15, Counts[ciItensChave], 'Qtd ciItensChave');
+    AssertEqInt(2, Counts[ciUtilidade], 'Qtd ciUtilidade');
+
+    DocsDir := IncludeTrailingPathDelimiter(RootDir) + 'assets' + PathDelim + 'documentos';
+    AssertTrue(DirectoryExists(DocsDir), 'Pasta assets/documentos deve existir');
+    DocCount := 0;
+    if FindFirst(IncludeTrailingPathDelimiter(DocsDir) + '*.jpg', faAnyFile, SR) = 0 then
+    begin
+      try
+        repeat
+          if (SR.Attr and faDirectory) = 0 then
+          begin
+            DocFiles.Add(IncludeTrailingPathDelimiter(DocsDir) + SR.Name);
+            Inc(DocCount);
+          end;
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+    end;
+    DocFiles.Sort;
+    AssertEqInt(70, DocCount, 'Pasta assets/documentos deve conter exatamente 70 JPGs unicos');
+
+    // Decodifica 10 documentos representativos espacados (inclui inicio, meio e fim)
+    DocTestados := 0;
+    if DocFiles.Count > 0 then
+    begin
+      for i := 0 to 9 do
+      begin
+        FullPath := DocFiles[(i * (DocFiles.Count - 1)) div 9];
+        Pic.Clear;
+        Pic.LoadFromFile(FullPath);
+        AssertTrue((Pic.Width > 0) and (Pic.Height > 0), 'Falha ao decodificar doc JPG: ' + ExtractFileName(FullPath));
+        Inc(DocTestados);
+      end;
+    end;
+    AssertEqInt(10, DocTestados, '10 documentos JPG decodificados');
+
+    // Validacao de formatacao de titulos (sem inventar lore para sem-titulo)
+    AssertEqStr('Jornal MBQ Traduzida',
+      FormatarTituloDocumentoAsset('assets/documentos/jornal-mbq-traduzida.jpg'),
+      'FormatarTituloDocumentoAsset jornal MBQ');
+    AssertEqStr('PDE 3',
+      FormatarTituloDocumentoAsset('assets/documentos/pde-3.jpg'),
+      'FormatarTituloDocumentoAsset PDE 3');
+    Tit := FormatarTituloDocumentoAsset('assets/documentos/178-sem-titulo-20231120150809.jpg');
+    AssertTrue(Pos('[Sem título]', Tit) > 0, 'Doc sem titulo deve manter rotulo neutro [Sem título]: ' + Tit);
+  finally
+    DocFiles.Free;
+    Pic.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1024,6 +1124,7 @@ begin
   TestEtapa35RetratoCobaia;
   TestEtapa4TemasECloud;
   TestBalanceamentoPermanente;
+  TestCatalogoItensEDocs;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

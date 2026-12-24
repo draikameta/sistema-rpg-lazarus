@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls,
   Buttons, Spin, Forms, Dialogs, Clipbrd, LCLType, LCLIntf, LazUTF8,
-  Ucore, upersonagens_catalogo, ucloud, utemas_personagem;
+  Ucore, upersonagens_catalogo, ucloud, utemas_personagem, uitens_data;
 
 type
   { TPanelCloudOVS }
@@ -26,6 +26,12 @@ type
     FCaminhosRetratos: TStringList;
     FCaminhosItens: TStringList;
     FHistoricoCodigos: TStringList;
+    FCatalogoItens: TItemCatalogoArray;
+    FItensFiltradosIdx: array of Integer;
+    FItemCorSelecionada: TColor;
+    FPicItemPreview: TPicture;
+    FCaminhosDocsMestre: TStringList;
+    FPicDocPreview: TPicture;
     FFichasMesa: TCloudFichaArray;
     FRolagensMesa: TCloudRolagemArray;
     FFiltroFeed: Integer;
@@ -111,6 +117,8 @@ type
     FLbPortraitMestreStatus: TLabel;
 
     FPnlMestreCodigo: TPanel;
+    FLbItemCat: TLabel;
+    FCbItemCat: TComboBox;
     FLbItemPreset: TLabel;
     FCbItemPreset: TComboBox;
     FLbItemNome: TLabel;
@@ -123,6 +131,7 @@ type
     FSeItemMun: TSpinEdit;
     FLbItemImg: TLabel;
     FCbItemImg: TComboBox;
+    FPbItemPreview: TPaintBox;
     FLbItemDesc: TLabel;
     FPnlWrapItemDesc: TPanel;
     FEdItemDesc: TEdit;
@@ -132,6 +141,18 @@ type
     FBtnCopiarCodigo: TSpeedButton;
     FLbHistoricoCodigos: TLabel;
 
+    FPnlMestreDoc: TPanel;
+    FLbDocMestre: TLabel;
+    FCbDocMestre: TComboBox;
+    FLbDocTitulo: TLabel;
+    FPnlWrapDocTitulo: TPanel;
+    FEdDocTitulo: TEdit;
+    FPbDocPreview: TPaintBox;
+    FPnlWrapDocCodigo: TPanel;
+    FEdDocCodigo: TEdit;
+    FBtnCopiarDoc: TSpeedButton;
+    FLbDocStatus: TLabel;
+
     procedure AbrirNavegadorProc(const Url: string);
     function CriarWrapperEdit(AParent: TWinControl; out Ed: TEdit;
       const Placeholder: string; ReadOnlyFlag: Boolean = False): TPanel;
@@ -140,6 +161,11 @@ type
     function CriarCard(AParent: TWinControl; const Titulo: string; TagAccent: Integer): TPanel;
     procedure CarregarListaRetratosMestre;
     procedure CarregarListaItensMestre;
+    procedure CarregarCatalogoItensUI;
+    procedure FiltrarPresetsItensMestre;
+    procedure CarregarPreviewAsset(APic: TPicture; const RelPath: string);
+    procedure CarregarListaDocsMestre;
+    procedure AtualizarCodigoDocPreview;
     procedure RegistrarCodigoHistorico(const Cod, NomeItem: string);
     function CobaiaEstaMorta(const F: TCloudFichaResumo): Boolean;
     function CobaiaEstaCritica(const F: TCloudFichaResumo): Boolean;
@@ -157,6 +183,8 @@ type
     procedure MestreBannerPaint(Sender: TObject);
     procedure PbMonitorCobaiasPaint(Sender: TObject);
     procedure PbFeedRolagensPaint(Sender: TObject);
+    procedure PbItemPreviewPaint(Sender: TObject);
+    procedure PbDocPreviewPaint(Sender: TObject);
     procedure ComboDarkDrawItem(Control: TWinControl; Index: Integer;
       ARect: TRect; State: TOwnerDrawState);
 
@@ -180,9 +208,14 @@ type
     procedure BtnImportarRetratoMestreClick(Sender: TObject);
     procedure BtnPushPortraitClick(Sender: TObject);
     procedure BtnMarcarObitoClick(Sender: TObject);
+    procedure CbItemCatChange(Sender: TObject);
     procedure CbItemPresetChange(Sender: TObject);
+    procedure CbItemImgChange(Sender: TObject);
     procedure BtnGerarCodigoClick(Sender: TObject);
     procedure BtnCopiarCodigoClick(Sender: TObject);
+    procedure CbDocMestreChange(Sender: TObject);
+    procedure EdDocTituloChange(Sender: TObject);
+    procedure BtnCopiarDocClick(Sender: TObject);
 
     procedure AtualizarEstadosBotoes;
     procedure AtualizarLayout;
@@ -407,6 +440,10 @@ begin
   FCaminhosRetratos := TStringList.Create;
   FCaminhosItens := TStringList.Create;
   FHistoricoCodigos := TStringList.Create;
+  FCaminhosDocsMestre := TStringList.Create;
+  FPicItemPreview := TPicture.Create;
+  FPicDocPreview := TPicture.Create;
+  FItemCorSelecionada := RGBToColor(110, 48, 52);
   FBufMonitor := TBitmap.Create;
   FBufFeed := TBitmap.Create;
   FAutoSync := False;
@@ -698,7 +735,19 @@ begin
     'Selecione uma cobaia acima para empurrar portrait ou declarar óbito permanente.', ColTxtDimC, False, -10);
 
   FPnlMestreCodigo := CriarCard(FPnlMestreCard, 'MESTRE // GERADOR DE CÓDIGO ÚNICO (ITEM)', 5);
-  FLbItemPreset := CriarLabelFixo(FPnlMestreCodigo, 'Preset:', ColTxtMutC, True, -10);
+  FLbItemCat := CriarLabelFixo(FPnlMestreCodigo, 'Categ.:', ColTxtMutC, True, -10);
+  FCbItemCat := TComboBox.Create(Self);
+  FCbItemCat.Parent := FPnlMestreCodigo;
+  FCbItemCat.Style := csOwnerDrawFixed;
+  FCbItemCat.Color := ColMestreWell;
+  FCbItemCat.Font.Name := 'Segoe UI';
+  FCbItemCat.Font.Height := -11;
+  FCbItemCat.Font.Color := ColMestreOsso;
+  FCbItemCat.ItemHeight := 20;
+  FCbItemCat.OnDrawItem := @ComboDarkDrawItem;
+  FCbItemCat.OnChange := @CbItemCatChange;
+
+  FLbItemPreset := CriarLabelFixo(FPnlMestreCodigo, 'Item:', ColTxtMutC, True, -10);
   FCbItemPreset := TComboBox.Create(Self);
   FCbItemPreset.Parent := FPnlMestreCodigo;
   FCbItemPreset.Style := csOwnerDrawFixed;
@@ -709,18 +758,9 @@ begin
   FCbItemPreset.ItemHeight := 20;
   FCbItemPreset.OnDrawItem := @ComboDarkDrawItem;
   FCbItemPreset.OnChange := @CbItemPresetChange;
-  FCbItemPreset.Items.Add('(Personalizado)');
-  FCbItemPreset.Items.Add('Soro Hemostático (1x1)');
-  FCbItemPreset.Items.Add('Atadura Clínica (1x1 • x2)');
-  FCbItemPreset.Items.Add('Pistola 9mm (2x1 • 12m)');
-  FCbItemPreset.Items.Add('Escopeta Tática (4x1 • 6m)');
-  FCbItemPreset.Items.Add('Munição 9mm (1x1 • 15m)');
-  FCbItemPreset.Items.Add('Lanterna Tática (2x1)');
-  FCbItemPreset.Items.Add('Frasco de Éter (1x1)');
-  FCbItemPreset.ItemIndex := 0;
 
-  FLbItemNome := CriarLabelFixo(FPnlMestreCodigo, 'Item:', ColTxtMutC, True, -10);
-  FPnlWrapItemNome := CriarWrapperEdit(FPnlMestreCodigo, FEdItemNome, 'Ex.: Soro Hemostático, Escopeta');
+  FLbItemNome := CriarLabelFixo(FPnlMestreCodigo, 'Nome:', ColTxtMutC, True, -10);
+  FPnlWrapItemNome := CriarWrapperEdit(FPnlMestreCodigo, FEdItemNome, 'Nome do item na maleta...');
   FLbItemDims := CriarLabelFixo(FPnlMestreCodigo, 'L / A / Qtd / Mun:', ColTxtMutC, True, -10);
 
   FSeItemL := TSpinEdit.Create(Self); FSeItemL.Parent := FPnlMestreCodigo; FSeItemL.MinValue := 1; FSeItemL.MaxValue := 12; FSeItemL.Value := 2;
@@ -743,6 +783,11 @@ begin
   FCbItemImg.Font.Color := ColMestreOsso;
   FCbItemImg.ItemHeight := 20;
   FCbItemImg.OnDrawItem := @ComboDarkDrawItem;
+  FCbItemImg.OnChange := @CbItemImgChange;
+
+  FPbItemPreview := TPaintBox.Create(Self);
+  FPbItemPreview.Parent := FPnlMestreCodigo;
+  FPbItemPreview.OnPaint := @PbItemPreviewPaint;
 
   FLbItemDesc := CriarLabelFixo(FPnlMestreCodigo, 'Descrição:', ColTxtMutC, True, -10);
   FPnlWrapItemDesc := CriarWrapperEdit(FPnlMestreCodigo, FEdItemDesc, 'Descrição clínica/tática do equipamento...');
@@ -772,8 +817,48 @@ begin
   FLbHistoricoCodigos := CriarLabelFixo(FPnlMestreCodigo,
     'Últimos códigos da sessão: nenhum gerado ainda.', ColTxtDimC, False, -10);
 
+  // --- Card Exclusivo do Mestre: Envio de Documentos (Lore) ---
+  FPnlMestreDoc := CriarCard(FPnlMestreCard, 'MESTRE // ENVIAR DOCUMENTO (LORE)', 5);
+  FLbDocMestre := CriarLabelFixo(FPnlMestreDoc, 'Arquivo:', ColTxtMutC, True, -10);
+  FCbDocMestre := TComboBox.Create(Self);
+  FCbDocMestre.Parent := FPnlMestreDoc;
+  FCbDocMestre.Style := csOwnerDrawFixed;
+  FCbDocMestre.Color := ColMestreWell;
+  FCbDocMestre.Font.Name := 'Segoe UI';
+  FCbDocMestre.Font.Height := -11;
+  FCbDocMestre.Font.Color := ColMestreOsso;
+  FCbDocMestre.ItemHeight := 20;
+  FCbDocMestre.OnDrawItem := @ComboDarkDrawItem;
+  FCbDocMestre.OnChange := @CbDocMestreChange;
+
+  FLbDocTitulo := CriarLabelFixo(FPnlMestreDoc, 'Título:', ColTxtMutC, True, -10);
+  FPnlWrapDocTitulo := CriarWrapperEdit(FPnlMestreDoc, FEdDocTitulo, 'Título exibido ao jogador...');
+  FEdDocTitulo.OnChange := @EdDocTituloChange;
+
+  FPbDocPreview := TPaintBox.Create(Self);
+  FPbDocPreview.Parent := FPnlMestreDoc;
+  FPbDocPreview.OnPaint := @PbDocPreviewPaint;
+
+  FPnlWrapDocCodigo := CriarWrapperEdit(FPnlMestreDoc, FEdDocCodigo, 'Titulo|assets/documentos/arquivo.jpg', True);
+  FEdDocCodigo.Font.Color := ColAmberC;
+
+  FBtnCopiarDoc := TSpeedButton.Create(Self);
+  FBtnCopiarDoc.Parent := FPnlMestreDoc;
+  FBtnCopiarDoc.Tag := 5;
+  FBtnCopiarDoc.Caption := 'COPIAR CÓDIGO DOC';
+  FBtnCopiarDoc.Cursor := crHandPoint;
+  FBtnCopiarDoc.Flat := True;
+  FBtnCopiarDoc.OnPaint := @BotaoPaint;
+  FBtnCopiarDoc.OnClick := @BtnCopiarDocClick;
+
+  FLbDocStatus := CriarLabelFixo(FPnlMestreDoc,
+    'Cole o código acima em "03 DOCUMENTOS" do jogador. Material exclusivo do Mestre.',
+    ColTxtDimC, False, -10);
+
   CarregarListaRetratosMestre;
   CarregarListaItensMestre;
+  CarregarCatalogoItensUI;
+  CarregarListaDocsMestre;
   FInicializado := True;
   AtualizarEstadosBotoes;
   AtualizarLayout;
@@ -781,6 +866,9 @@ end;
 
 destructor TPanelCloudOVS.Destroy;
 begin
+  FPicDocPreview.Free;
+  FPicItemPreview.Free;
+  FCaminhosDocsMestre.Free;
   FBufFeed.Free;
   FBufMonitor.Free;
   FHistoricoCodigos.Free;
@@ -834,10 +922,36 @@ end;
 
 procedure TPanelCloudOVS.CarregarListaItensMestre;
 var
-  Dir: string;
-  SR: TSearchRec;
+  BaseDir: string;
   Lista: TStringList;
   i: Integer;
+
+  procedure EscanearPasta(const PastaAbs, RelPrefixo: string);
+  var
+    SR: TSearchRec;
+    Ext: string;
+  begin
+    if FindFirst(IncludeTrailingPathDelimiter(PastaAbs) + '*', faAnyFile, SR) = 0 then
+    begin
+      try
+        repeat
+          if (SR.Name = '.') or (SR.Name = '..') then Continue;
+          if (SR.Attr and faDirectory) <> 0 then
+            EscanearPasta(IncludeTrailingPathDelimiter(PastaAbs) + SR.Name,
+              RelPrefixo + SR.Name + '/')
+          else
+          begin
+            Ext := LowerCase(ExtractFileExt(SR.Name));
+            if (Ext = '.png') or (Ext = '.jpg') or (Ext = '.jpeg') then
+              Lista.Add(RelPrefixo + SR.Name);
+          end;
+        until FindNext(SR) <> 0;
+      finally
+        FindClose(SR);
+      end;
+    end;
+  end;
+
 begin
   FCbItemImg.Items.BeginUpdate;
   Lista := TStringList.Create;
@@ -847,22 +961,12 @@ begin
     FCbItemImg.Items.Add('(Sem imagem)');
     FCaminhosItens.Add('');
 
-    Dir := ExtractFilePath(ParamStr(0)) + 'assets' + PathDelim + 'itens';
-    if not DirectoryExists(Dir) then
-      Dir := GetCurrentDir + PathDelim + 'assets' + PathDelim + 'itens';
-    if DirectoryExists(Dir) then
+    BaseDir := ExtractFilePath(ParamStr(0)) + 'assets' + PathDelim + 'itens';
+    if not DirectoryExists(BaseDir) then
+      BaseDir := GetCurrentDir + PathDelim + 'assets' + PathDelim + 'itens';
+    if DirectoryExists(BaseDir) then
     begin
-      if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.png', faAnyFile, SR) = 0 then
-      begin
-        try
-          repeat
-            if (SR.Attr and faDirectory) = 0 then
-              Lista.Add(SR.Name);
-          until FindNext(SR) <> 0;
-        finally
-          FindClose(SR);
-        end;
-      end;
+      EscanearPasta(BaseDir, '');
       Lista.Sort;
       for i := 0 to Lista.Count - 1 do
       begin
@@ -875,6 +979,174 @@ begin
     Lista.Free;
     FCbItemImg.Items.EndUpdate;
   end;
+end;
+
+procedure TPanelCloudOVS.CarregarCatalogoItensUI;
+var
+  Counts: array[TCategoriaItemOVS] of Integer;
+  Cat: TCategoriaItemOVS;
+  i: Integer;
+begin
+  FCatalogoItens := ObterCatalogoItensMestre;
+  for Cat := Low(TCategoriaItemOVS) to High(TCategoriaItemOVS) do
+    Counts[Cat] := 0;
+  for i := 0 to High(FCatalogoItens) do
+    Inc(Counts[FCatalogoItens[i].Categoria]);
+
+  FCbItemCat.Items.BeginUpdate;
+  try
+    FCbItemCat.Items.Clear;
+    FCbItemCat.Items.Add(Format('Todas (%d)', [Length(FCatalogoItens)]));
+    for Cat := Low(TCategoriaItemOVS) to High(TCategoriaItemOVS) do
+      FCbItemCat.Items.Add(Format('%s (%d)', [CategoriaItemParaTexto(Cat), Counts[Cat]]));
+    FCbItemCat.ItemIndex := 0;
+  finally
+    FCbItemCat.Items.EndUpdate;
+  end;
+  FiltrarPresetsItensMestre;
+end;
+
+procedure TPanelCloudOVS.FiltrarPresetsItensMestre;
+var
+  i, CatIdx, N: Integer;
+  FiltrarCat: Boolean;
+  CatAlvo: TCategoriaItemOVS;
+begin
+  CatIdx := FCbItemCat.ItemIndex;
+  FiltrarCat := CatIdx > 0;
+  CatAlvo := Low(TCategoriaItemOVS);
+  if FiltrarCat then
+    CatAlvo := TCategoriaItemOVS(EnsureRange(CatIdx - 1, Ord(Low(TCategoriaItemOVS)), Ord(High(TCategoriaItemOVS))));
+
+  FCbItemPreset.Items.BeginUpdate;
+  try
+    FCbItemPreset.Items.Clear;
+    FCbItemPreset.Items.Add('(Personalizado)');
+    SetLength(FItensFiltradosIdx, Length(FCatalogoItens));
+    N := 0;
+    for i := 0 to High(FCatalogoItens) do
+    begin
+      if FiltrarCat and (FCatalogoItens[i].Categoria <> CatAlvo) then Continue;
+      FItensFiltradosIdx[N] := i;
+      Inc(N);
+      FCbItemPreset.Items.Add(Format('%s (%dx%d)',
+        [FCatalogoItens[i].Nome, FCatalogoItens[i].Largura, FCatalogoItens[i].Altura]));
+    end;
+    SetLength(FItensFiltradosIdx, N);
+    FCbItemPreset.ItemIndex := 0;
+  finally
+    FCbItemPreset.Items.EndUpdate;
+  end;
+end;
+
+procedure TPanelCloudOVS.CarregarPreviewAsset(APic: TPicture; const RelPath: string);
+var
+  Resolvido, Norm: string;
+begin
+  if APic = nil then Exit;
+  APic.Clear;
+  if Trim(RelPath) = '' then Exit;
+
+  Resolvido := '';
+  if FCobaia <> nil then
+    Resolvido := FCobaia.ResolverCaminhoAsset(RelPath);
+  if (Resolvido = '') or (not FileExists(Resolvido)) then
+  begin
+    Norm := SetDirSeparators(Trim(RelPath));
+    if FileExists(Norm) then
+      Resolvido := Norm
+    else if FileExists(IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + Norm) then
+      Resolvido := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + Norm
+    else if FileExists(IncludeTrailingPathDelimiter(GetCurrentDir) + Norm) then
+      Resolvido := IncludeTrailingPathDelimiter(GetCurrentDir) + Norm;
+  end;
+
+  if (Resolvido <> '') and FileExists(Resolvido) then
+  begin
+    try
+      APic.LoadFromFile(Resolvido);
+    except
+      APic.Clear;
+    end;
+  end;
+end;
+
+procedure TPanelCloudOVS.CarregarListaDocsMestre;
+var
+  Dir, Ext: string;
+  SR: TSearchRec;
+  Lista: TStringList;
+  i: Integer;
+begin
+  FCbDocMestre.Items.BeginUpdate;
+  Lista := TStringList.Create;
+  try
+    FCbDocMestre.Items.Clear;
+    FCaminhosDocsMestre.Clear;
+
+    Dir := ExtractFilePath(ParamStr(0)) + 'assets' + PathDelim + 'documentos';
+    if not DirectoryExists(Dir) then
+      Dir := GetCurrentDir + PathDelim + 'assets' + PathDelim + 'documentos';
+    if DirectoryExists(Dir) then
+    begin
+      if FindFirst(IncludeTrailingPathDelimiter(Dir) + '*', faAnyFile, SR) = 0 then
+      begin
+        try
+          repeat
+            if (SR.Attr and faDirectory) = 0 then
+            begin
+              Ext := LowerCase(ExtractFileExt(SR.Name));
+              if (Ext = '.jpg') or (Ext = '.jpeg') or (Ext = '.png') then
+                Lista.Add(SR.Name);
+            end;
+          until FindNext(SR) <> 0;
+        finally
+          FindClose(SR);
+        end;
+      end;
+      Lista.Sort;
+      for i := 0 to Lista.Count - 1 do
+      begin
+        FCaminhosDocsMestre.Add('assets/documentos/' + Lista[i]);
+        FCbDocMestre.Items.Add(FormatarTituloDocumentoAsset(Lista[i]));
+      end;
+    end;
+
+    if FCbDocMestre.Items.Count > 0 then
+    begin
+      FCbDocMestre.ItemIndex := 0;
+      FEdDocTitulo.Text := FCbDocMestre.Items[0];
+      CarregarPreviewAsset(FPicDocPreview, FCaminhosDocsMestre[0]);
+      AtualizarCodigoDocPreview;
+    end
+    else
+    begin
+      FEdDocTitulo.Text := '';
+      FEdDocCodigo.Text := '';
+      FPicDocPreview.Clear;
+    end;
+  finally
+    Lista.Free;
+    FCbDocMestre.Items.EndUpdate;
+  end;
+end;
+
+procedure TPanelCloudOVS.AtualizarCodigoDocPreview;
+var
+  Idx: Integer;
+  Tit, Arq: string;
+begin
+  Idx := FCbDocMestre.ItemIndex;
+  if (Idx < 0) or (Idx >= FCaminhosDocsMestre.Count) then
+  begin
+    FEdDocCodigo.Text := '';
+    Exit;
+  end;
+  Arq := FCaminhosDocsMestre[Idx];
+  Tit := Trim(FEdDocTitulo.Text);
+  if Tit = '' then
+    Tit := FormatarTituloDocumentoAsset(Arq);
+  FEdDocCodigo.Text := Tit + '|' + Arq;
 end;
 
 procedure TPanelCloudOVS.RegistrarCodigoHistorico(const Cod, NomeItem: string);
@@ -936,6 +1208,9 @@ begin
   FPnlMestreCobaias.Invalidate;
   FPbMonitorCobaias.Invalidate;
   FPnlMestreCodigo.Invalidate;
+  FPnlMestreDoc.Invalidate;
+  FPbItemPreview.Invalidate;
+  FPbDocPreview.Invalidate;
 end;
 
 procedure TPanelCloudOVS.DefinirModoDev(Ativo: Boolean);
@@ -1064,10 +1339,17 @@ begin
 
   AtualizarLabelAlvoSelecionado;
   AtualizarEstadosBotoes;
+  if (FCbItemPreset.Items.Count > 1) and (FCbItemPreset.ItemIndex <= 0) then
+  begin
+    FCbItemPreset.ItemIndex := 1;
+    CbItemPresetChange(nil);
+  end;
   AtualizarLayout;
   FPnlMestreBanner.Invalidate;
   FPbMonitorCobaias.Invalidate;
   FPbFeedRolagens.Invalidate;
+  FPbItemPreview.Invalidate;
+  FPbDocPreview.Invalidate;
 end;
 
 procedure TPanelCloudOVS.AtualizarEstadosBotoes;
@@ -1479,45 +1761,62 @@ begin
   end;
 end;
 
-procedure TPanelCloudOVS.CbItemPresetChange(Sender: TObject);
+procedure TPanelCloudOVS.CbItemCatChange(Sender: TObject);
 begin
-  case FCbItemPreset.ItemIndex of
-    1: begin
-         FEdItemNome.Text := 'Soro Hemostático';
-         FSeItemL.Value := 1; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 0;
-         FEdItemDesc.Text := 'Estanca sangramento e restaura 1d6 PV.';
-       end;
-    2: begin
-         FEdItemNome.Text := 'Atadura Clínica';
-         FSeItemL.Value := 1; FSeItemA.Value := 1; FSeItemQtd.Value := 2; FSeItemMun.Value := 0;
-         FEdItemDesc.Text := 'Curativo estéril de campanha (+1d4 PV).';
-       end;
-    3: begin
-         FEdItemNome.Text := 'Pistola 9mm';
-         FSeItemL.Value := 2; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 12;
-         FEdItemDesc.Text := 'Arma curta padrão OVS (9mm).';
-       end;
-    4: begin
-         FEdItemNome.Text := 'Escopeta Tática';
-         FSeItemL.Value := 4; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 6;
-         FEdItemDesc.Text := 'Calibre 12 de curto alcance.';
-       end;
-    5: begin
-         FEdItemNome.Text := 'Munição 9mm';
-         FSeItemL.Value := 1; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 15;
-         FEdItemDesc.Text := 'Carregador sobressalente 9mm.';
-       end;
-    6: begin
-         FEdItemNome.Text := 'Lanterna Tática';
-         FSeItemL.Value := 2; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 0;
-         FEdItemDesc.Text := 'Feixe concentrado para áreas sem energia.';
-       end;
-    7: begin
-         FEdItemNome.Text := 'Frasco de Éter';
-         FSeItemL.Value := 1; FSeItemA.Value := 1; FSeItemQtd.Value := 1; FSeItemMun.Value := 0;
-         FEdItemDesc.Text := 'Reagente volátil de laboratório.';
-       end;
+  FiltrarPresetsItensMestre;
+  FItemCorSelecionada := RGBToColor(110, 48, 52);
+  FPicItemPreview.Clear;
+  FPbItemPreview.Invalidate;
+end;
+
+procedure TPanelCloudOVS.CbItemPresetChange(Sender: TObject);
+var
+  IdxLista, CatIdx, i: Integer;
+  Item: TItemCatalogoOVS;
+begin
+  IdxLista := FCbItemPreset.ItemIndex - 1;
+  if (IdxLista < 0) or (IdxLista >= Length(FItensFiltradosIdx)) then
+  begin
+    FItemCorSelecionada := RGBToColor(110, 48, 52);
+    Exit;
   end;
+
+  CatIdx := FItensFiltradosIdx[IdxLista];
+  if (CatIdx < 0) or (CatIdx >= Length(FCatalogoItens)) then Exit;
+  Item := FCatalogoItens[CatIdx];
+
+  FEdItemNome.Text := Item.Nome;
+  FSeItemL.Value := Item.Largura;
+  FSeItemA.Value := Item.Altura;
+  FSeItemQtd.Value := 1;
+  FSeItemMun.Value := Item.MunicaoPadrao;
+  FEdItemDesc.Text := Item.Descricao;
+  FItemCorSelecionada := Item.Cor;
+
+  FCbItemImg.ItemIndex := 0;
+  for i := 0 to FCaminhosItens.Count - 1 do
+  begin
+    if SameText(FCaminhosItens[i], Item.ImagemArquivo) then
+    begin
+      FCbItemImg.ItemIndex := i;
+      Break;
+    end;
+  end;
+
+  CarregarPreviewAsset(FPicItemPreview, Item.ImagemArquivo);
+  FPbItemPreview.Invalidate;
+end;
+
+procedure TPanelCloudOVS.CbItemImgChange(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  Idx := FCbItemImg.ItemIndex;
+  if (Idx >= 0) and (Idx < FCaminhosItens.Count) then
+    CarregarPreviewAsset(FPicItemPreview, FCaminhosItens[Idx])
+  else
+    FPicItemPreview.Clear;
+  FPbItemPreview.Invalidate;
 end;
 
 procedure TPanelCloudOVS.BtnGerarCodigoClick(Sender: TObject);
@@ -1544,7 +1843,7 @@ begin
   if FCliente = nil then Exit;
   if FCliente.GerarCodigoItemUnico(FCliente.MesaAtualId, FEdItemNome.Text, FEdItemDesc.Text, ImgArq,
     FSeItemL.Value, FSeItemA.Value, FSeItemQtd.Value, FSeItemMun.Value, FSeItemMun.Value,
-    Integer(RGBToColor(110, 48, 52)), Cod, MsgErr) then
+    Integer(FItemCorSelecionada), Cod, MsgErr) then
   begin
     FEdCodigoGerado.Text := Cod;
     RegistrarCodigoHistorico(Cod, FEdItemNome.Text);
@@ -1567,6 +1866,48 @@ begin
   Clipboard.AsText := Cod;
   FLbHistoricoCodigos.Font.Color := ColGreenC;
   FLbHistoricoCodigos.Caption := 'Copiado para a área de transferência: ' + Cod;
+end;
+
+procedure TPanelCloudOVS.CbDocMestreChange(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  Idx := FCbDocMestre.ItemIndex;
+  if (Idx < 0) or (Idx >= FCaminhosDocsMestre.Count) then
+  begin
+    FEdDocTitulo.Text := '';
+    FEdDocCodigo.Text := '';
+    FPicDocPreview.Clear;
+    FPbDocPreview.Invalidate;
+    Exit;
+  end;
+  FEdDocTitulo.Text := FormatarTituloDocumentoAsset(FCaminhosDocsMestre[Idx]);
+  CarregarPreviewAsset(FPicDocPreview, FCaminhosDocsMestre[Idx]);
+  AtualizarCodigoDocPreview;
+  FPbDocPreview.Invalidate;
+  FLbDocStatus.Font.Color := ColTxtDimC;
+  FLbDocStatus.Caption := 'Cole o código acima em "03 DOCUMENTOS" do jogador. Material exclusivo do Mestre.';
+end;
+
+procedure TPanelCloudOVS.EdDocTituloChange(Sender: TObject);
+begin
+  AtualizarCodigoDocPreview;
+end;
+
+procedure TPanelCloudOVS.BtnCopiarDocClick(Sender: TObject);
+var
+  Cod: string;
+begin
+  Cod := Trim(FEdDocCodigo.Text);
+  if (Cod = '') or (Pos('|', Cod) <= 1) then
+  begin
+    FLbDocStatus.Font.Color := ColMestreCrimsonVivo;
+    FLbDocStatus.Caption := 'Selecione um documento válido antes de copiar o código.';
+    Exit;
+  end;
+  Clipboard.AsText := Cod;
+  FLbDocStatus.Font.Color := ColGreenC;
+  FLbDocStatus.Caption := 'Código copiado! Cole em "03 DOCUMENTOS" do jogador.';
 end;
 
 procedure TPanelCloudOVS.PbMonitorMouseDown(Sender: TObject; Button: TMouseButton;
@@ -1627,7 +1968,7 @@ var
   Compacto: Boolean;
   AvailW, ColW, ColEsqH, ColDirH, BodyH, Gap: Integer;
   CardW, MonitorCols, MonitorRows, MonitorH, CobaiasH, BtnW3, FilterW: Integer;
-  YCur, CodTop: Integer;
+  YCur, CodTop, CodH, DocTop, DocH, PrevItemSz, PrevDocSz, LeftItemW, LeftDocW: Integer;
 begin
   if (not FInicializado) or FAtualizandoLayout then Exit;
   FAtualizandoLayout := True;
@@ -1730,29 +2071,52 @@ begin
     FLbPortraitMestreStatus.SetBounds(12, YCur, CardW - 24, 18);
 
     CodTop := 162 + CobaiasH + 12;
-    FPnlMestreCodigo.SetBounds(0, CodTop, CardW, 256);
-    FLbItemPreset.SetBounds(12, 36, 46, 18);
-    FCbItemPreset.SetBounds(62, 34, CardW - 74, FCbItemPreset.Height);
-    FLbItemNome.SetBounds(12, 66, 46, 18);
-    FPnlWrapItemNome.SetBounds(62, 64, CardW - 74, 24);
-    FLbItemDims.SetBounds(12, 96, 96, 18);
-    FSeItemL.SetBounds(112, 93, 44, FSeItemL.Height);
-    FSeItemA.SetBounds(160, 93, 44, FSeItemA.Height);
-    FSeItemQtd.SetBounds(208, 93, 46, FSeItemQtd.Height);
-    FSeItemMun.SetBounds(258, 93, 46, FSeItemMun.Height);
-    FLbItemImg.SetBounds(12, 126, 52, 18);
-    FCbItemImg.SetBounds(68, 124, CardW - 80, FCbItemImg.Height);
-    FLbItemDesc.SetBounds(12, 156, 62, 18);
-    FPnlWrapItemDesc.SetBounds(78, 154, CardW - 90, 24);
-    FBtnGerarCodigo.SetBounds(12, 188, 124, 30);
-    FPnlWrapCodigoGerado.SetBounds(144, 191, Max(90, CardW - 232), 24);
-    FBtnCopiarCodigo.SetBounds(CardW - 80, 188, 68, 30);
-    FLbHistoricoCodigos.SetBounds(12, 226, CardW - 24, 20);
+    CodH := 284;
+    PrevItemSz := 80;
+    LeftItemW := Max(160, CardW - 24 - PrevItemSz - 10);
 
-    FPnlMestreCard.SetBounds(0, 0, CardW, CodTop + 256);
+    FPnlMestreCodigo.SetBounds(0, CodTop, CardW, CodH);
+    FLbItemCat.SetBounds(12, 36, 48, 18);
+    FCbItemCat.SetBounds(64, 34, Max(90, LeftItemW - 52), FCbItemCat.Height);
+    FLbItemPreset.SetBounds(12, 66, 48, 18);
+    FCbItemPreset.SetBounds(64, 64, Max(90, LeftItemW - 52), FCbItemPreset.Height);
+    FLbItemNome.SetBounds(12, 96, 48, 18);
+    FPnlWrapItemNome.SetBounds(64, 94, Max(90, LeftItemW - 52), 24);
+    FPbItemPreview.SetBounds(CardW - 12 - PrevItemSz, 36, PrevItemSz, PrevItemSz);
+
+    FLbItemDims.SetBounds(12, 127, 96, 18);
+    FSeItemL.SetBounds(112, 124, 46, FSeItemL.Height);
+    FSeItemA.SetBounds(162, 124, 46, FSeItemA.Height);
+    FSeItemQtd.SetBounds(212, 124, 48, FSeItemQtd.Height);
+    FSeItemMun.SetBounds(264, 124, 48, FSeItemMun.Height);
+    FLbItemImg.SetBounds(12, 156, 52, 18);
+    FCbItemImg.SetBounds(68, 154, CardW - 80, FCbItemImg.Height);
+    FLbItemDesc.SetBounds(12, 186, 62, 18);
+    FPnlWrapItemDesc.SetBounds(78, 184, CardW - 90, 24);
+    FBtnGerarCodigo.SetBounds(12, 218, 124, 30);
+    FPnlWrapCodigoGerado.SetBounds(144, 221, Max(90, CardW - 232), 24);
+    FBtnCopiarCodigo.SetBounds(CardW - 80, 218, 68, 30);
+    FLbHistoricoCodigos.SetBounds(12, 256, CardW - 24, 20);
+
+    DocTop := CodTop + CodH + 12;
+    DocH := 182;
+    PrevDocSz := 80;
+    LeftDocW := Max(160, CardW - 24 - PrevDocSz - 10);
+
+    FPnlMestreDoc.SetBounds(0, DocTop, CardW, DocH);
+    FLbDocMestre.SetBounds(12, 40, 48, 18);
+    FCbDocMestre.SetBounds(64, 38, Max(90, LeftDocW - 52), FCbDocMestre.Height);
+    FLbDocTitulo.SetBounds(12, 74, 48, 18);
+    FPnlWrapDocTitulo.SetBounds(64, 72, Max(90, LeftDocW - 52), 24);
+    FPbDocPreview.SetBounds(CardW - 12 - PrevDocSz, 34, PrevDocSz, PrevDocSz);
+    FPnlWrapDocCodigo.SetBounds(12, 124, Max(120, CardW - 184), 24);
+    FBtnCopiarDoc.SetBounds(CardW - 164, 122, 152, 28);
+    FLbDocStatus.SetBounds(12, 156, CardW - 24, 18);
+
+    FPnlMestreCard.SetBounds(0, 0, CardW, DocTop + DocH);
 
     if FPnlMestreCard.Visible then
-      ColDirH := CodTop + 256
+      ColDirH := DocTop + DocH
     else
       ColDirH := 250;
 
@@ -2332,6 +2696,59 @@ begin
   end;
 
   FPbFeedRolagens.Canvas.Draw(0, 0, FBufFeed);
+end;
+
+procedure DesenharPreviewWell(C: TCanvas; W, H: Integer; APic: TPicture;
+  const FallbackTxt: string; CorFundo, CorBorda, CorTxt: TColor);
+var
+  Pad, MaxW, MaxH, DrawW, DrawH, Ox, Oy: Integer;
+  Escala: Double;
+  TS: TTextStyle;
+begin
+  if (W <= 0) or (H <= 0) then Exit;
+  C.Brush.Color := CorFundo;
+  C.Pen.Color := CorBorda;
+  C.Rectangle(0, 0, W, H);
+
+  if (APic <> nil) and (APic.Width > 0) and (APic.Height > 0) then
+  begin
+    Pad := 5;
+    MaxW := Max(1, W - Pad * 2);
+    MaxH := Max(1, H - Pad * 2);
+    Escala := Min(MaxW / APic.Width, MaxH / APic.Height);
+    DrawW := Max(1, Round(APic.Width * Escala));
+    DrawH := Max(1, Round(APic.Height * Escala));
+    Ox := (W - DrawW) div 2;
+    Oy := (H - DrawH) div 2;
+    C.StretchDraw(Classes.Rect(Ox, Oy, Ox + DrawW, Oy + DrawH), APic.Graphic);
+  end
+  else
+  begin
+    C.Brush.Style := bsClear;
+    C.Font.Name := 'Segoe UI';
+    C.Font.Height := -9;
+    C.Font.Style := [fsBold];
+    C.Font.Color := CorTxt;
+    TS := C.TextStyle;
+    TS.Alignment := taCenter;
+    TS.Layout := tlCenter;
+    TS.Wordbreak := True;
+    TS.SingleLine := False;
+    C.TextRect(Classes.Rect(4, 4, W - 4, H - 4), 4, 4, FallbackTxt, TS);
+    C.Brush.Style := bsSolid;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbItemPreviewPaint(Sender: TObject);
+begin
+  DesenharPreviewWell(FPbItemPreview.Canvas, FPbItemPreview.Width, FPbItemPreview.Height,
+    FPicItemPreview, 'SEM' + LineEnding + 'ITEM', ColMestreWell, ColMestreAco, ColTxtDimC);
+end;
+
+procedure TPanelCloudOVS.PbDocPreviewPaint(Sender: TObject);
+begin
+  DesenharPreviewWell(FPbDocPreview.Canvas, FPbDocPreview.Width, FPbDocPreview.Height,
+    FPicDocPreview, 'SEM' + LineEnding + 'DOC', ColMestreWell, ColMestreAco, ColTxtDimC);
 end;
 
 procedure TPanelCloudOVS.CardPaint(Sender: TObject);

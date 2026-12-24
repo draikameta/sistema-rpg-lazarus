@@ -51,6 +51,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="ubalanceamento"/>
       </Unit>
+      <Unit>
+        <Filename Value="../uitens_data.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="uitens_data"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
