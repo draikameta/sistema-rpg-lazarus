@@ -111,9 +111,31 @@ type
     Resultado: TResultadoTeste;
   end;
 
+  TZonaArmadura = (
+    zaCabeca,
+    zaTronco,
+    zaBracoEsq,
+    zaBracoDir,
+    zaPernas,
+    zaPes
+  );
+
+  TEstadoArmadura = (
+    eaIntacta,
+    eaDanificada,
+    eaDestruida
+  );
+
+  TPecaArmadura = record
+    Nome: string;
+    Estado: TEstadoArmadura;
+    CON, PER, COR, FIS, CRB: Integer;
+    Observacao: string;
+  end;
+
   TCobaia = class
     public
-      const SCHEMA_VERSION_ATUAL = 5;
+      const SCHEMA_VERSION_ATUAL = 6;
     private
       FNome: string;
       FJogador: string;
@@ -146,6 +168,7 @@ type
       FCaminhoFichaAtual: string;
 
       FArmadura: TResistencias;
+      FArmadurasCorpo: array[TZonaArmadura] of TPecaArmadura;
       FSkillCognicao: TCognicao;
       FSkillFisico: TFisico;
       FSkillDiligencia: TDiligencia;
@@ -265,6 +288,15 @@ type
         property Int: TInterpessoal read FSkillInterpessoal;
         property Bat: TBatalha read FSkillBatalha;
         property Ger: TGeral read FSkillGeral;
+
+        function ObterPecaArmadura(Zona: TZonaArmadura): TPecaArmadura;
+        procedure DefinirPecaArmadura(Zona: TZonaArmadura; const Peca: TPecaArmadura);
+        procedure AlterarEstadoArmadura(Zona: TZonaArmadura; NovoEstado: TEstadoArmadura);
+        procedure LimparPecaArmadura(Zona: TZonaArmadura);
+        procedure LimparArmadurasCorpo;
+        function BonusArmaduraZona(Zona: TZonaArmadura; out BCON, BPER, BCOR, BFIS, BCRB: Integer): Boolean;
+        procedure CalcularBonusArmadurasCorpo(out BCON, BPER, BCOR, BFIS, BCRB: Integer);
+        function ObterResistenciaEfetiva(Tipo: TTipoDano): Integer;
   end;
 
   function CondicaoParaTexto(Cond: TCondicao): string;
@@ -273,6 +305,11 @@ type
   function TipoTraumaParaTexto(Tipo: TTipoTrauma): string;
   function ResultadoTesteParaTexto(Res: TResultadoTeste): string;
   function TipoPericiaParaTexto(Tipo: TTipoPericia): string;
+  function ZonaArmaduraParaTexto(Zona: TZonaArmadura): string;
+  function ZonaArmaduraParaSlug(Zona: TZonaArmadura): string;
+  function EstadoArmaduraParaTexto(Estado: TEstadoArmadura): string;
+  function EstadoArmaduraParaSlug(Estado: TEstadoArmadura): string;
+  function SlugParaEstadoArmadura(const S: string): TEstadoArmadura;
 
   implementation
 
@@ -361,6 +398,180 @@ type
     end;
   end;
 
+  function ZonaArmaduraParaTexto(Zona: TZonaArmadura): string;
+  begin
+    case Zona of
+      zaCabeca: Result := 'Cabeça';
+      zaTronco: Result := 'Tronco';
+      zaBracoEsq: Result := 'Braço Esq.';
+      zaBracoDir: Result := 'Braço Dir.';
+      zaPernas: Result := 'Pernas';
+      zaPes: Result := 'Pés / Botas';
+    end;
+  end;
+
+  function ZonaArmaduraParaSlug(Zona: TZonaArmadura): string;
+  begin
+    case Zona of
+      zaCabeca: Result := 'cabeca';
+      zaTronco: Result := 'tronco';
+      zaBracoEsq: Result := 'braco_esq';
+      zaBracoDir: Result := 'braco_dir';
+      zaPernas: Result := 'pernas';
+      zaPes: Result := 'pes';
+    end;
+  end;
+
+  function EstadoArmaduraParaTexto(Estado: TEstadoArmadura): string;
+  begin
+    case Estado of
+      eaIntacta: Result := 'Intacta';
+      eaDanificada: Result := 'Danificada';
+      eaDestruida: Result := 'Destruída';
+    end;
+  end;
+
+  function EstadoArmaduraParaSlug(Estado: TEstadoArmadura): string;
+  begin
+    case Estado of
+      eaIntacta: Result := 'intacta';
+      eaDanificada: Result := 'danificada';
+      eaDestruida: Result := 'destruida';
+    end;
+  end;
+
+  function SlugParaEstadoArmadura(const S: string): TEstadoArmadura;
+  var
+    LowS: string;
+  begin
+    LowS := LowerCase(Trim(S));
+    if (LowS = 'danificada') or (LowS = 'danificado') then
+      Result := eaDanificada
+    else if (LowS = 'destruida') or (LowS = 'destruída') or (LowS = 'destruido') then
+      Result := eaDestruida
+    else
+      Result := eaIntacta;
+  end;
+
+  function TCobaia.ObterPecaArmadura(Zona: TZonaArmadura): TPecaArmadura;
+  begin
+    Result := FArmadurasCorpo[Zona];
+  end;
+
+  procedure TCobaia.DefinirPecaArmadura(Zona: TZonaArmadura; const Peca: TPecaArmadura);
+  var
+    Limpa: TPecaArmadura;
+  begin
+    Limpa.Nome := Trim(Peca.Nome);
+    Limpa.Estado := Peca.Estado;
+    Limpa.CON := Max(0, Peca.CON);
+    Limpa.PER := Max(0, Peca.PER);
+    Limpa.COR := Max(0, Peca.COR);
+    Limpa.FIS := Max(0, Peca.FIS);
+    Limpa.CRB := Max(0, Peca.CRB);
+    Limpa.Observacao := Trim(Peca.Observacao);
+    FArmadurasCorpo[Zona] := Limpa;
+  end;
+
+  procedure TCobaia.AlterarEstadoArmadura(Zona: TZonaArmadura; NovoEstado: TEstadoArmadura);
+  var
+    EstadoAnt: TEstadoArmadura;
+  begin
+    EstadoAnt := FArmadurasCorpo[Zona].Estado;
+    FArmadurasCorpo[Zona].Estado := NovoEstado;
+    if (Trim(FArmadurasCorpo[Zona].Nome) <> '') and (EstadoAnt <> NovoEstado) then
+      RegistrarHistorico(Format('Armadura [%s — %s]: %s -> %s',
+        [ZonaArmaduraParaTexto(Zona), FArmadurasCorpo[Zona].Nome,
+         EstadoArmaduraParaTexto(EstadoAnt), EstadoArmaduraParaTexto(NovoEstado)]));
+  end;
+
+  procedure TCobaia.LimparPecaArmadura(Zona: TZonaArmadura);
+  begin
+    FArmadurasCorpo[Zona].Nome := '';
+    FArmadurasCorpo[Zona].Estado := eaIntacta;
+    FArmadurasCorpo[Zona].CON := 0;
+    FArmadurasCorpo[Zona].PER := 0;
+    FArmadurasCorpo[Zona].COR := 0;
+    FArmadurasCorpo[Zona].FIS := 0;
+    FArmadurasCorpo[Zona].CRB := 0;
+    FArmadurasCorpo[Zona].Observacao := '';
+  end;
+
+  procedure TCobaia.LimparArmadurasCorpo;
+  var
+    z: TZonaArmadura;
+  begin
+    for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+      LimparPecaArmadura(z);
+  end;
+
+  function TCobaia.BonusArmaduraZona(Zona: TZonaArmadura; out BCON, BPER, BCOR, BFIS, BCRB: Integer): Boolean;
+  var
+    P: TPecaArmadura;
+  begin
+    BCON := 0; BPER := 0; BCOR := 0; BFIS := 0; BCRB := 0;
+    P := FArmadurasCorpo[Zona];
+    if (Trim(P.Nome) = '') or (P.Estado = eaDestruida) then
+      Exit(False);
+
+    case P.Estado of
+      eaIntacta:
+        begin
+          BCON := Max(0, P.CON);
+          BPER := Max(0, P.PER);
+          BCOR := Max(0, P.COR);
+          BFIS := Max(0, P.FIS);
+          BCRB := Max(0, P.CRB);
+          Result := True;
+        end;
+      eaDanificada:
+        begin
+          BCON := Max(0, P.CON) div 2;
+          BPER := Max(0, P.PER) div 2;
+          BCOR := Max(0, P.COR) div 2;
+          BFIS := Max(0, P.FIS) div 2;
+          BCRB := Max(0, P.CRB) div 2;
+          Result := True;
+        end;
+    else
+      Result := False;
+    end;
+  end;
+
+  procedure TCobaia.CalcularBonusArmadurasCorpo(out BCON, BPER, BCOR, BFIS, BCRB: Integer);
+  var
+    z: TZonaArmadura;
+    zCON, zPER, zCOR, zFIS, zCRB: Integer;
+  begin
+    BCON := 0; BPER := 0; BCOR := 0; BFIS := 0; BCRB := 0;
+    for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+    begin
+      if BonusArmaduraZona(z, zCON, zPER, zCOR, zFIS, zCRB) then
+      begin
+        Inc(BCON, zCON);
+        Inc(BPER, zPER);
+        Inc(BCOR, zCOR);
+        Inc(BFIS, zFIS);
+        Inc(BCRB, zCRB);
+      end;
+    end;
+  end;
+
+  function TCobaia.ObterResistenciaEfetiva(Tipo: TTipoDano): Integer;
+  var
+    BCON, BPER, BCOR, BFIS, BCRB: Integer;
+  begin
+    CalcularBonusArmadurasCorpo(BCON, BPER, BCOR, BFIS, BCRB);
+    case Tipo of
+      tdConcussivo: Result := Armadura.CON + BCON;
+      tdPerfurante: Result := Armadura.PER + BPER;
+      tdCortante: Result := Armadura.COR + BCOR;
+      tdFisico: Result := Armadura.FIS + BFIS;
+      tdCerebral: Result := Armadura.CRB + BCRB;
+      tdIgnoraArmadura: Result := 0;
+    end;
+  end;
+
   constructor TCobaia.Create(NomeInicial: string; VdMax, SanMax: Integer);
   begin
     FNome := NomeInicial;
@@ -412,6 +623,7 @@ type
     FArmadura.COR := 0;
     FArmadura.FIS := 0;
     FArmadura.CRB := 0;
+    LimparArmadurasCorpo;
   end;
 
   destructor TCobaia.Destroy;
@@ -642,6 +854,7 @@ type
     FDiario := '';
 
     Armadura.CON := 0; Armadura.PER := 0; Armadura.COR := 0; Armadura.FIS := 0; Armadura.CRB := 0;
+    LimparArmadurasCorpo;
 
     Cog.Inteligencia := 0; Cog.Poder := 0; Cog.Psicologia := 0;
     Cog.Medicina := 0; Cog.PrimeirosSocorros := 0; Cog.TesteCognicao := 0;
@@ -808,10 +1021,11 @@ type
 
   procedure TCobaia.SalvarEmArquivo(CaminhoArquivo: string);
   var
-    JRaiz, JAtributos, JIdentidade, JItem, JDoc: TJSONObject;
+    JRaiz, JAtributos, JIdentidade, JItem, JDoc, JArmCorpo, JPeca: TJSONObject;
     JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos: TJSONArray;
     i: Integer;
     c: TCondicao;
+    z: TZonaArmadura;
     ItemAtual: TItem;
     DocAtual: TDocumento;
     Arquivo: TStringList;
@@ -906,6 +1120,22 @@ type
 
       JRaiz.Add('Atributos', JAtributos);
 
+      JArmCorpo := TJSONObject.Create;
+      for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+      begin
+        JPeca := TJSONObject.Create;
+        JPeca.Add('Nome', FArmadurasCorpo[z].Nome);
+        JPeca.Add('Estado', EstadoArmaduraParaSlug(FArmadurasCorpo[z].Estado));
+        JPeca.Add('CON', FArmadurasCorpo[z].CON);
+        JPeca.Add('PER', FArmadurasCorpo[z].PER);
+        JPeca.Add('COR', FArmadurasCorpo[z].COR);
+        JPeca.Add('FIS', FArmadurasCorpo[z].FIS);
+        JPeca.Add('CRB', FArmadurasCorpo[z].CRB);
+        JPeca.Add('Observacao', FArmadurasCorpo[z].Observacao);
+        JArmCorpo.Add(ZonaArmaduraParaSlug(z), JPeca);
+      end;
+      JRaiz.Add('ArmadurasCorpo', JArmCorpo);
+
       JRaiz.Add('Anotacoes', FAnotacoes);
       JRaiz.Add('Diario', FDiario);
 
@@ -971,13 +1201,14 @@ type
     Arquivo: TStringList;
     Parser: TJSONParser;
     JData: TJSONData;
-    JRaiz, JAtributos, JIdentidade: TJSONObject;
+    JRaiz, JAtributos, JIdentidade, JArmCorpo, JPeca: TJSONObject;
     JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos: TJSONArray;
     JItem, JDoc: TJSONObject;
     Temp: TCobaia;
     SchemaVersao: Integer;
     i: Integer;
     CondTemp: TCondicao;
+    z: TZonaArmadura;
     NomeItem, ImgItem, TituloDoc, ArqDoc: string;
     Larg, Alt, PosX, PosY, CorInt, ColMaleta, LinMaleta: Integer;
     UsaSanTemp: Boolean;
@@ -1113,6 +1344,24 @@ type
         Temp.Ger.TesteGeral := JAtributos.Get('Ger_TesteGeral', 0);
       end;
 
+      if JRaiz.Find('ArmadurasCorpo', JArmCorpo) then
+      begin
+        for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+        begin
+          if JArmCorpo.Find(ZonaArmaduraParaSlug(z), JPeca) then
+          begin
+            Temp.FArmadurasCorpo[z].Nome := Trim(JPeca.Get('Nome', ''));
+            Temp.FArmadurasCorpo[z].Estado := SlugParaEstadoArmadura(JPeca.Get('Estado', 'intacta'));
+            Temp.FArmadurasCorpo[z].CON := Max(0, JPeca.Get('CON', 0));
+            Temp.FArmadurasCorpo[z].PER := Max(0, JPeca.Get('PER', 0));
+            Temp.FArmadurasCorpo[z].COR := Max(0, JPeca.Get('COR', 0));
+            Temp.FArmadurasCorpo[z].FIS := Max(0, JPeca.Get('FIS', 0));
+            Temp.FArmadurasCorpo[z].CRB := Max(0, JPeca.Get('CRB', 0));
+            Temp.FArmadurasCorpo[z].Observacao := Trim(JPeca.Get('Observacao', ''));
+          end;
+        end;
+      end;
+
       Temp.FAnotacoes := JRaiz.Get('Anotacoes', '');
       Temp.FDiario := JRaiz.Get('Diario', '');
 
@@ -1214,6 +1463,7 @@ type
       Armadura.COR := Temp.Armadura.COR;
       Armadura.FIS := Temp.Armadura.FIS;
       Armadura.CRB := Temp.Armadura.CRB;
+      FArmadurasCorpo := Temp.FArmadurasCorpo;
 
       Cog.Inteligencia := Temp.Cog.Inteligencia;
       Cog.Poder := Temp.Cog.Poder;
@@ -1352,14 +1602,7 @@ type
   begin
     if DanoBruto < 0 then DanoBruto := 0;
 
-    case Tipo of
-      tdConcussivo: Resistencia := Armadura.CON;
-      tdPerfurante: Resistencia := Armadura.PER;
-      tdCortante: Resistencia := Armadura.COR;
-      tdFisico: Resistencia := Armadura.FIS;
-      tdCerebral: Resistencia := Armadura.CRB;
-      tdIgnoraArmadura: Resistencia := 0;
-    end;
+    Resistencia := ObterResistenciaEfetiva(Tipo);
 
     DanoFinal := DanoBruto - Resistencia;
     if DanoFinal < 0 then DanoFinal := 0;

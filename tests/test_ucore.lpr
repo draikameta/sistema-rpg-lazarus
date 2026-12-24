@@ -1110,6 +1110,158 @@ begin
   end;
 end;
 
+procedure TestArmadurasAnatomicas;
+var
+  C, CLoad, CLegacy: TCobaia;
+  P, Lido: TPecaArmadura;
+  z: TZonaArmadura;
+  BCON, BPER, BCOR, BFIS, BCRB: Integer;
+  TempArq, LegacyArq: string;
+  SL: TStringList;
+  Parser: TJSONParser;
+  JData: TJSONData;
+  DanoFinal: Integer;
+  AchouHist: Boolean;
+  i: Integer;
+begin
+  WriteLn('Running TestArmadurasAnatomicas...');
+  TempArq := GetTempDir + 'test_ovs_armaduras_v6.rpg';
+  LegacyArq := GetTempDir + 'test_ovs_armaduras_legacy.rpg';
+  C := TCobaia.Create('Cobaia Blindada', 20, 20);
+  CLoad := TCobaia.Create('Vazia', 1, 1);
+  CLegacy := TCobaia.Create('VaziaLegacy', 1, 1);
+  try
+    // 1. Todas as 6 zonas comecam vazias e intactas
+    for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+    begin
+      Lido := C.ObterPecaArmadura(z);
+      AssertEqStr('', Lido.Nome, 'Zona inicial vazia: ' + ZonaArmaduraParaSlug(z));
+      AssertTrue(Lido.Estado = eaIntacta, 'Zona inicial intacta: ' + ZonaArmaduraParaSlug(z));
+    end;
+    C.CalcularBonusArmadurasCorpo(BCON, BPER, BCOR, BFIS, BCRB);
+    AssertEqInt(0, BCON + BPER + BCOR + BFIS + BCRB, 'Bonus inicial total zero');
+
+    // 2. Equipar 3 pecas (Intacta, Danificada, Destruida)
+    P.Nome := 'Máscara de Gás';
+    P.Estado := eaIntacta;
+    P.CON := 1; P.PER := 1; P.COR := 0; P.FIS := 2; P.CRB := 0;
+    P.Observacao := 'Filtro integro';
+    C.DefinirPecaArmadura(zaCabeca, P);
+
+    P.Nome := 'Colete Balístico';
+    P.Estado := eaDanificada;
+    P.CON := 3; P.PER := 4; P.COR := 2; P.FIS := 1; P.CRB := 0;
+    P.Observacao := 'Placa trincada';
+    C.DefinirPecaArmadura(zaTronco, P);
+
+    P.Nome := 'Braçadeira';
+    P.Estado := eaDestruida;
+    P.CON := 2; P.PER := 2; P.COR := 2; P.FIS := 2; P.CRB := 2;
+    P.Observacao := 'Quebrada';
+    C.DefinirPecaArmadura(zaBracoEsq, P);
+
+    // Bonus individual
+    AssertTrue(C.BonusArmaduraZona(zaCabeca, BCON, BPER, BCOR, BFIS, BCRB), 'Cabeca intacta ativa');
+    AssertEqInt(1, BCON, 'Cabeca CON');
+    AssertEqInt(1, BPER, 'Cabeca PER');
+    AssertEqInt(2, BFIS, 'Cabeca FIS');
+
+    AssertTrue(C.BonusArmaduraZona(zaTronco, BCON, BPER, BCOR, BFIS, BCRB), 'Tronco danificado ativo');
+    AssertEqInt(1, BCON, 'Tronco danif CON floor(3/2)=1');
+    AssertEqInt(2, BPER, 'Tronco danif PER floor(4/2)=2');
+    AssertEqInt(1, BCOR, 'Tronco danif COR floor(2/2)=1');
+    AssertEqInt(0, BFIS, 'Tronco danif FIS floor(1/2)=0');
+
+    AssertTrue(not C.BonusArmaduraZona(zaBracoEsq, BCON, BPER, BCOR, BFIS, BCRB), 'Braco destruido inativo');
+    AssertEqInt(0, BCON + BPER + BCOR + BFIS + BCRB, 'Braco destruido bonus zero');
+
+    // Soma total
+    C.CalcularBonusArmadurasCorpo(BCON, BPER, BCOR, BFIS, BCRB);
+    AssertEqInt(2, BCON, 'Soma CON');
+    AssertEqInt(3, BPER, 'Soma PER');
+    AssertEqInt(1, BCOR, 'Soma COR');
+    AssertEqInt(2, BFIS, 'Soma FIS');
+    AssertEqInt(0, BCRB, 'Soma CRB');
+
+    // 3. Base + BonusCorpo e AplicarDano
+    C.Armadura.PER := 2;
+    AssertEqInt(5, C.ObterResistenciaEfetiva(tdPerfurante), 'Res efetiva PER = base(2) + bonus(3)');
+    AssertEqInt(0, C.ObterResistenciaEfetiva(tdIgnoraArmadura), 'IgnoraArmadura sempre 0');
+
+    DanoFinal := C.AplicarDano(8, tdPerfurante, 'Tiro de teste');
+    AssertEqInt(3, DanoFinal, 'DanoFinal = 8 - 5 = 3');
+    AssertEqInt(17, C.VidaAtual, 'VidaAtual = 20 - 3 = 17');
+
+    // 4. AlterarEstadoArmadura atualiza e registra historico
+    C.AlterarEstadoArmadura(zaCabeca, eaDanificada);
+    AssertTrue(C.ObterPecaArmadura(zaCabeca).Estado = eaDanificada, 'Cabeca alterada para Danificada');
+    AchouHist := False;
+    for i := 0 to C.Historico.Count - 1 do
+      if Pos('Máscara de Gás', C.Historico[i]) > 0 then
+        AchouHist := True;
+    AssertTrue(AchouHist, 'AlterarEstadoArmadura deve registrar no Historico');
+
+    // 5. Roundtrip schemaVersion = 6
+    C.SalvarEmArquivo(TempArq);
+    SL := TStringList.Create;
+    try
+      SL.LoadFromFile(TempArq);
+      Parser := TJSONParser.Create(SL.Text, [joUTF8]);
+      try
+        JData := Parser.Parse;
+        try
+          AssertEqInt(6, TJSONObject(JData).Get('schemaVersion', -1), 'schemaVersion deve ser 6');
+        finally
+          JData.Free;
+        end;
+      finally
+        Parser.Free;
+      end;
+    finally
+      SL.Free;
+    end;
+
+    CLoad.CarregarDeArquivo(TempArq);
+    Lido := CLoad.ObterPecaArmadura(zaCabeca);
+    AssertEqStr('Máscara de Gás', Lido.Nome, 'Roundtrip Cabeca Nome');
+    AssertTrue(Lido.Estado = eaDanificada, 'Roundtrip Cabeca Estado');
+    AssertEqInt(2, Lido.FIS, 'Roundtrip Cabeca FIS');
+    AssertEqStr('Filtro integro', Lido.Observacao, 'Roundtrip Cabeca Obs');
+
+    Lido := CLoad.ObterPecaArmadura(zaTronco);
+    AssertEqStr('Colete Balístico', Lido.Nome, 'Roundtrip Tronco Nome');
+    AssertTrue(Lido.Estado = eaDanificada, 'Roundtrip Tronco Estado');
+    AssertEqInt(4, Lido.PER, 'Roundtrip Tronco PER');
+
+    Lido := CLoad.ObterPecaArmadura(zaBracoEsq);
+    AssertEqStr('Braçadeira', Lido.Nome, 'Roundtrip BracoEsq Nome');
+    AssertTrue(Lido.Estado = eaDestruida, 'Roundtrip BracoEsq Estado');
+
+    AssertEqStr('', CLoad.ObterPecaArmadura(zaPernas).Nome, 'Roundtrip Pernas vazia');
+
+    // 6. Compatibilidade legada (sem ArmadurasCorpo)
+    SL := TStringList.Create;
+    try
+      SL.Text := '{"schemaVersion":5,"Nome":"Legado","VidaMax":10,"VidaAtual":10,"SanMax":10,"SanAtual":10}';
+      SL.SaveToFile(LegacyArq);
+    finally
+      SL.Free;
+    end;
+    CLegacy.CarregarDeArquivo(LegacyArq);
+    for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+    begin
+      AssertEqStr('', CLegacy.ObterPecaArmadura(z).Nome, 'Legado zona vazia');
+      AssertTrue(CLegacy.ObterPecaArmadura(z).Estado = eaIntacta, 'Legado zona intacta');
+    end;
+  finally
+    if FileExists(TempArq) then DeleteFile(TempArq);
+    if FileExists(LegacyArq) then DeleteFile(LegacyArq);
+    C.Free;
+    CLoad.Free;
+    CLegacy.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1125,6 +1277,7 @@ begin
   TestEtapa4TemasECloud;
   TestBalanceamentoPermanente;
   TestCatalogoItensEDocs;
+  TestArmadurasAnatomicas;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

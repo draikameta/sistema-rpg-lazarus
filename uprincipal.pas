@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
   StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
   Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui,
-  uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento;
+  uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento, uarmadura_ui;
 
 type
 
@@ -478,12 +478,20 @@ type
     FBufRetrato: TBitmap;
     FBufMaleta: TBitmap;
     FBtnSalvarBaseDev: TSpeedButton;
+    FPainelArmadura: TPanelArmaduraOVS;
+    FBtnAbrirArmaduras: TSpeedButton;
+    FModoArmaduraAtivo: Boolean;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
     procedure tmrCloudSyncTimer(Sender: TObject);
     procedure pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure BtnSalvarBaseDevClick(Sender: TObject);
+    procedure AlternarModoArmadura(Ativar: Boolean);
+    procedure BtnAbrirArmadurasClick(Sender: TObject);
+    procedure OnVoltarMaletaClick(Sender: TObject);
+    procedure OnArmaduraAlterada(Sender: TObject);
+    procedure paArmaduraClick(Sender: TObject);
     procedure AplicarTemaPersonagemAtual;
     procedure InicializarCloudOVS;
     procedure ScrollBoxPericiasPaint(Sender: TObject);
@@ -662,6 +670,51 @@ begin
   if gbCondicoes <> nil then gbCondicoes.Invalidate;
   if gbHistorico <> nil then gbHistorico.Invalidate;
   if Assigned(FPainelCatalogo) then FPainelCatalogo.Invalidate;
+  if Assigned(FPainelArmadura) then FPainelArmadura.AplicarTema(FTemaAtual);
+end;
+
+procedure TForm1.AlternarModoArmadura(Ativar: Boolean);
+begin
+  FModoArmaduraAtivo := Ativar;
+  if pnlMaletaArea <> nil then pnlMaletaArea.Visible := not Ativar;
+  if pnlDetalhesItem <> nil then pnlDetalhesItem.Visible := not Ativar;
+  if Assigned(FPainelArmadura) then
+  begin
+    FPainelArmadura.Visible := Ativar;
+    if Ativar then
+    begin
+      FPainelArmadura.Configurar(CobaiaPlayer);
+      FPainelArmadura.AplicarTema(FTemaAtual);
+      FPainelArmadura.AtualizarDados;
+      FPainelArmadura.AtualizarLayout;
+      FPainelArmadura.BringToFront;
+    end;
+  end;
+end;
+
+procedure TForm1.BtnAbrirArmadurasClick(Sender: TObject);
+begin
+  AlternarModoArmadura(True);
+end;
+
+procedure TForm1.OnVoltarMaletaClick(Sender: TObject);
+begin
+  AlternarModoArmadura(False);
+  CalcularGeometriaMaleta;
+  if pbMaleta <> nil then pbMaleta.Invalidate;
+end;
+
+procedure TForm1.OnArmaduraAlterada(Sender: TObject);
+begin
+  AtualizarHistoricoUI;
+  if paArmadura <> nil then paArmadura.Invalidate;
+end;
+
+procedure TForm1.paArmaduraClick(Sender: TObject);
+begin
+  PageControl1.ActivePageIndex := 1;
+  AlternarModoArmadura(True);
+  if pbTopNav <> nil then pbTopNav.Invalidate;
 end;
 
 procedure TForm1.ScrollBoxPericiasPaint(Sender: TObject);
@@ -795,27 +848,47 @@ end;
 
 procedure TForm1.seResCONChange(Sender: TObject);
 begin
-  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.CON := seResCON.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Armadura.CON := seResCON.Value;
+    if Assigned(FPainelArmadura) and FPainelArmadura.Visible then FPainelArmadura.AtualizarDados;
+  end;
 end;
 
 procedure TForm1.seResPERChange(Sender: TObject);
 begin
-  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.PER := seResPER.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Armadura.PER := seResPER.Value;
+    if Assigned(FPainelArmadura) and FPainelArmadura.Visible then FPainelArmadura.AtualizarDados;
+  end;
 end;
 
 procedure TForm1.seResCORChange(Sender: TObject);
 begin
-  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.COR := seResCOR.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Armadura.COR := seResCOR.Value;
+    if Assigned(FPainelArmadura) and FPainelArmadura.Visible then FPainelArmadura.AtualizarDados;
+  end;
 end;
 
 procedure TForm1.seResFISChange(Sender: TObject);
 begin
-  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.FIS := seResFIS.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Armadura.FIS := seResFIS.Value;
+    if Assigned(FPainelArmadura) and FPainelArmadura.Visible then FPainelArmadura.AtualizarDados;
+  end;
 end;
 
 procedure TForm1.seResCRBChange(Sender: TObject);
 begin
-  if CobaiaPlayer <> nil then CobaiaPlayer.Armadura.CRB := seResCRB.Value;
+  if CobaiaPlayer <> nil then
+  begin
+    CobaiaPlayer.Armadura.CRB := seResCRB.Value;
+    if Assigned(FPainelArmadura) and FPainelArmadura.Visible then FPainelArmadura.AtualizarDados;
+  end;
 end;
 
 
@@ -1130,6 +1203,8 @@ begin
   AplicarTemaPersonagemAtual;
   if Assigned(FPainelCloud) then
     FPainelCloud.AtualizarReferenciaCobaia(CobaiaPlayer);
+  if Assigned(FPainelArmadura) then
+    FPainelArmadura.Configurar(CobaiaPlayer);
 end;
 
 procedure TForm1.laPericiaClick(Sender: TObject);
@@ -1916,9 +1991,12 @@ var
   i, Sep, TabReq, WReq, HReq, VagaX, VagaY, QtdBal: Integer;
   Arg, Val, MsgBal: string;
   DemoMestre: Boolean;
+  DemoArmadura: Boolean;
 begin
   Randomize;
   DemoMestre := False;
+  DemoArmadura := False;
+  FModoArmaduraAtivo := False;
   DeslocamentoX := 0;
   FSincronizandoUI := False;
   ItemSelecionado := nil;
@@ -2036,6 +2114,34 @@ begin
 
   InicializarCloudOVS;
 
+  FBtnAbrirArmaduras := TSpeedButton.Create(Self);
+  FBtnAbrirArmaduras.Parent := pnlMaletaTopo;
+  FBtnAbrirArmaduras.Tag := 1;
+  FBtnAbrirArmaduras.Caption := 'Armaduras (6 Zonas)';
+  FBtnAbrirArmaduras.Cursor := crHandPoint;
+  FBtnAbrirArmaduras.Flat := True;
+  FBtnAbrirArmaduras.Transparent := False;
+  FBtnAbrirArmaduras.Hint := 'Abrir painel anatômico de armaduras (6 zonas do corpo)';
+  FBtnAbrirArmaduras.ShowHint := True;
+  FBtnAbrirArmaduras.OnPaint := @TacticalButtonPaint;
+  FBtnAbrirArmaduras.OnClick := @BtnAbrirArmadurasClick;
+
+  FPainelArmadura := TPanelArmaduraOVS.Create(pnlInventarioRoot);
+  FPainelArmadura.Parent := pnlInventarioRoot;
+  FPainelArmadura.Align := alClient;
+  FPainelArmadura.Visible := False;
+  FPainelArmadura.OnArmaduraAlterada := @OnArmaduraAlterada;
+  FPainelArmadura.OnVoltarMaleta := @OnVoltarMaletaClick;
+  FPainelArmadura.Configurar(CobaiaPlayer);
+
+  if paArmadura <> nil then
+  begin
+    paArmadura.Cursor := crHandPoint;
+    paArmadura.Hint := 'Clique para abrir Armaduras Anatômicas (6 zonas)';
+    paArmadura.ShowHint := True;
+    paArmadura.OnClick := @paArmaduraClick;
+  end;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
@@ -2080,11 +2186,20 @@ begin
     else if Pos('--demo-path=', Arg) = 1 then
       FModoDemoCaminho := Trim(Copy(Arg, 13, 80))
     else if Arg = '--demo-mestre' then
-      DemoMestre := True;
+      DemoMestre := True
+    else if Arg = '--demo-armadura' then
+      DemoArmadura := True;
   end;
 
   if DemoMestre and Assigned(FPainelCloud) then
     FPainelCloud.CarregarDemoMestre;
+
+  if DemoArmadura and Assigned(FPainelArmadura) then
+  begin
+    PageControl1.ActivePageIndex := 1;
+    FPainelArmadura.CarregarDemoArmaduras;
+    AlternarModoArmadura(True);
+  end;
 
   if FModoDemoChar <> '' then
   begin
@@ -2499,6 +2614,8 @@ begin
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
+  if Assigned(FPainelArmadura) then
+    FPainelArmadura.AtualizarLayout;
   pnlLateral.Invalidate;
   if pbRetratoCobaia <> nil then
     pbRetratoCobaia.Invalidate;
@@ -2563,6 +2680,11 @@ begin
   OrganizarLayoutPericias;
   CalcularGeometriaMaleta;
   pbMaleta.Invalidate;
+  if (PageControl1.ActivePageIndex = 1) and Assigned(FPainelArmadura) and FModoArmaduraAtivo then
+  begin
+    FPainelArmadura.AtualizarLayout;
+    FPainelArmadura.AtualizarDados;
+  end;
   if (PageControl1.ActivePageIndex = 4) and Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
   if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
@@ -3248,6 +3370,7 @@ var
   W, H: Integer;
   Titulo, RubTxt: string;
   Accent: TColor;
+  BCON, BPER, BCOR, BFIS, BCRB: Integer;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
@@ -3336,6 +3459,16 @@ begin
       RubTxt := Format('₽ %d', [CobaiaPlayer.Rublos]);
       Font.Color := ColAmber;
       TextOut(W - TextWidth(RubTxt) - 10, 7, RubTxt);
+    end
+    else if (P = paArmadura) and (CobaiaPlayer <> nil) then
+    begin
+      CobaiaPlayer.CalcularBonusArmadurasCorpo(BCON, BPER, BCOR, BFIS, BCRB);
+      if (BCON + BPER + BCOR + BFIS + BCRB) > 0 then
+      begin
+        RubTxt := '+PEÇAS';
+        Font.Color := ColGreen;
+        TextOut(W - TextWidth(RubTxt) - 10, 7, RubTxt);
+      end;
     end;
     Brush.Style := bsSolid;
   end;
@@ -3820,6 +3953,20 @@ procedure TForm1.CalcularGeometriaMaleta;
 var
   GridCols, GridRows, W, H, AvailW, AvailH, CaseW, CaseH: Integer;
 begin
+  if Assigned(FBtnAbrirArmaduras) and (pnlMaletaTopo <> nil) then
+  begin
+    if btnReceberItem <> nil then
+      btnReceberItem.SetBounds(14, 10, 146, 32);
+    if btnNovoItemManual <> nil then
+      btnNovoItemManual.SetBounds(168, 10, 106, 32);
+    FBtnAbrirArmaduras.SetBounds(Max(286, pnlMaletaTopo.ClientWidth - 156), 10, 144, 32);
+    if laMaletaDica <> nil then
+    begin
+      laMaletaDica.SetBounds(282, 8, Max(60, FBtnAbrirArmaduras.Left - 290), 36);
+      laMaletaDica.Caption := 'Arraste  •  R gira' + LineEnding + 'Dir. descarta';
+      laMaletaDica.Visible := laMaletaDica.Width >= 90;
+    end;
+  end;
   if pbMaleta = nil then Exit;
   W := pbMaleta.Width;
   H := pbMaleta.Height;
