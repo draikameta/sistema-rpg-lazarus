@@ -129,6 +129,9 @@ type
     FSeItemA: TSpinEdit;
     FSeItemQtd: TSpinEdit;
     FSeItemMun: TSpinEdit;
+    FLbItemDur: TLabel;
+    FSeItemDur: TSpinEdit;
+    FChkItemDurVisivel: TCheckBox;
     FLbItemImg: TLabel;
     FCbItemImg: TComboBox;
     FPbItemPreview: TPaintBox;
@@ -772,6 +775,23 @@ begin
   FSeItemA.Color := ColMestreWell; FSeItemA.Font.Color := ColMestreOsso;
   FSeItemQtd.Color := ColMestreWell; FSeItemQtd.Font.Color := ColMestreOsso;
   FSeItemMun.Color := ColMestreWell; FSeItemMun.Font.Color := ColMestreOsso;
+
+  FLbItemDur := CriarLabelFixo(FPnlMestreCodigo, 'Durab. (0=sem):', ColTxtMutC, True, -10);
+  FSeItemDur := TSpinEdit.Create(Self);
+  FSeItemDur.Parent := FPnlMestreCodigo;
+  FSeItemDur.MinValue := 0;
+  FSeItemDur.MaxValue := 99;
+  FSeItemDur.Value := 0;
+  FSeItemDur.Color := ColMestreWell;
+  FSeItemDur.Font.Color := ColMestreOsso;
+
+  FChkItemDurVisivel := TCheckBox.Create(Self);
+  FChkItemDurVisivel.Parent := FPnlMestreCodigo;
+  FChkItemDurVisivel.Caption := 'Visível p/ jogador';
+  FChkItemDurVisivel.Checked := False;
+  FChkItemDurVisivel.Font.Name := 'Segoe UI';
+  FChkItemDurVisivel.Font.Height := -10;
+  FChkItemDurVisivel.Font.Color := ColMestreOsso;
 
   FLbItemImg := CriarLabelFixo(FPnlMestreCodigo, 'Imagem:', ColTxtMutC, True, -10);
   FCbItemImg := TComboBox.Create(Self);
@@ -1790,6 +1810,11 @@ begin
   FSeItemA.Value := Item.Altura;
   FSeItemQtd.Value := 1;
   FSeItemMun.Value := Item.MunicaoPadrao;
+  if Item.Categoria = ciArmasBrancas then
+    FSeItemDur.Value := 2
+  else
+    FSeItemDur.Value := 0;
+  FChkItemDurVisivel.Checked := False;
   FEdItemDesc.Text := Item.Descricao;
   FItemCorSelecionada := Item.Cor;
 
@@ -1843,7 +1868,7 @@ begin
   if FCliente = nil then Exit;
   if FCliente.GerarCodigoItemUnico(FCliente.MesaAtualId, FEdItemNome.Text, FEdItemDesc.Text, ImgArq,
     FSeItemL.Value, FSeItemA.Value, FSeItemQtd.Value, FSeItemMun.Value, FSeItemMun.Value,
-    Integer(FItemCorSelecionada), Cod, MsgErr) then
+    Integer(FItemCorSelecionada), Cod, MsgErr, FSeItemDur.Value, FChkItemDurVisivel.Checked) then
   begin
     FEdCodigoGerado.Text := Cod;
     RegistrarCodigoHistorico(Cod, FEdItemNome.Text);
@@ -2071,7 +2096,7 @@ begin
     FLbPortraitMestreStatus.SetBounds(12, YCur, CardW - 24, 18);
 
     CodTop := 162 + CobaiasH + 12;
-    CodH := 284;
+    CodH := 316;
     PrevItemSz := 80;
     LeftItemW := Max(160, CardW - 24 - PrevItemSz - 10);
 
@@ -2089,14 +2114,18 @@ begin
     FSeItemA.SetBounds(162, 124, 46, FSeItemA.Height);
     FSeItemQtd.SetBounds(212, 124, 48, FSeItemQtd.Height);
     FSeItemMun.SetBounds(264, 124, 48, FSeItemMun.Height);
-    FLbItemImg.SetBounds(12, 156, 52, 18);
-    FCbItemImg.SetBounds(68, 154, CardW - 80, FCbItemImg.Height);
-    FLbItemDesc.SetBounds(12, 186, 62, 18);
-    FPnlWrapItemDesc.SetBounds(78, 184, CardW - 90, 24);
-    FBtnGerarCodigo.SetBounds(12, 218, 124, 30);
-    FPnlWrapCodigoGerado.SetBounds(144, 221, Max(90, CardW - 232), 24);
-    FBtnCopiarCodigo.SetBounds(CardW - 80, 218, 68, 30);
-    FLbHistoricoCodigos.SetBounds(12, 256, CardW - 24, 20);
+    FLbItemDur.SetBounds(12, 157, 96, 18);
+    FSeItemDur.SetBounds(112, 154, 52, FSeItemDur.Height);
+    FChkItemDurVisivel.Left := 174;
+    FChkItemDurVisivel.Top := 156;
+    FLbItemImg.SetBounds(12, 186, 52, 18);
+    FCbItemImg.SetBounds(68, 184, CardW - 80, FCbItemImg.Height);
+    FLbItemDesc.SetBounds(12, 216, 62, 18);
+    FPnlWrapItemDesc.SetBounds(78, 214, CardW - 90, 24);
+    FBtnGerarCodigo.SetBounds(12, 248, 124, 30);
+    FPnlWrapCodigoGerado.SetBounds(144, 251, Max(90, CardW - 232), 24);
+    FBtnCopiarCodigo.SetBounds(CardW - 80, 248, 68, 30);
+    FLbHistoricoCodigos.SetBounds(12, 286, CardW - 24, 20);
 
     DocTop := CodTop + CodH + 12;
     DocH := 182;

@@ -1210,7 +1210,7 @@ begin
       try
         JData := Parser.Parse;
         try
-          AssertEqInt(6, TJSONObject(JData).Get('schemaVersion', -1), 'schemaVersion deve ser 6');
+          AssertEqInt(TCobaia.SCHEMA_VERSION_ATUAL, TJSONObject(JData).Get('schemaVersion', -1), 'schemaVersion deve ser atual');
         finally
           JData.Free;
         end;
@@ -1262,6 +1262,121 @@ begin
   end;
 end;
 
+procedure TestDurabilidadeArmas;
+var
+  C, CLoad, CLegacy: TCobaia;
+  ItemComum, Faca, Carregada: TItem;
+  Quebrou, AchouQuebra: Boolean;
+  Msg, TempArq, LegacyArq: string;
+  SL: TStringList;
+  Parser: TJSONParser;
+  JData: TJSONData;
+  i: Integer;
+begin
+  C := TCobaia.Create('TesteDurab', 20, 20);
+  CLoad := TCobaia.Create('L', 10, 10);
+  CLegacy := TCobaia.Create('G', 10, 10);
+  TempArq := GetTempFileName('', 'ovs_dur_');
+  LegacyArq := GetTempFileName('', 'ovs_dur_leg_');
+  try
+    // 1. Item comum (sem durabilidade)
+    C.AddItem('Lanterna', 1, 1, 0, 0, clGray);
+    ItemComum := C.ObterItemNaPosicao(0, 0);
+    AssertEqInt(0, ItemComum.DurabilidadeMax, 'Default DurabilidadeMax = 0');
+    AssertEqInt(0, ItemComum.DurabilidadeAtual, 'Default DurabilidadeAtual = 0');
+    AssertTrue(not ItemComum.DurabilidadeVisivel, 'Default DurabilidadeVisivel = False');
+    AssertTrue(not C.ItemQuebrado(ItemComum), 'Item comum nao esta quebrado');
+    AssertTrue(not C.DesgastarArma(ItemComum, Quebrou, 'Teste'), 'Item comum nao desgasta');
+    AssertTrue(not Quebrou, 'Item comum nao quebra');
+
+    // 2. Arma branca 2/2 equipada (oculta ao jogador)
+    C.AddItem('Faca', 2, 1, 1, 0, clSilver);
+    Faca := C.ObterItemNaPosicao(1, 0);
+    Faca.DurabilidadeMax := 2;
+    Faca.DurabilidadeAtual := 2;
+    Faca.DurabilidadeVisivel := False;
+    Faca.Equipado := True;
+
+    AssertTrue(C.ObterArmaEquipadaComDurabilidade = Faca, 'Deve encontrar faca equipada');
+
+    // 3. Primeiro desgaste (100 natural): 2 -> 1
+    AssertTrue(C.DesgastarArma(Faca, Quebrou, '100 natural em Luta'), 'Primeiro desgaste deve ocorrer');
+    AssertTrue(not Quebrou, 'Nao deve quebrar em 1/2');
+    AssertEqInt(1, Faca.DurabilidadeAtual, 'Durabilidade deve ir para 1');
+    AssertTrue(Faca.Equipado, 'Faca continua equipada em 1/2');
+
+    // 4. Segundo desgaste: 1 -> 0 (quebra e desequipa)
+    AssertTrue(C.DesgastarArma(Faca, Quebrou, '100 natural em Luta'), 'Segundo desgaste deve ocorrer');
+    AssertTrue(Quebrou, 'Deve quebrar ao chegar em 0');
+    AssertEqInt(0, Faca.DurabilidadeAtual, 'Durabilidade deve ir para 0');
+    AssertTrue(not Faca.Equipado, 'Arma quebrada deve ser desequipada');
+    AssertTrue(C.ItemQuebrado(Faca), 'ItemQuebrado deve ser True');
+    AssertTrue(C.ObterArmaEquipadaComDurabilidade = nil, 'Nenhuma arma equipada valida');
+    AssertTrue(not C.UsarItem(Faca, Msg), 'UsarItem deve bloquear arma quebrada');
+    AssertTrue(Pos('quebrado', Msg) > 0, 'Mensagem deve indicar item quebrado');
+    AssertTrue(not C.DesgastarArma(Faca, Quebrou, 'Extra'), 'Nao desgasta arma ja quebrada');
+
+    AchouQuebra := False;
+    for i := 0 to C.Historico.Count - 1 do
+      if Pos('ARMA QUEBRADA', C.Historico[i]) > 0 then
+        AchouQuebra := True;
+    AssertTrue(AchouQuebra, 'Historico deve registrar ARMA QUEBRADA');
+
+    // 5. Roundtrip JSON v7 (com arma intacta visivel + arma quebrada oculta)
+    Faca.DurabilidadeMax := 3;
+    Faca.DurabilidadeAtual := 2;
+    Faca.DurabilidadeVisivel := True;
+    C.SalvarEmArquivo(TempArq);
+
+    SL := TStringList.Create;
+    try
+      SL.LoadFromFile(TempArq);
+      Parser := TJSONParser.Create(SL.Text, [joUTF8]);
+      try
+        JData := Parser.Parse;
+        try
+          AssertEqInt(7, TJSONObject(JData).Get('schemaVersion', -1), 'schemaVersion deve ser 7');
+        finally
+          JData.Free;
+        end;
+      finally
+        Parser.Free;
+      end;
+    finally
+      SL.Free;
+    end;
+
+    CLoad.CarregarDeArquivo(TempArq);
+    Carregada := CLoad.ObterItemNaPosicao(1, 0);
+    AssertTrue(Carregada <> nil, 'Faca recarregada deve existir');
+    AssertEqInt(3, Carregada.DurabilidadeMax, 'Roundtrip DurabilidadeMax');
+    AssertEqInt(2, Carregada.DurabilidadeAtual, 'Roundtrip DurabilidadeAtual');
+    AssertTrue(Carregada.DurabilidadeVisivel, 'Roundtrip DurabilidadeVisivel');
+
+    // 6. Compatibilidade legada (item sem chaves de durabilidade)
+    SL := TStringList.Create;
+    try
+      SL.Text := '{"schemaVersion":6,"Nome":"Legado","VidaMax":10,"VidaAtual":10,"SanMax":10,"SanAtual":10,' +
+        '"Inventario":[{"Nome":"Canivete","Largura":1,"Altura":1,"X":0,"Y":0,"Cor":0}]}';
+      SL.SaveToFile(LegacyArq);
+    finally
+      SL.Free;
+    end;
+    CLegacy.CarregarDeArquivo(LegacyArq);
+    Carregada := CLegacy.ObterItemNaPosicao(0, 0);
+    AssertTrue(Carregada <> nil, 'Item legado deve existir');
+    AssertEqInt(0, Carregada.DurabilidadeMax, 'Legado DurabilidadeMax = 0');
+    AssertEqInt(0, Carregada.DurabilidadeAtual, 'Legado DurabilidadeAtual = 0');
+    AssertTrue(not Carregada.DurabilidadeVisivel, 'Legado DurabilidadeVisivel = False');
+  finally
+    if FileExists(TempArq) then DeleteFile(TempArq);
+    if FileExists(LegacyArq) then DeleteFile(LegacyArq);
+    C.Free;
+    CLoad.Free;
+    CLegacy.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1278,6 +1393,7 @@ begin
   TestBalanceamentoPermanente;
   TestCatalogoItensEDocs;
   TestArmadurasAnatomicas;
+  TestDurabilidadeArmas;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

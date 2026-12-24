@@ -79,6 +79,8 @@ type
     Quantidade: Integer;
     MunicaoAtual: Integer;
     MunicaoMax: Integer;
+    DurabilidadeMax: Integer;
+    DurabilidadeVisivel: Boolean;
     Resgatado: Boolean;
     ResgatadoPorUid: string;
     ResgatadoPorNome: string;
@@ -179,7 +181,8 @@ type
 
     function GerarCodigoItemUnico(const MesaId, NomeItem, Descricao, ImgArq: string;
       Larg, Alt, Qtd, MunAt, MunMax, Cor: Integer;
-      out CodigoGerado, MsgErro: string): Boolean;
+      out CodigoGerado, MsgErro: string;
+      DurabilidadeMax: Integer = 0; DurabilidadeVisivel: Boolean = False): Boolean;
     function ResgatarCodigoItemUnico(const MesaId, Codigo: string; Cobaia: TCobaia;
       out ItemCriadoNome, MsgErro: string): Boolean;
 
@@ -518,6 +521,8 @@ begin
   Item.Quantidade := EnsureRange(Integer(LerFsInt(Fields, 'quantidade', 1)), 1, 999);
   Item.MunicaoAtual := Integer(LerFsInt(Fields, 'municaoAtual', 0));
   Item.MunicaoMax := Integer(LerFsInt(Fields, 'municaoMax', 0));
+  Item.DurabilidadeMax := EnsureRange(Integer(LerFsInt(Fields, 'durabilidadeMax', 0)), 0, 99);
+  Item.DurabilidadeVisivel := LerFsBool(Fields, 'durabilidadeVisivel', False);
   Item.Resgatado := LerFsBool(Fields, 'resgatado', False);
   Item.ResgatadoPorUid := LerFsStr(Fields, 'resgatadoPorUid');
   Item.ResgatadoPorNome := LerFsStr(Fields, 'resgatadoPorNome');
@@ -1664,7 +1669,8 @@ end;
 
 function TCloudClienteOVS.GerarCodigoItemUnico(const MesaId, NomeItem, Descricao,
   ImgArq: string; Larg, Alt, Qtd, MunAt, MunMax, Cor: Integer;
-  out CodigoGerado, MsgErro: string): Boolean;
+  out CodigoGerado, MsgErro: string;
+  DurabilidadeMax: Integer = 0; DurabilidadeVisivel: Boolean = False): Boolean;
 var
   RootObj, FieldsObj: TJSONObject;
   RespCode: Integer;
@@ -1691,6 +1697,8 @@ begin
     FieldsObj.Add('quantidade', FsIntVal(EnsureRange(Qtd, 1, 999)));
     FieldsObj.Add('municaoAtual', FsIntVal(EnsureRange(MunAt, 0, 999)));
     FieldsObj.Add('municaoMax', FsIntVal(EnsureRange(MunMax, 0, 999)));
+    FieldsObj.Add('durabilidadeMax', FsIntVal(EnsureRange(DurabilidadeMax, 0, 99)));
+    FieldsObj.Add('durabilidadeVisivel', FsBoolVal(DurabilidadeVisivel));
     FieldsObj.Add('resgatado', FsBoolVal(False));
     FieldsObj.Add('resgatadoPorUid', FsStrVal(''));
     FieldsObj.Add('resgatadoPorNome', FsStrVal(''));
@@ -1823,6 +1831,9 @@ begin
     ItemNovo.MunicaoAtual := ItemCod.MunicaoAtual;
     ItemNovo.MunicaoMax := ItemCod.MunicaoMax;
     ItemNovo.CodigoOrigem := CodNorm;
+    ItemNovo.DurabilidadeMax := ItemCod.DurabilidadeMax;
+    ItemNovo.DurabilidadeAtual := ItemCod.DurabilidadeMax;
+    ItemNovo.DurabilidadeVisivel := ItemCod.DurabilidadeVisivel;
   end;
   Cobaia.RegistrarCodigoResgatado(CodNorm);
   Cobaia.RegistrarHistorico(Format('Código resgatado (%s): %s', [CodNorm, ItemCod.NomeItem]));

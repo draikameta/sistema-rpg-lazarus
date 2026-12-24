@@ -1213,7 +1213,9 @@ var
   Spin: TSpinEdit;
   ModDados: Integer;
   Reg: TRolagemRegistro;
-  MsgErroCloud: string;
+  MsgErroCloud, NomePerUp: string;
+  Arma: TItem;
+  Quebrou: Boolean;
 begin
   if (CobaiaPlayer = nil) or not (Sender is TLabel) then Exit;
   Lbl := TLabel(Sender);
@@ -1232,6 +1234,30 @@ begin
   FTemRolagem := True;
   FUltimaRolagemTipo := Reg.Resultado;
   lbResultadoRolagem.Caption := CobaiaPlayer.FormatarRolagem(Reg);
+
+  // Regra de desgaste de armas brancas: 100 natural reduz 1 de durabilidade (oculta ao jogador salvo se visível/Dev)
+  if Reg.DadoEscolhido = 100 then
+  begin
+    NomePerUp := UpperCase(Trim(Lbl.Caption));
+    if (Pos('LUTA', NomePerUp) > 0) or (Pos('BLOQUEIO', NomePerUp) > 0) then
+    begin
+      Arma := CobaiaPlayer.ObterArmaEquipadaComDurabilidade;
+      if (Arma <> nil) and CobaiaPlayer.DesgastarArma(Arma, Quebrou, '100 natural em ' + Trim(Lbl.Caption)) then
+      begin
+        if Quebrou then
+        begin
+          lbResultadoRolagem.Caption := lbResultadoRolagem.Caption + '  •  ' + Arma.Nome + ' QUEBROU!';
+          lbItemFeedback.Caption := Format('Falha crítica! %s se rompeu.', [Arma.Nome]);
+        end
+        else if Arma.DurabilidadeVisivel or FModoDevAtivo then
+          lbItemFeedback.Caption := Format('Desgaste em %s (%d/%d).',
+            [Arma.Nome, Arma.DurabilidadeAtual, Arma.DurabilidadeMax]);
+        AtualizarDetalhesItemUI;
+        pbMaleta.Invalidate;
+      end;
+    end;
+  end;
+
   case Reg.Resultado of
     rtExtremo: lbResultadoRolagem.Font.Color := ColCyan;
     rtBom: lbResultadoRolagem.Font.Color := ColGreen;
@@ -1468,8 +1494,20 @@ begin
       laItemNome.Caption := ItemSelecionado.Nome;
       laItemTamanho.Caption := Format('Slots: %dx%d  •  Posição: (%d, %d)',
         [ItemSelecionado.Largura, ItemSelecionado.Altura, ItemSelecionado.SlotX + 1, ItemSelecionado.SlotY + 1]);
-      chkItemEquipado.Enabled := True;
-      chkItemEquipado.Down := ItemSelecionado.Equipado;
+      if (CobaiaPlayer <> nil) and CobaiaPlayer.ItemQuebrado(ItemSelecionado) then
+      begin
+        laItemTamanho.Caption := laItemTamanho.Caption + '  •  [QUEBRADA]';
+        chkItemEquipado.Enabled := False;
+        chkItemEquipado.Down := False;
+      end
+      else
+      begin
+        if (ItemSelecionado.DurabilidadeMax > 0) and (ItemSelecionado.DurabilidadeVisivel or FModoDevAtivo) then
+          laItemTamanho.Caption := laItemTamanho.Caption +
+            Format('  •  Durab.: %d/%d', [ItemSelecionado.DurabilidadeAtual, ItemSelecionado.DurabilidadeMax]);
+        chkItemEquipado.Enabled := True;
+        chkItemEquipado.Down := ItemSelecionado.Equipado;
+      end;
       seItemQtd.Enabled := True;
       seItemQtd.Value := ItemSelecionado.Quantidade;
       seItemMunAtual.Enabled := True;
@@ -4386,8 +4424,23 @@ begin
         TextOut(ItemRect.Left + 5, ItemRect.Top + 4, SzTag);
         Brush.Style := bsSolid;
 
-        // Equipped badge top-right
-        if Item.Equipado then
+        // Broken or Equipped badge top-right
+        if (CobaiaPlayer <> nil) and CobaiaPlayer.ItemQuebrado(Item) then
+        begin
+          BadgeRect := Classes.Rect(ItemRect.Right - 58, ItemRect.Top + 4, ItemRect.Right - 4, ItemRect.Top + 17);
+          Brush.Color := MixColor(ColWell, ColCrimsonBright, 0.35);
+          Pen.Color := ColCrimsonBright;
+          Rectangle(BadgeRect);
+          Brush.Style := bsClear;
+          Font.Height := -8;
+          Font.Style := [fsBold];
+          Font.Color := MixColor(ColTxtPrimary, ColCrimsonBright, 0.30);
+          TS.Alignment := taCenter;
+          TS.Layout := tlCenter;
+          TextRect(BadgeRect, BadgeRect.Left, BadgeRect.Top, 'QUEBRADA', TS);
+          Brush.Style := bsSolid;
+        end
+        else if Item.Equipado then
         begin
           BadgeRect := Classes.Rect(ItemRect.Right - 32, ItemRect.Top + 4, ItemRect.Right - 4, ItemRect.Top + 17);
           Brush.Color := ColCrimsonBright;
@@ -4579,7 +4632,13 @@ begin
   else
   begin
     Dica := Format('%s (%dx%d)', [ItemHover.Nome, ItemHover.Largura, ItemHover.Altura]);
-    if ItemHover.Equipado then Dica := Dica + ' [Equipado]';
+    if (CobaiaPlayer <> nil) and CobaiaPlayer.ItemQuebrado(ItemHover) then
+      Dica := Dica + ' [QUEBRADA]'
+    else if ItemHover.Equipado then
+      Dica := Dica + ' [Equipado]';
+    if (ItemHover.DurabilidadeMax > 0) and (not CobaiaPlayer.ItemQuebrado(ItemHover)) and
+       (ItemHover.DurabilidadeVisivel or FModoDevAtivo) then
+      Dica := Dica + Format(' | Durab.: %d/%d', [ItemHover.DurabilidadeAtual, ItemHover.DurabilidadeMax]);
     if ItemHover.MunicaoMax > 0 then
       Dica := Dica + Format(' | Munição: %d/%d', [ItemHover.MunicaoAtual, ItemHover.MunicaoMax]);
     if ItemHover.Quantidade > 1 then

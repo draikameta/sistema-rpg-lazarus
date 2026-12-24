@@ -65,6 +65,9 @@ type
    MunicaoMax: Integer;
    Equipado: Boolean;
    CodigoOrigem: string;
+   DurabilidadeAtual: Integer;
+   DurabilidadeMax: Integer;
+   DurabilidadeVisivel: Boolean;
   end;
 
   TTipoTrauma = (trFisico, trPsicologico, trSobrenatural);
@@ -135,7 +138,7 @@ type
 
   TCobaia = class
     public
-      const SCHEMA_VERSION_ATUAL = 6;
+      const SCHEMA_VERSION_ATUAL = 7;
     private
       FNome: string;
       FJogador: string;
@@ -201,6 +204,9 @@ type
         function QuantidadeItens: Integer;
         function ObterItemPorIndice(Index: Integer): TItem;
         function UsarItem(Item: TItem; out MsgResultado: string): Boolean;
+        function ItemQuebrado(Item: TItem): Boolean;
+        function DesgastarArma(Item: TItem; out Quebrou: Boolean; const Motivo: string = ''): Boolean;
+        function ObterArmaEquipadaComDurabilidade: TItem;
         function AplicarTorniqueteImprovisado: Boolean;
         function ResolverCaminhoAsset(const CaminhoRelativo: string): string;
 
@@ -948,6 +954,12 @@ type
     MsgResultado := '';
     if Item = nil then Exit;
 
+    if ItemQuebrado(Item) then
+    begin
+      MsgResultado := Format('%s está quebrado(a) e não pode ser usado(a).', [Item.Nome]);
+      Exit;
+    end;
+
     if Item.MunicaoMax > 0 then
     begin
       if Item.MunicaoAtual > 0 then
@@ -974,6 +986,58 @@ type
     MsgResultado := Format('Usou %s', [Item.Nome]);
     RegistrarHistorico(MsgResultado);
     Result := True;
+  end;
+
+  function TCobaia.ItemQuebrado(Item: TItem): Boolean;
+  begin
+    Result := (Item <> nil) and (Item.DurabilidadeMax > 0) and (Item.DurabilidadeAtual <= 0);
+  end;
+
+  function TCobaia.DesgastarArma(Item: TItem; out Quebrou: Boolean; const Motivo: string = ''): Boolean;
+  var
+    SufixoMotivo: string;
+  begin
+    Result := False;
+    Quebrou := False;
+    if (Item = nil) or (Item.DurabilidadeMax <= 0) or (Item.DurabilidadeAtual <= 0) then Exit;
+
+    Dec(Item.DurabilidadeAtual);
+    if Item.DurabilidadeAtual < 0 then Item.DurabilidadeAtual := 0;
+    Quebrou := (Item.DurabilidadeAtual = 0);
+
+    if Trim(Motivo) <> '' then
+      SufixoMotivo := ' (' + Trim(Motivo) + ')'
+    else
+      SufixoMotivo := '';
+
+    if Quebrou then
+    begin
+      Item.Equipado := False;
+      RegistrarHistorico(Format('ARMA QUEBRADA: %s se rompeu%s [0/%d]',
+        [Item.Nome, SufixoMotivo, Item.DurabilidadeMax]));
+    end
+    else
+      RegistrarHistorico(Format('Desgaste em %s%s [%d/%d]',
+        [Item.Nome, SufixoMotivo, Item.DurabilidadeAtual, Item.DurabilidadeMax]));
+
+    Result := True;
+  end;
+
+  function TCobaia.ObterArmaEquipadaComDurabilidade: TItem;
+  var
+    i: Integer;
+    Item: TItem;
+  begin
+    Result := nil;
+    for i := 0 to FInventario.Count - 1 do
+    begin
+      Item := TItem(FInventario[i]);
+      if (Item <> nil) and Item.Equipado and (Item.DurabilidadeMax > 0) and (Item.DurabilidadeAtual > 0) then
+      begin
+        Result := Item;
+        Exit;
+      end;
+    end;
   end;
 
   function TCobaia.AplicarTorniqueteImprovisado: Boolean;
@@ -1157,6 +1221,9 @@ type
           JItem.Add('MunicaoMax', ItemAtual.MunicaoMax);
           JItem.Add('Equipado', ItemAtual.Equipado);
           JItem.Add('CodigoOrigem', ItemAtual.CodigoOrigem);
+          JItem.Add('DurabilidadeAtual', ItemAtual.DurabilidadeAtual);
+          JItem.Add('DurabilidadeMax', ItemAtual.DurabilidadeMax);
+          JItem.Add('DurabilidadeVisivel', ItemAtual.DurabilidadeVisivel);
           JArrayItens.Add(JItem);
         end;
         JRaiz.Add('Inventario', JArrayItens);
@@ -1399,6 +1466,13 @@ type
             if MunicaoMax < 0 then MunicaoMax := 0;
             Equipado := JItem.Get('Equipado', False);
             CodigoOrigem := JItem.Get('CodigoOrigem', '');
+            DurabilidadeMax := JItem.Get('DurabilidadeMax', 0);
+            if DurabilidadeMax < 0 then DurabilidadeMax := 0;
+            DurabilidadeAtual := JItem.Get('DurabilidadeAtual', 0);
+            if DurabilidadeAtual < 0 then DurabilidadeAtual := 0;
+            if (DurabilidadeMax > 0) and (DurabilidadeAtual > DurabilidadeMax) then
+              DurabilidadeAtual := DurabilidadeMax;
+            DurabilidadeVisivel := JItem.Get('DurabilidadeVisivel', False);
           end;
         end;
       end;
@@ -1566,6 +1640,9 @@ type
     Novo.MunicaoMax := 0;
     Novo.Equipado := False;
     Novo.CodigoOrigem := '';
+    Novo.DurabilidadeAtual := 0;
+    Novo.DurabilidadeMax := 0;
+    Novo.DurabilidadeVisivel := False;
     FInventario.Add(Novo);
   end;
 
