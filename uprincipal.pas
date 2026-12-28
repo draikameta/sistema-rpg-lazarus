@@ -8,7 +8,8 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, ComCtrls,
   StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
   Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui,
-  uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento, uarmadura_ui;
+  uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento, uarmadura_ui,
+  utokens_visual;
 
 type
 
@@ -545,75 +546,38 @@ implementation
 
 {$R *.lfm}
 
-var
-  GColDarkBg: TColor = $000D0B0A;
-  GColSidebar: TColor = $0013100F;
-  GColCard: TColor = $001B1716;
-  GColCardHdr: TColor = $00241F1E;
-  GColWell: TColor = $000E0C0B;
-  GColHover: TColor = $002E2827;
-  GColBorder: TColor = $00362F2E;
-  GColBorderHi: TColor = $0058504E;
-  GColCrimson: TColor = $001A149C;
-  GColCrimsonBright: TColor = $00221CBA;
-  GColCrimsonDark: TColor = $000E0B3A;
-  GColCrimsonText: TColor = $004642C6;
+function ColDarkBg: TColor; inline; begin Result := TokDarkBg; end;
+function ColSidebar: TColor; inline; begin Result := TokSidebar; end;
+function ColCard: TColor; inline; begin Result := TokCard; end;
+function ColCardHdr: TColor; inline; begin Result := TokCardHdr; end;
+function ColWell: TColor; inline; begin Result := TokWell; end;
+function ColHover: TColor; inline; begin Result := TokHover; end;
+function ColBorder: TColor; inline; begin Result := TokBorder; end;
+function ColBorderHi: TColor; inline; begin Result := TokBorderHi; end;
+function ColTxtPrimary: TColor; inline; begin Result := TokTxtPrimary; end;
+function ColTxtMuted: TColor; inline; begin Result := TokTxtMuted; end;
+function ColTxtDim: TColor; inline; begin Result := TokTxtDim; end;
+function ColCrimson: TColor; inline; begin Result := TokCrimson; end;
+function ColCrimsonBright: TColor; inline; begin Result := TokCrimsonBright; end;
+function ColCrimsonDark: TColor; inline; begin Result := TokCrimsonDark; end;
+function ColCrimsonText: TColor; inline; begin Result := TokCrimsonText; end;
+function ColSanBlue: TColor; inline; begin Result := TokSanBlue; end;
+function ColSanDark: TColor; inline; begin Result := TokSanDark; end;
+function ColBrass: TColor; inline; begin Result := TokCrimson; end;
+function ColBrassDark: TColor; inline; begin Result := TokCrimsonDark; end;
+function ColGreen: TColor; inline; begin Result := TokGreen; end;
+function ColGreenDark: TColor; inline; begin Result := TokGreenDark; end;
+function ColCyan: TColor; inline; begin Result := TokCyan; end;
+function ColAmber: TColor; inline; begin Result := TokAmber; end;
 
-function ColDarkBg: TColor; inline; begin Result := GColDarkBg; end;
-function ColSidebar: TColor; inline; begin Result := GColSidebar; end;
-function ColCard: TColor; inline; begin Result := GColCard; end;
-function ColCardHdr: TColor; inline; begin Result := GColCardHdr; end;
-function ColWell: TColor; inline; begin Result := GColWell; end;
-function ColHover: TColor; inline; begin Result := GColHover; end;
-function ColBorder: TColor; inline; begin Result := GColBorder; end;
-function ColBorderHi: TColor; inline; begin Result := GColBorderHi; end;
-function ColTxtPrimary: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
-function ColTxtMuted: TColor; inline; begin Result := RGBToColor(144, 142, 146); end;
-function ColTxtDim: TColor; inline; begin Result := RGBToColor(96, 95, 100); end;
-function ColCrimson: TColor; inline; begin Result := GColCrimson; end;
-function ColCrimsonBright: TColor; inline; begin Result := GColCrimsonBright; end;
-function ColCrimsonDark: TColor; inline; begin Result := GColCrimsonDark; end;
-function ColCrimsonText: TColor; inline; begin Result := GColCrimsonText; end;
-function ColSanBlue: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
-function ColSanDark: TColor; inline; begin Result := RGBToColor(24, 34, 44); end;
-function ColBrass: TColor; inline; begin Result := GColCrimson; end;
-function ColBrassDark: TColor; inline; begin Result := GColCrimsonDark; end;
-function ColGreen: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
-function ColGreenDark: TColor; inline; begin Result := RGBToColor(24, 40, 28); end;
-function ColCyan: TColor; inline; begin Result := RGBToColor(148, 170, 182); end;
-function ColAmber: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
-
-function MixColor(C1, C2: TColor; T: Double): TColor;
-var
-  R1, G1, B1, R2, G2, B2: Byte;
+function MixColor(C1, C2: TColor; T: Double): TColor; inline;
 begin
-  if T <= 0 then Exit(C1);
-  if T >= 1 then Exit(C2);
-  RedGreenBlue(ColorToRGB(C1), R1, G1, B1);
-  RedGreenBlue(ColorToRGB(C2), R2, G2, B2);
-  Result := RGBToColor(
-    EnsureRange(Round(R1 + (R2 - R1) * T), 0, 255),
-    EnsureRange(Round(G1 + (G2 - G1) * T), 0, 255),
-    EnsureRange(Round(B1 + (B2 - B1) * T), 0, 255));
+  Result := MixColorVis(C1, C2, T);
 end;
 
-procedure AplicarPaletaTema(const ATema: TTemaPersonagemOVS);
-var
-  F: Double;
+procedure AplicarPaletaTema(const ATema: TTemaPersonagemOVS); inline;
 begin
-  F := EnsureRange(ATema.IntensidadeFundo, 0.0, 0.45);
-  GColDarkBg := MixColor(RGBToColor(14, 15, 17), ATema.CorFundoTinta, F);
-  GColSidebar := MixColor(RGBToColor(19, 20, 23), ATema.CorFundoTinta, F * 0.80);
-  GColCard := MixColor(RGBToColor(27, 29, 33), ATema.CorFundoTinta, F * 0.60);
-  GColCardHdr := MixColor(RGBToColor(35, 37, 42), ATema.CorFundoTinta, F * 0.55);
-  GColWell := MixColor(RGBToColor(13, 14, 16), ATema.CorFundoTinta, F * 0.65);
-  GColHover := MixColor(RGBToColor(44, 47, 53), ATema.CorFundoTinta, F * 0.45);
-  GColBorder := MixColor(RGBToColor(54, 57, 64), ATema.CorAcentoEscuro, 0.18);
-  GColBorderHi := MixColor(RGBToColor(80, 84, 92), ATema.CorAcento, 0.14);
-  GColCrimson := ATema.CorAcento;
-  GColCrimsonBright := ATema.CorAcentoVivo;
-  GColCrimsonDark := ATema.CorAcentoEscuro;
-  GColCrimsonText := ATema.CorAcentoTexto;
+  AplicarPaletaTemaVisual(ATema);
 end;
 
 { TForm1 }
@@ -2141,6 +2105,7 @@ var
   DemoArmadura: Boolean;
 begin
   Randomize;
+  Self.Font.Name := FonteNome(fpTexto);
   DemoMestre := False;
   DemoArmadura := False;
   FModoArmaduraAtivo := False;
@@ -2309,7 +2274,7 @@ begin
   FLbDurabDevTit.Left := 8;
   FLbDurabDevTit.Top := 4;
   FLbDurabDevTit.Caption := '[DEV] DURABILIDADE (At/Mx):';
-  FLbDurabDevTit.Font.Name := 'Segoe UI';
+  FLbDurabDevTit.Font.Name := FonteNome(fpTexto);
   FLbDurabDevTit.Font.Height := -10;
   FLbDurabDevTit.Font.Style := [fsBold];
   FLbDurabDevTit.Font.Color := ColAmber;
@@ -2760,7 +2725,7 @@ begin
       TagTxt := 'EFÚGIO // OVS';
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDisplay);
     Font.Height := -9;
     Font.Style := [fsBold];
     Font.Color := TagTxtCol;
@@ -3215,7 +3180,7 @@ begin
       StretchDraw(Classes.Rect(8, 4, 22, 18), FPicEmblemaIcone.Graphic);
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDado);
     Font.Height := -10;
     Font.Style := [fsBold];
     if FModoDevAtivo then
@@ -3295,7 +3260,7 @@ begin
       Pen.Color := ColBorderHi;
       Rectangle(0, 0, W, H);
       Brush.Style := bsClear;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpDado);
       Font.Height := -11;
       Font.Style := [fsBold];
       Font.Color := ColTxtMuted;
@@ -3364,7 +3329,7 @@ begin
     end;
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDado);
     Font.Height := -11;
     Font.Style := [fsBold];
     Font.Color := ColTxtPrimary;
@@ -3477,7 +3442,7 @@ begin
       LineTo(X1 - 1, H - 8);
 
       Brush.Style := bsClear;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpDisplay);
       Font.Height := FontH;
       Font.Style := [fsBold];
       if TabW < 118 then
@@ -3549,7 +3514,7 @@ begin
       Rectangle(R);
 
       Brush.Style := bsClear;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpDado);
       Font.Style := [fsBold];
       Font.Color := StatusCol;
       TS.Alignment := taCenter;
@@ -3704,7 +3669,7 @@ begin
     Pen.Color := ColBorder;
     Rectangle(0, 0, W, H);
 
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDisplay);
     Font.Height := -11;
     Font.Style := [fsBold];
     Font.Color := ColTxtPrimary;
@@ -3839,7 +3804,7 @@ begin
     Pen.Color := ColBorder;
     Rectangle(0, 0, W, H);
 
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDisplay);
     Font.Height := -11;
     Font.Style := [fsBold];
     Font.Color := ColTxtPrimary;
@@ -3973,7 +3938,7 @@ begin
       TS.Layout := tlCenter;
       TS.Wordbreak := True;
       TS.SingleLine := False;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpDisplay);
       Font.Height := -11;
       Font.Style := [fsBold];
       Font.Color := ColCrimsonText;
@@ -4065,7 +4030,7 @@ begin
     end;
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -11;
     Font.Style := [fsBold];
     Font.Color := TxtCol;
@@ -4154,7 +4119,7 @@ begin
     Rectangle(DotR);
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -11;
     if IsDown then
       Font.Style := [fsBold]
@@ -4190,7 +4155,7 @@ begin
     if (Index >= 0) and (Index < CB.Items.Count) then
     begin
       Brush.Style := bsClear;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpTexto);
       Font.Height := -11;
       Font.Style := [];
       Font.Color := ColTxtPrimary;
@@ -4468,7 +4433,7 @@ begin
 
     // Case header stencil & Rublos/slot counter
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpDisplay);
     Font.Height := -10;
     Font.Style := [fsBold];
     Font.Color := ColCrimsonText;
@@ -4625,7 +4590,7 @@ begin
           FillRect(ClipR);
 
           Brush.Style := bsClear;
-          Font.Name := 'Segoe UI';
+          Font.Name := FonteNome(fpTexto);
           Font.Height := -10;
           Font.Style := [fsBold];
           Font.Color := ColTxtPrimary;
@@ -4642,7 +4607,7 @@ begin
 
         // Dimension stamp top-left (subtle)
         Brush.Style := bsClear;
-        Font.Name := 'Segoe UI';
+        Font.Name := FonteNome(fpTexto);
         Font.Height := -9;
         Font.Style := [];
         Font.Color := MixColor(ColTxtMuted, clWhite, 0.25);
@@ -4686,7 +4651,7 @@ begin
         if Item.MunicaoMax > 0 then
         begin
           Txt := Format('%d/%d', [Item.MunicaoAtual, Item.MunicaoMax]);
-          Font.Name := 'Segoe UI';
+          Font.Name := FonteNome(fpDado);
           Font.Height := -10;
           Font.Style := [fsBold];
           BadgeRect := Classes.Rect(ItemRect.Right - TextWidth(Txt) - 10, ItemRect.Bottom - 18,
@@ -4710,7 +4675,7 @@ begin
         else if Item.Quantidade > 1 then
         begin
           Txt := Format('x%d', [Item.Quantidade]);
-          Font.Name := 'Segoe UI';
+          Font.Name := FonteNome(fpDado);
           Font.Height := -10;
           Font.Style := [fsBold];
           BadgeRect := Classes.Rect(ItemRect.Right - TextWidth(Txt) - 10, ItemRect.Bottom - 18,
@@ -4757,7 +4722,7 @@ begin
       Pen.Width := 1;
 
       Brush.Style := bsClear;
-      Font.Name := 'Segoe UI';
+      Font.Name := FonteNome(fpTexto);
       Font.Height := -11;
       Font.Style := [fsBold];
       Font.Color := clWhite;

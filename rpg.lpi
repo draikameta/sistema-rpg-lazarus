@@ -97,6 +97,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="uarmadura_ui"/>
       </Unit>
+      <Unit>
+        <Filename Value="utokens_visual.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="utokens_visual"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

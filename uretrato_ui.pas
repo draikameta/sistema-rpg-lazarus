@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls,
-  Buttons, Forms, Dialogs, LCLType, LCLIntf, LazUTF8, Ucore;
+  Buttons, Forms, Dialogs, LCLType, LCLIntf, LazUTF8, Ucore, utokens_visual;
 
 function ExecutarDialogoPortraitOVS(AOwner: TComponent; Cobaia: TCobaia;
   const PastaBase: string; EmblemaFallback: TPicture): Boolean;
@@ -152,7 +152,7 @@ begin
   ClientWidth := 540;
   ClientHeight := 400;
   Color := ColDarkBg;
-  Font.Name := 'Segoe UI';
+  Font.Name := FonteNome(fpTexto);
   Font.Color := ColTxtPrimary;
   DoubleBuffered := True;
   OnPaint := @FormPaintHandler;
@@ -166,7 +166,7 @@ begin
   FLbNome.Parent := Self;
   FLbNome.AutoSize := False;
   FLbNome.SetBounds(284, 20, 238, 22);
-  FLbNome.Font.Name := 'Segoe UI';
+  FLbNome.Font.Name := FonteNome(fpTexto);
   FLbNome.Font.Height := -15;
   FLbNome.Font.Style := [fsBold];
   FLbNome.Font.Color := ColTxtPrimary;
@@ -179,7 +179,7 @@ begin
   FLbMeta.Parent := Self;
   FLbMeta.AutoSize := False;
   FLbMeta.SetBounds(284, 44, 238, 16);
-  FLbMeta.Font.Name := 'Segoe UI';
+  FLbMeta.Font.Name := FonteNome(fpTexto);
   FLbMeta.Font.Height := -10;
   FLbMeta.Font.Color := ColCrimsonText;
   if FCobaia <> nil then
@@ -191,7 +191,7 @@ begin
   FLbCombo.Parent := Self;
   FLbCombo.AutoSize := False;
   FLbCombo.SetBounds(284, 72, 238, 16);
-  FLbCombo.Font.Name := 'Segoe UI';
+  FLbCombo.Font.Name := FonteNome(fpTexto);
   FLbCombo.Font.Height := -11;
   FLbCombo.Font.Style := [fsBold];
   FLbCombo.Font.Color := ColTxtMuted;
@@ -202,7 +202,7 @@ begin
   FCbRetratos.SetBounds(284, 92, 238, 24);
   FCbRetratos.Style := csOwnerDrawFixed;
   FCbRetratos.Color := ColWell;
-  FCbRetratos.Font.Name := 'Segoe UI';
+  FCbRetratos.Font.Name := FonteNome(fpTexto);
   FCbRetratos.Font.Height := -11;
   FCbRetratos.Font.Color := ColTxtPrimary;
   FCbRetratos.ItemHeight := 20;
@@ -213,7 +213,7 @@ begin
   FLbEstado.Parent := Self;
   FLbEstado.AutoSize := False;
   FLbEstado.SetBounds(284, 128, 238, 16);
-  FLbEstado.Font.Name := 'Segoe UI';
+  FLbEstado.Font.Name := FonteNome(fpTexto);
   FLbEstado.Font.Height := -11;
   FLbEstado.Font.Style := [fsBold];
   FLbEstado.Font.Color := ColTxtMuted;
@@ -231,7 +231,7 @@ begin
   FEdEstado.Parent := FPnlWrapEstado;
   FEdEstado.BorderStyle := bsNone;
   FEdEstado.Color := ColWell;
-  FEdEstado.Font.Name := 'Segoe UI';
+  FEdEstado.Font.Name := FonteNome(fpTexto);
   FEdEstado.Font.Height := -11;
   FEdEstado.Font.Color := ColTxtPrimary;
   FEdEstado.TextHint := 'Ex.: Normal, Ferido, Insano, Ira...';
@@ -269,7 +269,7 @@ begin
   FLbNotaCloud.AutoSize := False;
   FLbNotaCloud.WordWrap := True;
   FLbNotaCloud.SetBounds(18, 280, 504, 34);
-  FLbNotaCloud.Font.Name := 'Segoe UI';
+  FLbNotaCloud.Font.Name := FonteNome(fpTexto);
   FLbNotaCloud.Font.Height := -10;
   FLbNotaCloud.Font.Color := ColTxtMuted;
   FLbNotaCloud.Caption := 'Arquivo local ou variante aplicada imediatamente na ficha.' + LineEnding +
@@ -501,7 +501,7 @@ begin
       StatusTxt := 'EMBLEMA EFÚGIO';
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -10;
     Font.Style := [fsBold];
     Font.Color := ColCrimsonText;
@@ -532,7 +532,7 @@ begin
     FillRect(ARect);
 
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -11;
     Font.Style := [];
     Font.Color := ColTxtPrimary;
@@ -602,7 +602,7 @@ begin
       FillRect(Classes.Rect(1, 1, 4, Btn.Height - 1));
     end;
     Brush.Style := bsClear;
-    Font.Name := 'Segoe UI';
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -11;
     Font.Style := [fsBold];
     Font.Color := TxtCol;

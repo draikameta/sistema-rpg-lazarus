@@ -7,7 +7,8 @@ interface
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls,
   Buttons, Spin, Forms, Dialogs, Clipbrd, LCLType, LCLIntf, LazUTF8,
-  Ucore, upersonagens_catalogo, ucloud, utemas_personagem, uitens_data;
+  Ucore, upersonagens_catalogo, ucloud, utemas_personagem, uitens_data,
+  utokens_visual;
 
 type
   { TPanelCloudOVS }
@@ -246,33 +247,33 @@ type
 
 implementation
 
-// Paleta padrão do jogador (aço fosco)
-function ColDarkBgC: TColor; inline; begin Result := RGBToColor(14, 15, 17); end;
-function ColSidebarC: TColor; inline; begin Result := RGBToColor(19, 20, 23); end;
-function ColCardC: TColor; inline; begin Result := RGBToColor(27, 29, 33); end;
-function ColCardHdrC: TColor; inline; begin Result := RGBToColor(35, 37, 42); end;
-function ColWellC: TColor; inline; begin Result := RGBToColor(13, 14, 16); end;
-function ColHoverC: TColor; inline; begin Result := RGBToColor(44, 47, 53); end;
-function ColBorderC: TColor; inline; begin Result := RGBToColor(54, 57, 64); end;
-function ColBorderHiC: TColor; inline; begin Result := RGBToColor(80, 84, 92); end;
-function ColTxtPrimC: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
-function ColTxtMutC: TColor; inline; begin Result := RGBToColor(144, 142, 146); end;
-function ColTxtDimC: TColor; inline; begin Result := RGBToColor(96, 95, 100); end;
-function ColGreenC: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
-function ColAmberC: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
+// Paleta padrão do jogador (delegada a utokens_visual)
+function ColDarkBgC: TColor; inline; begin Result := TokDarkBg; end;
+function ColSidebarC: TColor; inline; begin Result := TokSidebar; end;
+function ColCardC: TColor; inline; begin Result := TokCard; end;
+function ColCardHdrC: TColor; inline; begin Result := TokCardHdr; end;
+function ColWellC: TColor; inline; begin Result := TokWell; end;
+function ColHoverC: TColor; inline; begin Result := TokHover; end;
+function ColBorderC: TColor; inline; begin Result := TokBorder; end;
+function ColBorderHiC: TColor; inline; begin Result := TokBorderHi; end;
+function ColTxtPrimC: TColor; inline; begin Result := TokTxtPrimary; end;
+function ColTxtMutC: TColor; inline; begin Result := TokTxtMuted; end;
+function ColTxtDimC: TColor; inline; begin Result := TokTxtDim; end;
+function ColGreenC: TColor; inline; begin Result := TokGreen; end;
+function ColAmberC: TColor; inline; begin Result := TokAmber; end;
 
-// Paleta Efúgio Cruel (exclusiva do Painel do Mestre — chapa de aço fosco e sangue arterial)
-function ColMestreBg: TColor; inline; begin Result := RGBToColor(14, 15, 17); end;
+// Paleta Efúgio Cruel (exclusiva do Painel do Mestre — delegada a utokens_visual)
+function ColMestreBg: TColor; inline; begin Result := TokDarkBg; end;
 function ColMestreCard: TColor; inline; begin Result := RGBToColor(25, 26, 30); end;
 function ColMestreHdr: TColor; inline; begin Result := RGBToColor(34, 24, 26); end;
-function ColMestreWell: TColor; inline; begin Result := RGBToColor(12, 13, 15); end;
-function ColMestreCrimson: TColor; inline; begin Result := RGBToColor(156, 20, 26); end;
-function ColMestreCrimsonVivo: TColor; inline; begin Result := RGBToColor(186, 28, 34); end;
-function ColMestreCrimsonEscuro: TColor; inline; begin Result := RGBToColor(58, 11, 14); end;
+function ColMestreWell: TColor; inline; begin Result := TokPoco; end;
+function ColMestreCrimson: TColor; inline; begin Result := TokSangue; end;
+function ColMestreCrimsonVivo: TColor; inline; begin Result := TokCrimsonBright; end;
+function ColMestreCrimsonEscuro: TColor; inline; begin Result := TokCrimsonDark; end;
 function ColMestreAco: TColor; inline; begin Result := RGBToColor(64, 67, 74); end;
-function ColMestreOsso: TColor; inline; begin Result := RGBToColor(224, 220, 214); end;
-function ColMestreSan: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
-function ColMestreCyan: TColor; inline; begin Result := RGBToColor(148, 170, 182); end;
+function ColMestreOsso: TColor; inline; begin Result := TokTxtPrimary; end;
+function ColMestreSan: TColor; inline; begin Result := TokSanBlue; end;
+function ColMestreCyan: TColor; inline; begin Result := TokCyan; end;
 
 { TPanelCloudOVS }
 
@@ -296,7 +297,7 @@ begin
   Ed.Parent := Result;
   Ed.BorderStyle := bsNone;
   Ed.Color := ColMestreWell;
-  Ed.Font.Name := 'Segoe UI';
+  Ed.Font.Name := FonteNome(fpTexto);
   Ed.Font.Height := -11;
   Ed.Font.Color := ColMestreOsso;
   Ed.Text := '';
@@ -316,7 +317,7 @@ begin
   Result.Parent := AParent;
   Result.AutoSize := False;
   Result.Caption := Cap;
-  Result.Font.Name := 'Segoe UI';
+  Result.Font.Name := FonteNome(fpTexto);
   Result.Font.Height := AlturaFonte;
   if Negrito then
     Result.Font.Style := [fsBold]
@@ -734,7 +735,7 @@ begin
   FCbRetratoMestre.Parent := FPnlMestreCobaias;
   FCbRetratoMestre.Style := csOwnerDrawFixed;
   FCbRetratoMestre.Color := ColMestreWell;
-  FCbRetratoMestre.Font.Name := 'Segoe UI';
+  FCbRetratoMestre.Font.Name := FonteNome(fpTexto);
   FCbRetratoMestre.Font.Height := -11;
   FCbRetratoMestre.Font.Color := ColMestreOsso;
   FCbRetratoMestre.ItemHeight := 20;
@@ -788,7 +789,7 @@ begin
   FCbItemCat.Parent := FPnlMestreCodigo;
   FCbItemCat.Style := csOwnerDrawFixed;
   FCbItemCat.Color := ColMestreWell;
-  FCbItemCat.Font.Name := 'Segoe UI';
+  FCbItemCat.Font.Name := FonteNome(fpTexto);
   FCbItemCat.Font.Height := -11;
   FCbItemCat.Font.Color := ColMestreOsso;
   FCbItemCat.ItemHeight := 20;
@@ -800,7 +801,7 @@ begin
   FCbItemPreset.Parent := FPnlMestreCodigo;
   FCbItemPreset.Style := csOwnerDrawFixed;
   FCbItemPreset.Color := ColMestreWell;
-  FCbItemPreset.Font.Name := 'Segoe UI';
+  FCbItemPreset.Font.Name := FonteNome(fpTexto);
   FCbItemPreset.Font.Height := -11;
   FCbItemPreset.Font.Color := ColMestreOsso;
   FCbItemPreset.ItemHeight := 20;
@@ -834,7 +835,7 @@ begin
   FChkItemDurVisivel.Parent := FPnlMestreCodigo;
   FChkItemDurVisivel.Caption := 'Visível p/ jogador';
   FChkItemDurVisivel.Checked := False;
-  FChkItemDurVisivel.Font.Name := 'Segoe UI';
+  FChkItemDurVisivel.Font.Name := FonteNome(fpTexto);
   FChkItemDurVisivel.Font.Height := -10;
   FChkItemDurVisivel.Font.Color := ColMestreOsso;
 
@@ -843,7 +844,7 @@ begin
   FCbItemImg.Parent := FPnlMestreCodigo;
   FCbItemImg.Style := csOwnerDrawFixed;
   FCbItemImg.Color := ColMestreWell;
-  FCbItemImg.Font.Name := 'Segoe UI';
+  FCbItemImg.Font.Name := FonteNome(fpTexto);
   FCbItemImg.Font.Height := -11;
   FCbItemImg.Font.Color := ColMestreOsso;
   FCbItemImg.ItemHeight := 20;
@@ -889,7 +890,7 @@ begin
   FCbDocMestre.Parent := FPnlMestreDoc;
   FCbDocMestre.Style := csOwnerDrawFixed;
   FCbDocMestre.Color := ColMestreWell;
-  FCbDocMestre.Font.Name := 'Segoe UI';
+  FCbDocMestre.Font.Name := FonteNome(fpTexto);
   FCbDocMestre.Font.Height := -11;
   FCbDocMestre.Font.Color := ColMestreOsso;
   FCbDocMestre.ItemHeight := 20;
@@ -2286,7 +2287,7 @@ begin
   C.Brush.Color := ColBdr;
   C.FillRect(Classes.Rect(1, 1, 4, H - 1));
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   C.Font.Height := -11;
   C.Font.Style := [fsBold];
   C.Font.Color := ColTxt;
@@ -2372,7 +2373,7 @@ begin
   TS.Clipping := True;
   TS.EndEllipsis := True;
 
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   C.Font.Height := -12;
   C.Font.Style := [fsBold];
   C.Font.Color := ColMestreOsso;
@@ -2437,7 +2438,7 @@ begin
   begin
     SetLength(FCardRects, 0);
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -11;
     C.Font.Style := [fsBold];
     C.Font.Color := ColTxtDimC;
@@ -2535,7 +2536,7 @@ begin
     C.Pen.Color := StatusCol;
     C.Rectangle(PillR);
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -9;
     C.Font.Style := [fsBold];
     C.Font.Color := StatusCol;
@@ -2697,7 +2698,7 @@ begin
   if Total = 0 then
   begin
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -11;
     C.Font.Style := [];
     C.Font.Color := ColTxtDimC;
@@ -2756,7 +2757,7 @@ begin
       BadgeTxt := Format('[%.2d]', [Item.RolagemFinal]);
 
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -10;
     C.Font.Style := [fsBold];
     C.Font.Color := OutcomeCol;
@@ -2769,7 +2770,7 @@ begin
     C.TextRect(Classes.Rect(R.Left + 10, R.Top + 3, R.Right - 122, R.Top + 20),
       R.Left + 10, R.Top + 3, Item.PersonagemNome + ' • ' + Item.Pericia, TS);
 
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -10;
     C.Font.Style := [];
     C.Font.Color := ColTxtDimC;
@@ -2811,7 +2812,7 @@ begin
   else
   begin
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpTexto);
     C.Font.Height := -9;
     C.Font.Style := [fsBold];
     C.Font.Color := CorTxt;
@@ -2887,7 +2888,7 @@ begin
   C.LineTo(W - 1, 26);
   C.Brush.Style := bsClear;
   C.Rectangle(0, 0, W, H);
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpDisplay);
   C.Font.Height := -11;
   C.Font.Style := [fsBold];
   C.Font.Color := TitleCol;
@@ -2990,7 +2991,7 @@ begin
     C.LineTo(Btn.Width - 2, 1);
   end;
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   if (Btn.Tag >= 10) and (Btn.Tag <= 13) then
     C.Font.Height := -9
   else
@@ -3023,7 +3024,7 @@ begin
     C.Brush.Color := ColMestreWell;
   C.FillRect(ARect);
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   C.Font.Height := -11;
   C.Font.Style := [];
   C.Font.Color := ColMestreOsso;

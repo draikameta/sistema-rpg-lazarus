@@ -10,11 +10,12 @@ uses
   athreads,
   {$ENDIF}
   Interfaces, // this includes the LCL widgetset
-  Forms, UPrincipal, Ucore;
+  SysUtils, Forms, utokens_visual, UPrincipal, Ucore;
 
 {$R *.res}
 
 begin
+  InicializarFontesVisuais(ExtractFilePath(ParamStr(0)), DetectarFlagFontFallback);
   RequireDerivedFormResource:=True;
   Application.Scaled:=True;
   {$PUSH}{$WARN 5044 OFF}

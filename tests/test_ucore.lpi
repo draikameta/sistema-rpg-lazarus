@@ -56,6 +56,11 @@
         <IsPartOfProject Value="True"/>
         <UnitName Value="uitens_data"/>
       </Unit>
+      <Unit>
+        <Filename Value="../utokens_visual.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="utokens_visual"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

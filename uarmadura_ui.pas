@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, Types, Math, Controls, ExtCtrls, StdCtrls, Spin, Buttons,
-  Graphics, LCLType, LCLIntf, LazUTF8, Ucore, utemas_personagem;
+  Graphics, LCLType, LCLIntf, LazUTF8, Ucore, utemas_personagem, utokens_visual;
 
 type
   TPresetPecaArmadura = record
@@ -159,7 +159,7 @@ begin
   Ed.Parent := Result;
   Ed.BorderStyle := bsNone;
   Ed.Color := ColWellArm;
-  Ed.Font.Name := 'Segoe UI';
+  Ed.Font.Name := FonteNome(fpTexto);
   Ed.Font.Height := -11;
   Ed.Font.Color := ColOsso;
   Ed.TextHint := Placeholder;
@@ -175,7 +175,7 @@ begin
   Result.AutoSize := False;
   Result.Transparent := True;
   Result.Caption := Cap;
-  Result.Font.Name := 'Segoe UI';
+  Result.Font.Name := FonteNome(fpTexto);
   Result.Font.Height := AlturaFonte;
   Result.Font.Color := Cor;
   if Negrito then
@@ -205,7 +205,7 @@ begin
   Result.MaxValue := 15;
   Result.Value := 0;
   Result.Color := ColWellArm;
-  Result.Font.Name := 'Segoe UI';
+  Result.Font.Name := FonteNome(fpTexto);
   Result.Font.Height := -11;
   Result.Font.Color := ColOsso;
   Result.OnChange := @SpinBonusChange;
@@ -314,7 +314,7 @@ begin
   FCbPreset.Parent := FPnlCardEditor;
   FCbPreset.Style := csOwnerDrawFixed;
   FCbPreset.Color := ColWellArm;
-  FCbPreset.Font.Name := 'Segoe UI';
+  FCbPreset.Font.Name := FonteNome(fpTexto);
   FCbPreset.Font.Height := -11;
   FCbPreset.Font.Color := ColOsso;
   FCbPreset.ItemHeight := 20;
@@ -903,7 +903,7 @@ begin
   C.Brush.Style := bsClear;
   C.Pen.Color := ColAcoArm;
   C.Rectangle(0, 0, W, H);
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpDisplay);
   C.Font.Height := -10;
   C.Font.Style := [fsBold];
   C.Font.Color := ColOsso;
@@ -975,7 +975,7 @@ begin
   C.Pen.Color := BdrCol;
   C.Rectangle(0, 0, Btn.Width, Btn.Height);
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   if (Btn.Tag >= 10) and (Btn.Tag <= 12) then
     C.Font.Height := -9
   else
@@ -1007,7 +1007,7 @@ begin
     C.Brush.Color := ColWellArm;
   C.FillRect(ARect);
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   C.Font.Height := -11;
   C.Font.Style := [];
   C.Font.Color := ColOsso;
@@ -1142,7 +1142,7 @@ var
 
     // Cabeçalho da zona
     C.Brush.Style := bsClear;
-    C.Font.Name := 'Segoe UI';
+    C.Font.Name := FonteNome(fpTexto);
     C.Font.Height := -9;
     C.Font.Style := [fsBold];
     C.Font.Color := ColTxtMut;
@@ -1235,7 +1235,7 @@ begin
   TS.Alignment := taLeftJustify;
 
   C.Brush.Style := bsClear;
-  C.Font.Name := 'Segoe UI';
+  C.Font.Name := FonteNome(fpTexto);
   C.Font.Height := -10;
   C.Font.Style := [fsBold];
   C.Font.Color := ColOsso;

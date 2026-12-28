@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data;
+  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data, utokens_visual;
 
 var
   Passos, Falhas: Integer;
@@ -1454,6 +1454,43 @@ begin
   end;
 end;
 
+procedure TestTokensVisuaisEFontes;
+var
+  DirRepo: string;
+  Tema: TTemaPersonagemOVS;
+begin
+  ResetarPaletaVisual;
+  AssertTrue(TokChapa = RGBToColor($16, $18, $1B), 'TokChapa hex #16181B');
+  AssertTrue(TokPoco = RGBToColor($0C, $0D, $0F), 'TokPoco hex #0C0D0F');
+  AssertTrue(TokOsso = RGBToColor($D6, $D0, $C2), 'TokOsso hex #D6D0C2');
+  AssertTrue(TokChumbo = RGBToColor($7C, $80, $88), 'TokChumbo hex #7C8088');
+  AssertTrue(TokSangue = RGBToColor($9C, $14, $1A), 'TokSangue hex #9C141A');
+  AssertTrue(TokLatao = RGBToColor($8C, $75, $47), 'TokLatao hex #8C7547');
+
+  // Tingimento de tema deve preservar acento do tema e reset restaurar padrao
+  Tema := ObterTemaPadraoEfugio;
+  Tema.CorAcento := RGBToColor(120, 40, 50);
+  AplicarPaletaTemaVisual(Tema);
+  AssertTrue(TokCrimson = RGBToColor(120, 40, 50), 'AplicarPaletaTemaVisual altera TokCrimson');
+  ResetarPaletaVisual;
+  AssertTrue(TokCrimson = TokSangue, 'ResetarPaletaVisual restaura TokSangue');
+
+  // Modo fallback forcado deve retornar fontes nativas
+  AssertTrue(not InicializarFontesVisuais(GetCurrentDir, True), 'ForcarFallback retorna False');
+  AssertTrue(FontesUsandoFallback, 'FontesUsandoFallback = True quando forcado');
+  AssertEqStr(FonteFallbackNome(fpDisplay), FonteNome(fpDisplay), 'Fallback Display');
+  AssertEqStr(FonteFallbackNome(fpTexto), FonteNome(fpTexto), 'Fallback Texto');
+  AssertEqStr(FonteFallbackNome(fpDado), FonteNome(fpDado), 'Fallback Dado');
+
+  // Carga das fontes OFL embarcadas a partir da pasta do repositorio
+  DirRepo := ExpandFileName(ExtractFilePath(ParamStr(0)) + '..');
+  AssertTrue(InicializarFontesVisuais(DirRepo, False), 'InicializarFontesVisuais deve carregar TTFs embarcados');
+  AssertTrue(not FontesUsandoFallback, 'FontesUsandoFallback = False quando TTFs carregados');
+  AssertEqStr('Barlow Condensed', FonteNome(fpDisplay), 'Display embarcada');
+  AssertEqStr('Noto Sans', FonteNome(fpTexto), 'Texto embarcada');
+  AssertEqStr('Courier Prime', FonteNome(fpDado), 'Dado embarcada');
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1472,6 +1509,7 @@ begin
   TestArmadurasAnatomicas;
   TestDurabilidadeArmas;
   TestCloudResumoArmaduraEArmas;
+  TestTokensVisuaisEFontes;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then
