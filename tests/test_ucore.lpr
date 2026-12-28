@@ -1377,6 +1377,83 @@ begin
   end;
 end;
 
+procedure TestCloudResumoArmaduraEArmas;
+var
+  C: TCobaia;
+  Peca: TPecaArmadura;
+  Arma: TItem;
+  JsonStr: string;
+  JData, JLeg: TJSONData;
+  Resumo: TCloudFichaResumo;
+begin
+  WriteLn('Running TestCloudResumoArmaduraEArmas...');
+  C := TCobaia.Create('CobaiaSync', 18, 20);
+  try
+    // Armadura anatômica: intacta, danificada e destruída
+    FillChar(Peca, SizeOf(Peca), 0);
+    Peca.Nome := 'Máscara de Gás';
+    Peca.Estado := eaIntacta;
+    Peca.FIS := 2;
+    C.DefinirPecaArmadura(zaCabeca, Peca);
+
+    FillChar(Peca, SizeOf(Peca), 0);
+    Peca.Nome := 'Colete';
+    Peca.Estado := eaDanificada;
+    Peca.PER := 4;
+    C.DefinirPecaArmadura(zaTronco, Peca);
+
+    FillChar(Peca, SizeOf(Peca), 0);
+    Peca.Nome := 'Braçadeira';
+    Peca.Estado := eaDestruida;
+    Peca.COR := 2;
+    C.DefinirPecaArmadura(zaBracoEsq, Peca);
+
+    // Armas com durabilidade (uma equipada 1/2 e outra quebrada 0/2) + item comum
+    C.AddItem('Lanterna', 1, 1, 0, 0, clGray);
+    C.AddItem('Faca', 2, 1, 1, 0, clSilver);
+    Arma := C.ObterItemNaPosicao(1, 0);
+    Arma.DurabilidadeMax := 2;
+    Arma.DurabilidadeAtual := 1;
+    Arma.DurabilidadeVisivel := False;
+    Arma.Equipado := True;
+
+    C.AddItem('Machado', 2, 1, 0, 1, clMaroon);
+    Arma := C.ObterItemNaPosicao(0, 1);
+    Arma.DurabilidadeMax := 2;
+    Arma.DurabilidadeAtual := 0;
+    Arma.DurabilidadeVisivel := False;
+    Arma.Equipado := False;
+
+    JsonStr := CodificarFichaParaFirestoreJSON('mesa-01', 'uid-01', '', '',
+      '2026-12-28T00:00:00Z', '2026-12-28T00:00:00Z', C);
+    JData := GetJSON(JsonStr);
+    try
+      AssertTrue(DecodificarFichaResumoFirestore(TJSONObject(JData), Resumo), 'DecodificarFichaResumoFirestore deve retornar True');
+      AssertTrue(Pos('Máscara de Gás (OK)', Resumo.ResumoArmaduras) > 0, 'ResumoArmaduras deve conter Máscara OK');
+      AssertTrue(Pos('Colete (DAN 50%)', Resumo.ResumoArmaduras) > 0, 'ResumoArmaduras deve conter Colete DAN 50%');
+      AssertTrue(Pos('Braçadeira (DESTR)', Resumo.ResumoArmaduras) > 0, 'ResumoArmaduras deve conter Braçadeira DESTR');
+      AssertTrue(Pos('Faca [1/2', Resumo.ResumoArmasDurab) > 0, 'ResumoArmasDurab deve conter Faca 1/2');
+      AssertTrue(Pos('EQP', Resumo.ResumoArmasDurab) > 0, 'ResumoArmasDurab deve marcar Faca EQP');
+      AssertTrue(Pos('Machado [0/2 • QUEBRADA]', Resumo.ResumoArmasDurab) > 0, 'ResumoArmasDurab deve conter Machado QUEBRADA');
+      AssertTrue(Pos('Lanterna', Resumo.ResumoArmasDurab) = 0, 'Item sem durabilidade nao deve entrar em ResumoArmasDurab');
+    finally
+      JData.Free;
+    end;
+
+    // Compatibilidade legada: documento sem armadurasCorpo / armasDurabilidade
+    JLeg := GetJSON('{"fields":{"ownerId":{"stringValue":"uid-leg"},"nome":{"stringValue":"Legado"},"resumoFichaJson":{"stringValue":"{\"itensQtd\":2}"}}}');
+    try
+      AssertTrue(DecodificarFichaResumoFirestore(TJSONObject(JLeg), Resumo), 'Legado deve decodificar com sucesso');
+      AssertEqStr('', Resumo.ResumoArmaduras, 'Legado ResumoArmaduras vazio');
+      AssertEqStr('', Resumo.ResumoArmasDurab, 'Legado ResumoArmasDurab vazio');
+    finally
+      JLeg.Free;
+    end;
+  finally
+    C.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1394,6 +1471,7 @@ begin
   TestCatalogoItensEDocs;
   TestArmadurasAnatomicas;
   TestDurabilidadeArmas;
+  TestCloudResumoArmaduraEArmas;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

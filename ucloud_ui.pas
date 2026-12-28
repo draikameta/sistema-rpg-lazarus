@@ -105,6 +105,8 @@ type
     FPnlMestreCobaias: TPanel;
     FPbMonitorCobaias: TPaintBox;
     FLbAlvoSelecionado: TLabel;
+    FLbAlvoArmaduras: TLabel;
+    FLbAlvoArmas: TLabel;
     FLbRetratoMestre: TLabel;
     FCbRetratoMestre: TComboBox;
     FBtnImportarRetratoMestre: TSpeedButton;
@@ -371,6 +373,16 @@ begin
   begin
     FLbAlvoSelecionado.Font.Color := ColTxtDimC;
     FLbAlvoSelecionado.Caption := 'ALVO: nenhuma cobaia selecionada — clique em um card acima.';
+    if Assigned(FLbAlvoArmaduras) then
+    begin
+      FLbAlvoArmaduras.Font.Color := ColTxtDimC;
+      FLbAlvoArmaduras.Caption := 'ARMADURA: —';
+    end;
+    if Assigned(FLbAlvoArmas) then
+    begin
+      FLbAlvoArmas.Font.Color := ColTxtDimC;
+      FLbAlvoArmas.Caption := 'ARMAS [MESTRE]: —';
+    end;
     Exit;
   end;
 
@@ -392,6 +404,37 @@ begin
 
   FLbAlvoSelecionado.Caption := Format('ALVO: %s (%s)  •  PV %d/%d  •  %s  •  %s',
     [F.Nome, F.Jogador, F.VidaAtual, F.VidaMax, SanTxt, CondTxt]);
+
+  if Assigned(FLbAlvoArmaduras) then
+  begin
+    if Trim(F.ResumoArmaduras) <> '' then
+    begin
+      FLbAlvoArmaduras.Font.Color := ColTxtMutC;
+      FLbAlvoArmaduras.Caption := 'ARMADURA: ' + F.ResumoArmaduras;
+    end
+    else
+    begin
+      FLbAlvoArmaduras.Font.Color := ColTxtDimC;
+      FLbAlvoArmaduras.Caption := 'ARMADURA: nenhuma peça anatômica equipada';
+    end;
+  end;
+
+  if Assigned(FLbAlvoArmas) then
+  begin
+    if Trim(F.ResumoArmasDurab) <> '' then
+    begin
+      if Pos('QUEBRADA', UpperCase(F.ResumoArmasDurab)) > 0 then
+        FLbAlvoArmas.Font.Color := ColMestreCrimsonVivo
+      else
+        FLbAlvoArmas.Font.Color := ColAmberC;
+      FLbAlvoArmas.Caption := 'ARMAS [MESTRE]: ' + F.ResumoArmasDurab;
+    end
+    else
+    begin
+      FLbAlvoArmas.Font.Color := ColTxtDimC;
+      FLbAlvoArmas.Caption := 'ARMAS [MESTRE]: nenhuma arma com desgaste';
+    end;
+  end;
 end;
 
 function TPanelCloudOVS.RolagemPassaFiltro(const R: TCloudRolagemItem): Boolean;
@@ -683,6 +726,8 @@ begin
 
   FLbAlvoSelecionado := CriarLabelFixo(FPnlMestreCobaias,
     'ALVO: nenhuma cobaia selecionada — clique em um card acima.', ColTxtDimC, True, -10);
+  FLbAlvoArmaduras := CriarLabelFixo(FPnlMestreCobaias, 'ARMADURA: —', ColTxtDimC, False, -10);
+  FLbAlvoArmas := CriarLabelFixo(FPnlMestreCobaias, 'ARMAS [MESTRE]: —', ColTxtDimC, True, -10);
 
   FLbRetratoMestre := CriarLabelFixo(FPnlMestreCobaias, 'Retrato:', ColTxtMutC, True, -10);
   FCbRetratoMestre := TComboBox.Create(Self);
@@ -1261,6 +1306,8 @@ begin
   FFichasMesa[0].Condicoes := '';
   FFichasMesa[0].RetratoEstado := 'Estável';
   FFichasMesa[0].RetratoRevisao := 2;
+  FFichasMesa[0].ResumoArmaduras := 'Tronco: Colete Leve (OK)';
+  FFichasMesa[0].ResumoArmasDurab := 'Faca Tática [1/2 • EQP]';
 
   FFichasMesa[1].DocId := 'demo-katya';
   FFichasMesa[1].OwnerId := 'uid-demo-katya';
@@ -1276,6 +1323,8 @@ begin
   FFichasMesa[1].Condicoes := 'Sangrando, Aflito';
   FFichasMesa[1].RetratoEstado := 'Ferida';
   FFichasMesa[1].RetratoRevisao := 4;
+  FFichasMesa[1].ResumoArmaduras := 'Tronco: Jaqueta Reforçada (DAN 50%) • Braço Esq: Braçadeira (DESTR)';
+  FFichasMesa[1].ResumoArmasDurab := 'Cano [0/1 • QUEBRADA]';
 
   FFichasMesa[2].DocId := 'demo-colombiano';
   FFichasMesa[2].OwnerId := 'uid-demo-col';
@@ -1291,6 +1340,8 @@ begin
   FFichasMesa[2].Condicoes := 'Incontrolável';
   FFichasMesa[2].RetratoEstado := 'Fúria';
   FFichasMesa[2].RetratoRevisao := 1;
+  FFichasMesa[2].ResumoArmaduras := '';
+  FFichasMesa[2].ResumoArmasDurab := 'Facão [2/2 • EQP]';
 
   FFichasMesa[3].DocId := 'demo-aiden';
   FFichasMesa[3].OwnerId := 'uid-demo-aiden';
@@ -1306,6 +1357,8 @@ begin
   FFichasMesa[3].Condicoes := 'Óbito';
   FFichasMesa[3].RetratoEstado := 'Morto';
   FFichasMesa[3].RetratoRevisao := 3;
+  FFichasMesa[3].ResumoArmaduras := 'Cabeça: Máscara de Gás (DESTR)';
+  FFichasMesa[3].ResumoArmasDurab := '';
 
   SetLength(FRolagensMesa, 5);
   FRolagensMesa[0].PersonagemNome := 'Katya Ivanev';
@@ -2074,12 +2127,16 @@ begin
     else
       MonitorRows := (Length(FFichasMesa) + MonitorCols - 1) div MonitorCols;
     MonitorH := EnsureRange(MonitorRows * 102 + 12, 114, 318);
-    CobaiasH := MonitorH + 178;
+    CobaiasH := MonitorH + 216;
 
     FPnlMestreCobaias.SetBounds(0, 162, CardW, CobaiasH);
     FPbMonitorCobaias.SetBounds(10, 34, CardW - 20, MonitorH);
     YCur := 34 + MonitorH + 8;
     FLbAlvoSelecionado.SetBounds(12, YCur, CardW - 24, 18);
+    Inc(YCur, 19);
+    FLbAlvoArmaduras.SetBounds(12, YCur, CardW - 24, 18);
+    Inc(YCur, 19);
+    FLbAlvoArmas.SetBounds(12, YCur, CardW - 24, 18);
     Inc(YCur, 24);
     FLbRetratoMestre.SetBounds(12, YCur + 2, 52, 18);
     FCbRetratoMestre.SetBounds(68, YCur, Max(90, CardW - 144), FCbRetratoMestre.Height);

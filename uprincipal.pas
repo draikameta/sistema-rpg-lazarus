@@ -481,12 +481,22 @@ type
     FPainelArmadura: TPanelArmaduraOVS;
     FBtnAbrirArmaduras: TSpeedButton;
     FModoArmaduraAtivo: Boolean;
+    FPnlDurabDev: TPanel;
+    FLbDurabDevTit: TLabel;
+    FSeItemDurAtual: TSpinEdit;
+    FSeItemDurMax: TSpinEdit;
+    FBtnDesgastarDev: TSpeedButton;
+    FBtnRevelarDurDev: TSpeedButton;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
     procedure tmrCloudSyncTimer(Sender: TObject);
     procedure pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure BtnSalvarBaseDevClick(Sender: TObject);
+    procedure SeItemDurAtualChange(Sender: TObject);
+    procedure SeItemDurMaxChange(Sender: TObject);
+    procedure BtnDesgastarDevClick(Sender: TObject);
+    procedure BtnRevelarDurDevClick(Sender: TObject);
     procedure AlternarModoArmadura(Ativar: Boolean);
     procedure BtnAbrirArmadurasClick(Sender: TObject);
     procedure OnVoltarMaletaClick(Sender: TObject);
@@ -515,6 +525,7 @@ type
     procedure OrganizarLayoutPericias;
     procedure LayoutSkillCard(Card: TPanel; const Labels, BomLbls, ExtLbls: array of TLabel;
       const Spins: array of TSpinEdit; CardLeft, CardTop, CardW, CardH: Integer);
+    procedure ReposicionarTopoMaleta;
     procedure CalcularGeometriaMaleta;
     function PontoParaSlotMaleta(X, Y: Integer; out Col, Row: Integer): Boolean;
     procedure ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
@@ -690,6 +701,7 @@ begin
       FPainelArmadura.BringToFront;
     end;
   end;
+  ReposicionarTopoMaleta;
 end;
 
 procedure TForm1.BtnAbrirArmadurasClick(Sender: TObject);
@@ -1465,9 +1477,26 @@ begin
 end;
 
 procedure TForm1.AtualizarDetalhesItemUI;
+var
+  AlvoDescH, BaseBottom: Integer;
 begin
   FSincronizandoUI := True;
   try
+    if Assigned(FPnlDurabDev) then
+    begin
+      FPnlDurabDev.Visible := FModoDevAtivo;
+      if (mmItemDesc <> nil) and (btnUsarItem <> nil) then
+      begin
+        if FModoDevAtivo then
+          BaseBottom := FPnlDurabDev.Top - 8
+        else
+          BaseBottom := btnUsarItem.Top - 12;
+        AlvoDescH := Max(60, BaseBottom - mmItemDesc.Top);
+        if mmItemDesc.Height <> AlvoDescH then
+          mmItemDesc.Height := AlvoDescH;
+      end;
+    end;
+
     if ItemSelecionado = nil then
     begin
       laItemNome.Caption := 'Nenhum item selecionado';
@@ -1488,6 +1517,16 @@ begin
       btnRecarregarItem.Enabled := False;
       btnDescartarSel.Enabled := False;
       lbItemFeedback.Caption := 'Clique em um item na maleta para inspecionar; arraste para mover e pressione R para girar.';
+      if Assigned(FSeItemDurAtual) then
+      begin
+        FSeItemDurAtual.Value := 0;
+        FSeItemDurAtual.Enabled := False;
+        FSeItemDurMax.Value := 0;
+        FSeItemDurMax.Enabled := False;
+        FBtnDesgastarDev.Enabled := False;
+        FBtnRevelarDurDev.Enabled := False;
+        FBtnRevelarDurDev.Caption := 'Oculta';
+      end;
     end
     else
     begin
@@ -1521,6 +1560,21 @@ begin
       btnUsarItem.Enabled := True;
       btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
       btnDescartarSel.Enabled := True;
+      if Assigned(FSeItemDurAtual) then
+      begin
+        FSeItemDurAtual.Enabled := True;
+        FSeItemDurMax.Enabled := True;
+        FSeItemDurMax.Value := EnsureRange(ItemSelecionado.DurabilidadeMax, 0, 99);
+        FSeItemDurAtual.Value := EnsureRange(ItemSelecionado.DurabilidadeAtual, 0, 99);
+        FBtnDesgastarDev.Enabled := (ItemSelecionado.DurabilidadeMax > 0) and (ItemSelecionado.DurabilidadeAtual > 0);
+        FBtnRevelarDurDev.Enabled := ItemSelecionado.DurabilidadeMax > 0;
+        if ItemSelecionado.DurabilidadeVisivel then
+          FBtnRevelarDurDev.Caption := 'Visível'
+        else
+          FBtnRevelarDurDev.Caption := 'Oculta';
+        FBtnDesgastarDev.Invalidate;
+        FBtnRevelarDurDev.Invalidate;
+      end;
     end;
     chkItemEquipado.Invalidate;
     btnUsarItem.Invalidate;
@@ -1559,6 +1613,61 @@ begin
   ItemSelecionado.MunicaoMax := seItemMunMax.Value;
   btnRecarregarItem.Enabled := ItemSelecionado.MunicaoMax > 0;
   btnRecarregarItem.Invalidate;
+  pbMaleta.Invalidate;
+end;
+
+procedure TForm1.SeItemDurAtualChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) or (FSeItemDurAtual = nil) then Exit;
+  ItemSelecionado.DurabilidadeAtual := EnsureRange(FSeItemDurAtual.Value, 0, 99);
+  if (ItemSelecionado.DurabilidadeMax > 0) and (ItemSelecionado.DurabilidadeAtual > ItemSelecionado.DurabilidadeMax) then
+    ItemSelecionado.DurabilidadeMax := ItemSelecionado.DurabilidadeAtual;
+  if (CobaiaPlayer <> nil) and CobaiaPlayer.ItemQuebrado(ItemSelecionado) then
+    ItemSelecionado.Equipado := False;
+  AtualizarDetalhesItemUI;
+  pbMaleta.Invalidate;
+end;
+
+procedure TForm1.SeItemDurMaxChange(Sender: TObject);
+begin
+  if FSincronizandoUI or (ItemSelecionado = nil) or (FSeItemDurMax = nil) then Exit;
+  ItemSelecionado.DurabilidadeMax := EnsureRange(FSeItemDurMax.Value, 0, 99);
+  if ItemSelecionado.DurabilidadeMax = 0 then
+    ItemSelecionado.DurabilidadeAtual := 0
+  else if ItemSelecionado.DurabilidadeAtual > ItemSelecionado.DurabilidadeMax then
+    ItemSelecionado.DurabilidadeAtual := ItemSelecionado.DurabilidadeMax;
+  AtualizarDetalhesItemUI;
+  pbMaleta.Invalidate;
+end;
+
+procedure TForm1.BtnDesgastarDevClick(Sender: TObject);
+var
+  Quebrou: Boolean;
+begin
+  if (CobaiaPlayer = nil) or (ItemSelecionado = nil) then Exit;
+  if CobaiaPlayer.DesgastarArma(ItemSelecionado, Quebrou, 'Manual [DEV/Mestre]') then
+  begin
+    if Quebrou then
+      lbItemFeedback.Caption := Format('[DEV] %s QUEBROU (0/%d).',
+        [ItemSelecionado.Nome, ItemSelecionado.DurabilidadeMax])
+    else
+      lbItemFeedback.Caption := Format('[DEV] Desgaste aplicado em %s (%d/%d).',
+        [ItemSelecionado.Nome, ItemSelecionado.DurabilidadeAtual, ItemSelecionado.DurabilidadeMax]);
+    AtualizarDetalhesItemUI;
+    AtualizarHistoricoUI;
+    pbMaleta.Invalidate;
+  end;
+end;
+
+procedure TForm1.BtnRevelarDurDevClick(Sender: TObject);
+begin
+  if ItemSelecionado = nil then Exit;
+  ItemSelecionado.DurabilidadeVisivel := not ItemSelecionado.DurabilidadeVisivel;
+  if ItemSelecionado.DurabilidadeVisivel then
+    lbItemFeedback.Caption := Format('[DEV] Durabilidade de %s agora VISÍVEL para o jogador.', [ItemSelecionado.Nome])
+  else
+    lbItemFeedback.Caption := Format('[DEV] Durabilidade de %s voltou a ficar OCULTA.', [ItemSelecionado.Nome]);
+  AtualizarDetalhesItemUI;
   pbMaleta.Invalidate;
 end;
 
@@ -1824,10 +1933,10 @@ begin
   Card.Tag := Length(Labels);
   Card.SetBounds(CardLeft, CardTop, CardW, CardH);
 
-  SpinX := CardW - 156;
-  BomX := CardW - 92;
-  ExtX := CardW - 46;
-  LblW := Max(90, SpinX - 18);
+  SpinX := CardW - 134;
+  BomX := CardW - 76;
+  ExtX := CardW - 38;
+  LblW := Max(90, SpinX - 14);
 
   for i := 0 to High(Labels) do
   begin
@@ -1839,11 +1948,11 @@ begin
       Labels[i].SetBounds(12, RowY + 6, LblW, 21);
     end;
     if Spins[i] <> nil then
-      Spins[i].SetBounds(SpinX, RowY + 3, 58, 26);
+      Spins[i].SetBounds(SpinX, RowY + 3, 52, 26);
     if BomLbls[i] <> nil then
-      BomLbls[i].SetBounds(BomX, RowY + 6, 40, 21);
+      BomLbls[i].SetBounds(BomX, RowY + 6, 34, 21);
     if ExtLbls[i] <> nil then
-      ExtLbls[i].SetBounds(ExtX, RowY + 6, 38, 21);
+      ExtLbls[i].SetBounds(ExtX, RowY + 6, 32, 21);
   end;
   Card.Invalidate;
 end;
@@ -2180,6 +2289,86 @@ begin
     paArmadura.OnClick := @paArmaduraClick;
   end;
 
+  // Painel compacto de controle manual de durabilidade (visível SOMENTE no Modo Dev)
+  FPnlDurabDev := TPanel.Create(gbDetalhesItem);
+  FPnlDurabDev.Parent := gbDetalhesItem;
+  FPnlDurabDev.BevelOuter := bvNone;
+  FPnlDurabDev.Color := RGBToColor(24, 21, 18);
+  FPnlDurabDev.ParentBackground := False;
+  FPnlDurabDev.ParentColor := False;
+  FPnlDurabDev.Height := 58;
+  FPnlDurabDev.Width := Max(220, gbDetalhesItem.ClientWidth - 28);
+  FPnlDurabDev.Left := 14;
+  FPnlDurabDev.Top := btnUsarItem.Top - 66;
+  FPnlDurabDev.Anchors := [akLeft, akRight, akBottom];
+  FPnlDurabDev.Visible := False;
+  FPnlDurabDev.OnPaint := @CardPanelPaint;
+
+  FLbDurabDevTit := TLabel.Create(FPnlDurabDev);
+  FLbDurabDevTit.Parent := FPnlDurabDev;
+  FLbDurabDevTit.Left := 8;
+  FLbDurabDevTit.Top := 4;
+  FLbDurabDevTit.Caption := '[DEV] DURABILIDADE (At/Mx):';
+  FLbDurabDevTit.Font.Name := 'Segoe UI';
+  FLbDurabDevTit.Font.Height := -10;
+  FLbDurabDevTit.Font.Style := [fsBold];
+  FLbDurabDevTit.Font.Color := ColAmber;
+
+  FSeItemDurAtual := TSpinEdit.Create(FPnlDurabDev);
+  FSeItemDurAtual.Parent := FPnlDurabDev;
+  FSeItemDurAtual.MinValue := 0;
+  FSeItemDurAtual.MaxValue := 99;
+  FSeItemDurAtual.Left := 8;
+  FSeItemDurAtual.Top := 24;
+  FSeItemDurAtual.Width := 54;
+  FSeItemDurAtual.Color := ColWell;
+  FSeItemDurAtual.Font.Color := ColTxtPrimary;
+  FSeItemDurAtual.OnChange := @SeItemDurAtualChange;
+
+  FSeItemDurMax := TSpinEdit.Create(FPnlDurabDev);
+  FSeItemDurMax.Parent := FPnlDurabDev;
+  FSeItemDurMax.MinValue := 0;
+  FSeItemDurMax.MaxValue := 99;
+  FSeItemDurMax.Left := 68;
+  FSeItemDurMax.Top := 24;
+  FSeItemDurMax.Width := 54;
+  FSeItemDurMax.Color := ColWell;
+  FSeItemDurMax.Font.Color := ColTxtPrimary;
+  FSeItemDurMax.OnChange := @SeItemDurMaxChange;
+
+  FBtnDesgastarDev := TSpeedButton.Create(FPnlDurabDev);
+  FBtnDesgastarDev.Parent := FPnlDurabDev;
+  FBtnDesgastarDev.Tag := 2;
+  FBtnDesgastarDev.Left := 130;
+  FBtnDesgastarDev.Top := 24;
+  FBtnDesgastarDev.Width := 112;
+  FBtnDesgastarDev.Height := 26;
+  FBtnDesgastarDev.Caption := '-1 (d100=100)';
+  FBtnDesgastarDev.Cursor := crHandPoint;
+  FBtnDesgastarDev.Flat := True;
+  FBtnDesgastarDev.Transparent := False;
+  FBtnDesgastarDev.Hint := 'Simula um 100 natural e reduz 1 de durabilidade da arma';
+  FBtnDesgastarDev.ShowHint := True;
+  FBtnDesgastarDev.OnPaint := @TacticalButtonPaint;
+  FBtnDesgastarDev.OnClick := @BtnDesgastarDevClick;
+
+  FBtnRevelarDurDev := TSpeedButton.Create(FPnlDurabDev);
+  FBtnRevelarDurDev.Parent := FPnlDurabDev;
+  FBtnRevelarDurDev.Tag := 1;
+  FBtnRevelarDurDev.Left := 248;
+  FBtnRevelarDurDev.Top := 24;
+  FBtnRevelarDurDev.Width := Max(80, FPnlDurabDev.ClientWidth - 256);
+  FBtnRevelarDurDev.Height := 26;
+  FBtnRevelarDurDev.Anchors := [akTop, akLeft, akRight];
+  FBtnRevelarDurDev.Caption := 'Oculta';
+  FBtnRevelarDurDev.Cursor := crHandPoint;
+  FBtnRevelarDurDev.Flat := True;
+  FBtnRevelarDurDev.Transparent := False;
+  FBtnRevelarDurDev.Hint := 'Alterna se o jogador pode ver a durabilidade da arma';
+  FBtnRevelarDurDev.ShowHint := True;
+  FBtnRevelarDurDev.OnPaint := @TacticalButtonPaint;
+  FBtnRevelarDurDev.OnClick := @BtnRevelarDurDevClick;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
@@ -2277,11 +2466,12 @@ begin
 
   OrganizarLayoutLateral;
   OrganizarLayoutPericias;
+  ReposicionarTopoMaleta;
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
 
-  tmrPulso.Interval := 25;
+  tmrPulso.Interval := 40;
   tmrPulso.Enabled := True;
 end;
 
@@ -2649,6 +2839,7 @@ procedure TForm1.FormResize(Sender: TObject);
 begin
   OrganizarLayoutLateral;
   OrganizarLayoutPericias;
+  ReposicionarTopoMaleta;
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
@@ -2716,6 +2907,8 @@ procedure TForm1.PageControl1Change(Sender: TObject);
 begin
   pbTopNav.Invalidate;
   OrganizarLayoutPericias;
+  if PageControl1.ActivePageIndex = 1 then
+    ReposicionarTopoMaleta;
   CalcularGeometriaMaleta;
   pbMaleta.Invalidate;
   if (PageControl1.ActivePageIndex = 1) and Assigned(FPainelArmadura) and FModoArmaduraAtivo then
@@ -2771,6 +2964,9 @@ begin
         pnlRolagem.Invalidate;
       if pbVital <> nil then
         pbVital.Invalidate;
+      AtualizarDetalhesItemUI;
+      if pbMaleta <> nil then
+        pbMaleta.Invalidate;
       ShowMessage('Modo Dev desativado.');
       Exit;
     end;
@@ -2789,9 +2985,13 @@ begin
         pnlRolagem.Invalidate;
       if pbVital <> nil then
         pbVital.Invalidate;
+      AtualizarDetalhesItemUI;
+      if pbMaleta <> nil then
+        pbMaleta.Invalidate;
       ShowMessage('Modo Dev ATIVADO!' + LineEnding +
         'Troca livre de personagens e campos ocultos liberados na aba 05  CATÁLOGO,' + LineEnding +
         'prévia do Painel do Mestre liberada na aba CLOUD,' + LineEnding +
+        'controles de durabilidade liberados nos detalhes do item,' + LineEnding +
         'e botão "Salvar Base [DEV]" habilitado na barra de perícias.');
     end
     else if Trim(Senha) <> '' then
@@ -2853,9 +3053,11 @@ var
   Agora: QWord;
   Dt: Double;
 begin
+  if (WindowState = wsMinimized) or (not Visible) then Exit;
+
   Agora := GetTickCount64;
   if FLastAnimTick = 0 then
-    Dt := 0.025
+    Dt := 0.040
   else
     Dt := EnsureRange((Agora - FLastAnimTick) / 1000.0, 0.005, 0.08);
   FLastAnimTick := Agora;
@@ -2867,32 +3069,41 @@ begin
   DeslocamentoX := Round(FDeslocamentoXFloat);
 
   Inc(FAnimTickAtm);
-  if Assigned(FAtmosfera) then
+  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
     FAtmosfera.Avancar(Dt);
 
-  if tmrPulso.Interval <> 25 then
-    tmrPulso.Interval := 25;
+  if tmrPulso.Interval <> 40 then
+    tmrPulso.Interval := 40;
 
   if pbVital <> nil then
     pbVital.Invalidate;
 
   if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
   begin
-    if pbRetratoCobaia <> nil then
+    if (pbRetratoCobaia <> nil) and ((FAnimTickAtm mod 3) = 0) then
       pbRetratoCobaia.Invalidate;
     case PageControl1.ActivePageIndex of
       0:
         begin
-          if pnlRolagem <> nil then pnlRolagem.Invalidate;
-          if ((FAnimTickAtm mod 2) = 0) and (ScrollBox1 <> nil) then
-            ScrollBox1.Invalidate;
+          if (pnlRolagem <> nil) and ((FAnimTickAtm mod 2) = 0) then
+            pnlRolagem.Invalidate;
         end;
-      1: if pbMaleta <> nil then pbMaleta.Invalidate;
-      2: if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+      1:
+        begin
+          if (not FModoArmaduraAtivo) and (ItemSegurado = nil) and
+             (pbMaleta <> nil) and ((FAnimTickAtm mod 4) = 0) then
+            pbMaleta.Invalidate;
+        end;
+      2:
+        begin
+          if ((imgDocumento = nil) or (not imgDocumento.Visible)) and
+             (pnlDocViewer <> nil) and ((FAnimTickAtm mod 4) = 0) then
+            pnlDocViewer.Invalidate;
+        end;
     end;
   end;
 
-  if Assigned(FPainelCloud) and ((FAnimTickAtm mod 12) = 0) then
+  if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
     FPainelCloud.ProcessarTickLogin;
 end;
 
@@ -2957,13 +3168,20 @@ begin
       else
         Pen.Color := $00004400;
 
-      MoveTo(0, MeioY);
-      for X := 0 to W do
+      if EmObito then
       begin
-        if not EmObito and (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
-          LineTo(X, MeioY - Random(38) + 19)
-        else
-          LineTo(X, MeioY);
+        MoveTo(0, MeioY);
+        LineTo(W, MeioY);
+      end
+      else
+      begin
+        MoveTo(0, MeioY);
+        if DeslocamentoX > 0 then
+          LineTo(Min(W, DeslocamentoX), MeioY);
+        for X := Max(0, DeslocamentoX + 1) to Min(W, DeslocamentoX + 24) do
+          LineTo(X, MeioY - Random(38) + 19);
+        if DeslocamentoX + 25 <= W then
+          LineTo(W, MeioY);
       end;
 
       Pen.Width := 1;
@@ -2972,19 +3190,19 @@ begin
       else
         Pen.Color := clLime;
 
-      MoveTo(0, MeioY);
-      for X := 0 to W do
+      MoveTo(Max(0, DeslocamentoX - 105), MeioY);
+      if EmObito then
       begin
-        Distancia := Abs(X - DeslocamentoX);
-        if (Distancia < 105) or (Random(20) > 18) then
-        begin
-          if not EmObito and (X > DeslocamentoX) and (X < DeslocamentoX + 25) then
-            LineTo(X, MeioY - Random(38) + 19)
-          else
-            LineTo(X, MeioY);
-        end
-        else
-          MoveTo(X, MeioY);
+        LineTo(Min(W, DeslocamentoX + 105), MeioY);
+      end
+      else
+      begin
+        if DeslocamentoX > 0 then
+          LineTo(Min(W, DeslocamentoX), MeioY);
+        for X := Max(0, DeslocamentoX + 1) to Min(W, DeslocamentoX + 24) do
+          LineTo(X, MeioY - Random(38) + 19);
+        if DeslocamentoX + 25 <= Min(W, DeslocamentoX + 105) then
+          LineTo(Min(W, DeslocamentoX + 105), MeioY);
       end;
 
       Brush.Color := clWhite;
@@ -3562,9 +3780,9 @@ begin
     Accent := ColCrimson;
   end;
 
-  SpinX := W - 156;
-  BomX := W - 92;
-  ExtX := W - 46;
+  SpinX := W - 134;
+  BomX := W - 76;
+  ExtX := W - 38;
 
   with P.Canvas do
   begin
@@ -3608,12 +3826,12 @@ begin
       // Bom badge well
       Brush.Color := ColWell;
       Pen.Color := ColGreenDark;
-      Rectangle(BomX, YRow + 5, BomX + 40, YRow + RowH - 5);
+      Rectangle(BomX, YRow + 5, BomX + 34, YRow + RowH - 5);
 
       // Extremo badge well
       Brush.Color := ColWell;
       Pen.Color := ColSanDark;
-      Rectangle(ExtX, YRow + 5, ExtX + 38, YRow + RowH - 5);
+      Rectangle(ExtX, YRow + 5, ExtX + 32, YRow + RowH - 5);
     end;
 
     // Outer frame
@@ -3631,11 +3849,11 @@ begin
     Font.Height := -10;
     Font.Color := ColTxtDim;
     TextOut(12, 32, 'PERÍCIA');
-    TextOut(SpinX + 14, 32, 'BASE');
+    TextOut(SpinX + 12, 32, 'BASE');
     Font.Color := ColGreen;
-    TextOut(BomX + 11, 32, '1/2');
+    TextOut(BomX + 8, 32, '1/2');
     Font.Color := ColCyan;
-    TextOut(ExtX + 10, 32, '1/5');
+    TextOut(ExtX + 7, 32, '1/5');
 
     Brush.Style := bsSolid;
   end;
@@ -3987,9 +4205,9 @@ begin
   end;
 end;
 
-procedure TForm1.CalcularGeometriaMaleta;
+procedure TForm1.ReposicionarTopoMaleta;
 var
-  GridCols, GridRows, W, H, AvailW, AvailH, CaseW, CaseH: Integer;
+  NovaDica: string;
 begin
   if Assigned(FBtnAbrirArmaduras) and (pnlMaletaTopo <> nil) then
   begin
@@ -4001,10 +4219,18 @@ begin
     if laMaletaDica <> nil then
     begin
       laMaletaDica.SetBounds(282, 8, Max(60, FBtnAbrirArmaduras.Left - 290), 36);
-      laMaletaDica.Caption := 'Arraste  •  R gira' + LineEnding + 'Dir. descarta';
+      NovaDica := 'Arraste  •  R gira' + LineEnding + 'Dir. descarta';
+      if laMaletaDica.Caption <> NovaDica then
+        laMaletaDica.Caption := NovaDica;
       laMaletaDica.Visible := laMaletaDica.Width >= 90;
     end;
   end;
+end;
+
+procedure TForm1.CalcularGeometriaMaleta;
+var
+  GridCols, GridRows, W, H, AvailW, AvailH, CaseW, CaseH: Integer;
+begin
   if pbMaleta = nil then Exit;
   W := pbMaleta.Width;
   H := pbMaleta.Height;

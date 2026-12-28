@@ -52,6 +52,8 @@ type
     RetratoBase64: string;
     RetratoRevisao: Integer;
     RetratoAtualizadoPor: string;
+    ResumoArmaduras: string;
+    ResumoArmasDurab: string;
     UpdatedAt: string;
   end;
 
@@ -395,7 +397,12 @@ var
   DocObj, FieldsObj: TJSONObject;
   Conds: TStringList;
   c: TCondicao;
-  ResumoObj, AtrObj: TJSONObject;
+  ResumoObj, AtrObj, ZonaObj, ArmaObj: TJSONObject;
+  ArmadurasArr, ArmasArr: TJSONArray;
+  z: TZonaArmadura;
+  Peca: TPecaArmadura;
+  i: Integer;
+  Item: TItem;
 begin
   Result := '{}';
   if Cobaia = nil then Exit;
@@ -418,12 +425,49 @@ begin
     ResumoObj.Add('caminhoEscolhido', Cobaia.CaminhoEscolhido);
     ResumoObj.Add('itensQtd', Cobaia.QuantidadeItens);
     AtrObj := TJSONObject.Create;
-    AtrObj.Add('armCON', Cobaia.Armadura.CON);
-    AtrObj.Add('armPER', Cobaia.Armadura.PER);
-    AtrObj.Add('armCOR', Cobaia.Armadura.COR);
-    AtrObj.Add('armFIS', Cobaia.Armadura.FIS);
-    AtrObj.Add('armCRB', Cobaia.Armadura.CRB);
+    AtrObj.Add('armCON', Cobaia.ObterResistenciaEfetiva(tdConcussivo));
+    AtrObj.Add('armPER', Cobaia.ObterResistenciaEfetiva(tdPerfurante));
+    AtrObj.Add('armCOR', Cobaia.ObterResistenciaEfetiva(tdCortante));
+    AtrObj.Add('armFIS', Cobaia.ObterResistenciaEfetiva(tdFisico));
+    AtrObj.Add('armCRB', Cobaia.ObterResistenciaEfetiva(tdCerebral));
     ResumoObj.Add('armadura', AtrObj);
+
+    ArmadurasArr := TJSONArray.Create;
+    for z := Low(TZonaArmadura) to High(TZonaArmadura) do
+    begin
+      Peca := Cobaia.ObterPecaArmadura(z);
+      if Trim(Peca.Nome) <> '' then
+      begin
+        ZonaObj := TJSONObject.Create;
+        ZonaObj.Add('zona', ZonaArmaduraParaTexto(z));
+        ZonaObj.Add('nome', Copy(Trim(Peca.Nome), 1, 80));
+        ZonaObj.Add('estado', EstadoArmaduraParaSlug(Peca.Estado));
+        ZonaObj.Add('con', Peca.CON);
+        ZonaObj.Add('per', Peca.PER);
+        ZonaObj.Add('cor', Peca.COR);
+        ZonaObj.Add('fis', Peca.FIS);
+        ZonaObj.Add('crb', Peca.CRB);
+        ArmadurasArr.Add(ZonaObj);
+      end;
+    end;
+    ResumoObj.Add('armadurasCorpo', ArmadurasArr);
+
+    ArmasArr := TJSONArray.Create;
+    for i := 0 to Cobaia.QuantidadeItens - 1 do
+    begin
+      Item := Cobaia.ObterItemPorIndice(i);
+      if (Item <> nil) and (Item.DurabilidadeMax > 0) then
+      begin
+        ArmaObj := TJSONObject.Create;
+        ArmaObj.Add('nome', Copy(Trim(Item.Nome), 1, 80));
+        ArmaObj.Add('atual', Item.DurabilidadeAtual);
+        ArmaObj.Add('max', Item.DurabilidadeMax);
+        ArmaObj.Add('equipado', Item.Equipado);
+        ArmaObj.Add('visivel', Item.DurabilidadeVisivel);
+        ArmasArr.Add(ArmaObj);
+      end;
+    end;
+    ResumoObj.Add('armasDurabilidade', ArmasArr);
 
     FieldsObj.Add('mesaId', FsStrVal(MesaId));
     FieldsObj.Add('ownerId', FsStrVal(OwnerUid));
@@ -457,9 +501,13 @@ end;
 
 function DecodificarFichaResumoFirestore(DocObj: TJSONObject; out Resumo: TCloudFichaResumo): Boolean;
 var
-  Fields: TJSONObject;
+  Fields, ResObj, ItemObj: TJSONObject;
+  Arr: TJSONArray;
+  JData: TJSONData;
   Conds: TStringList;
-  i: Integer;
+  i, AtVal, MaxVal: Integer;
+  ResumoStr, ZonaStr, NomeStr, EstStr, EstTag, EntryStr: string;
+  EquipadoFlag: Boolean;
 begin
   Result := False;
   FillChar(Resumo, SizeOf(Resumo), 0);
@@ -498,6 +546,72 @@ begin
   Resumo.RetratoBase64 := LerFsStr(Fields, 'retratoBase64');
   Resumo.RetratoRevisao := Integer(LerFsInt(Fields, 'retratoRevisao', 0));
   Resumo.RetratoAtualizadoPor := LerFsStr(Fields, 'retratoAtualizadoPor');
+  Resumo.ResumoArmaduras := '';
+  Resumo.ResumoArmasDurab := '';
+  ResumoStr := Trim(LerFsStr(Fields, 'resumoFichaJson'));
+  if ResumoStr <> '' then
+  begin
+    try
+      JData := GetJSON(ResumoStr);
+      try
+        if JData is TJSONObject then
+        begin
+          ResObj := TJSONObject(JData);
+          if ResObj.Find('armadurasCorpo', Arr) then
+          begin
+            for i := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[i] is TJSONObject) then Continue;
+              ItemObj := Arr.Objects[i];
+              ZonaStr := Trim(ItemObj.Get('zona', ''));
+              NomeStr := Trim(ItemObj.Get('nome', ''));
+              EstStr := LowerCase(Trim(ItemObj.Get('estado', 'intacta')));
+              if NomeStr = '' then Continue;
+              if EstStr = 'danificada' then
+                EstTag := 'DAN 50%'
+              else if EstStr = 'destruida' then
+                EstTag := 'DESTR'
+              else
+                EstTag := 'OK';
+              if ZonaStr <> '' then
+                EntryStr := ZonaStr + ': ' + NomeStr + ' (' + EstTag + ')'
+              else
+                EntryStr := NomeStr + ' (' + EstTag + ')';
+              if Resumo.ResumoArmaduras <> '' then
+                Resumo.ResumoArmaduras := Resumo.ResumoArmaduras + ' • ';
+              Resumo.ResumoArmaduras := Resumo.ResumoArmaduras + EntryStr;
+            end;
+          end;
+          if ResObj.Find('armasDurabilidade', Arr) then
+          begin
+            for i := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[i] is TJSONObject) then Continue;
+              ItemObj := Arr.Objects[i];
+              NomeStr := Trim(ItemObj.Get('nome', ''));
+              AtVal := ItemObj.Get('atual', 0);
+              MaxVal := ItemObj.Get('max', 0);
+              EquipadoFlag := ItemObj.Get('equipado', False);
+              if (NomeStr = '') or (MaxVal <= 0) then Continue;
+              if AtVal <= 0 then
+                EntryStr := Format('%s [0/%d • QUEBRADA]', [NomeStr, MaxVal])
+              else if EquipadoFlag then
+                EntryStr := Format('%s [%d/%d • EQP]', [NomeStr, AtVal, MaxVal])
+              else
+                EntryStr := Format('%s [%d/%d]', [NomeStr, AtVal, MaxVal]);
+              if Resumo.ResumoArmasDurab <> '' then
+                Resumo.ResumoArmasDurab := Resumo.ResumoArmasDurab + ' • ';
+              Resumo.ResumoArmasDurab := Resumo.ResumoArmasDurab + EntryStr;
+            end;
+          end;
+        end;
+      finally
+        JData.Free;
+      end;
+    except
+      // Mantém resumo vazio em caso de JSON legado/malformado
+    end;
+  end;
   Resumo.UpdatedAt := LerFsStr(Fields, 'updatedAt');
   Result := (Resumo.OwnerId <> '') or (Resumo.Nome <> '');
 end;
