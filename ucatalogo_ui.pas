@@ -950,12 +950,7 @@ var
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
-  with P.Canvas do
-  begin
-    Brush.Color := ColWell;
-    Pen.Color := ColBorderHi;
-    Rectangle(0, 0, P.Width, P.Height);
-  end;
+  DesenharMolduraPoco(P.Canvas, P.Width, P.Height, False);
 end;
 
 procedure TPanelCatalogoOVS.PnlDetalhePaint(Sender: TObject);

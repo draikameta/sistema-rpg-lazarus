@@ -22,6 +22,7 @@ begin
   Application.MainFormOnTaskbar:=True;
   {$POP}
   Application.Initialize;
+  InicializarTemaInputsOS;
   Application.CreateForm(TForm1, Form1);
   Application.Run;
 end.

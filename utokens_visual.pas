@@ -83,6 +83,11 @@ function FonteEmbarcadaAtiva(Papel: TFontePapel): Boolean;
 function FontesUsandoFallback: Boolean;
 function DetectarFlagFontFallback: Boolean;
 
+// Estilo Poço para inputs nativos (GTK2 RC inline no Linux; helpers de moldura no Win32+GTK2)
+function InicializarTemaInputsOS: Boolean;
+function TemaInputsOSAtivo: Boolean;
+procedure DesenharMolduraPoco(C: TCanvas; W, H: Integer; Focado: Boolean = False);
+
 implementation
 
 uses
@@ -110,6 +115,7 @@ type
   TFcConfigAppFontAddFile = function(config: Pointer; filePath: PChar): LongInt; cdecl;
   TPangoCairoFontMapGetDefault = function: Pointer; cdecl;
   TPangoFcFontMapConfigChanged = procedure(fcfontmap: Pointer); cdecl;
+  TGtkRcParseString = procedure(rc_string: PChar); cdecl;
 {$ENDIF}
 
 var
@@ -130,6 +136,7 @@ var
   // Estado das fontes embarcadas
   GFontesFallbackForcado: Boolean = False;
   GFonteCarregada: array[TFontePapel] of Boolean = (False, False, False);
+  GTemaInputsOSAtivo: Boolean = False;
   {$IFDEF WINDOWS}
   GFontesWinRegistradas: TStringList = nil;
   {$ENDIF}
@@ -457,6 +464,138 @@ begin
   for i := 1 to ParamCount do
     if SameText(ParamStr(i), '--font-fallback') then
       Exit(True);
+end;
+
+function InicializarTemaInputsOS: Boolean;
+{$IFDEF UNIX}
+const
+  CRcPocoGTK2 =
+    'style "ovs_poco_base" {' + LineEnding +
+    '  xthickness = 1' + LineEnding +
+    '  ythickness = 1' + LineEnding +
+    '  bg[NORMAL]      = "#16181B"' + LineEnding +
+    '  bg[PRELIGHT]    = "#22262C"' + LineEnding +
+    '  bg[ACTIVE]      = "#0C0D0F"' + LineEnding +
+    '  bg[SELECTED]    = "#5A1114"' + LineEnding +
+    '  bg[INSENSITIVE] = "#121417"' + LineEnding +
+    '  base[NORMAL]      = "#0C0D0F"' + LineEnding +
+    '  base[PRELIGHT]    = "#121417"' + LineEnding +
+    '  base[ACTIVE]      = "#3A1013"' + LineEnding +
+    '  base[SELECTED]    = "#5A1114"' + LineEnding +
+    '  base[INSENSITIVE] = "#0A0B0D"' + LineEnding +
+    '  fg[NORMAL]      = "#D6D0C2"' + LineEnding +
+    '  fg[PRELIGHT]    = "#EAE4D8"' + LineEnding +
+    '  fg[ACTIVE]      = "#D6D0C2"' + LineEnding +
+    '  fg[SELECTED]    = "#EAE4D8"' + LineEnding +
+    '  fg[INSENSITIVE] = "#5E626A"' + LineEnding +
+    '  text[NORMAL]      = "#D6D0C2"' + LineEnding +
+    '  text[PRELIGHT]    = "#EAE4D8"' + LineEnding +
+    '  text[ACTIVE]      = "#D6D0C2"' + LineEnding +
+    '  text[SELECTED]    = "#EAE4D8"' + LineEnding +
+    '  text[INSENSITIVE] = "#6A6E76"' + LineEnding +
+    '}' + LineEnding +
+    'style "ovs_poco_input" = "ovs_poco_base" {' + LineEnding +
+    '  xthickness = 1' + LineEnding +
+    '  ythickness = 1' + LineEnding +
+    '  bg[NORMAL]   = "#1D2025"' + LineEnding +
+    '  bg[PRELIGHT] = "#282C33"' + LineEnding +
+    '  bg[ACTIVE]   = "#14161A"' + LineEnding +
+    '  base[NORMAL] = "#0C0D0F"' + LineEnding +
+    '  fg[NORMAL]   = "#D6D0C2"' + LineEnding +
+    '  fg[PRELIGHT] = "#F0EAE0"' + LineEnding +
+    '}' + LineEnding +
+    'style "ovs_poco_scroll" = "ovs_poco_base" {' + LineEnding +
+    '  GtkRange::trough-border = 0' + LineEnding +
+    '  GtkScrollbar::slider-width = 12' + LineEnding +
+    '  GtkScrollbar::has-backward-stepper = 1' + LineEnding +
+    '  GtkScrollbar::has-forward-stepper = 1' + LineEnding +
+    '  bg[NORMAL]      = "#2B2F36"' + LineEnding +
+    '  bg[PRELIGHT]    = "#424852"' + LineEnding +
+    '  bg[ACTIVE]      = "#0C0D0F"' + LineEnding +
+    '  bg[INSENSITIVE] = "#16181B"' + LineEnding +
+    '  fg[NORMAL]      = "#8E939C"' + LineEnding +
+    '  fg[PRELIGHT]    = "#D6D0C2"' + LineEnding +
+    '}' + LineEnding +
+    'style "ovs_poco_menu" = "ovs_poco_base" {' + LineEnding +
+    '  bg[NORMAL]   = "#121417"' + LineEnding +
+    '  bg[PRELIGHT] = "#5A1114"' + LineEnding +
+    '  bg[SELECTED] = "#5A1114"' + LineEnding +
+    '  fg[NORMAL]   = "#D6D0C2"' + LineEnding +
+    '  fg[PRELIGHT] = "#F0EAE0"' + LineEnding +
+    '}' + LineEnding +
+    'class "GtkWidget" style "ovs_poco_base"' + LineEnding +
+    'class "GtkEntry" style "ovs_poco_input"' + LineEnding +
+    'class "GtkSpinButton" style "ovs_poco_input"' + LineEnding +
+    'class "GtkComboBox" style "ovs_poco_input"' + LineEnding +
+    'widget_class "*<GtkComboBox>*<GtkToggleButton>*" style "ovs_poco_input"' + LineEnding +
+    'widget_class "*<GtkComboBox>*<GtkCellView>*" style "ovs_poco_input"' + LineEnding +
+    'class "GtkTextView" style "ovs_poco_input"' + LineEnding +
+    'class "GtkTreeView" style "ovs_poco_input"' + LineEnding +
+    'class "GtkScrolledWindow" style "ovs_poco_base"' + LineEnding +
+    'class "GtkScrollbar" style "ovs_poco_scroll"' + LineEnding +
+    'class "GtkVScrollbar" style "ovs_poco_scroll"' + LineEnding +
+    'class "GtkHScrollbar" style "ovs_poco_scroll"' + LineEnding +
+    'class "GtkCheckButton" style "ovs_poco_input"' + LineEnding +
+    'class "GtkMenu" style "ovs_poco_menu"' + LineEnding +
+    'class "GtkMenuItem" style "ovs_poco_menu"' + LineEnding;
+var
+  LibGtk: TLibHandle;
+  FnRcParse: TGtkRcParseString;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF UNIX}
+  LibGtk := LoadLibrary('libgtk-x11-2.0.so.0');
+  if LibGtk = NilHandle then
+    LibGtk := LoadLibrary('libgtk-x11-2.0.so');
+  if LibGtk <> NilHandle then
+  begin
+    try
+      Pointer(FnRcParse) := GetProcedureAddress(LibGtk, 'gtk_rc_parse_string');
+      if Assigned(FnRcParse) then
+      begin
+        FnRcParse(PChar(CRcPocoGTK2));
+        GTemaInputsOSAtivo := True;
+        Result := True;
+      end;
+    finally
+      UnloadLibrary(LibGtk);
+    end;
+  end;
+  {$ELSE}
+  GTemaInputsOSAtivo := True;
+  Result := True;
+  {$ENDIF}
+end;
+
+function TemaInputsOSAtivo: Boolean;
+begin
+  Result := GTemaInputsOSAtivo;
+end;
+
+procedure DesenharMolduraPoco(C: TCanvas; W, H: Integer; Focado: Boolean);
+begin
+  if (C = nil) or (W < 3) or (H < 3) then Exit;
+  C.Brush.Color := TokPoco;
+  C.FillRect(0, 0, W, H);
+  // Rebaixo Poco: 1px mais escuro em cima/esquerda, 1px mais claro embaixo/direita
+  if Focado then
+  begin
+    C.Pen.Color := TokSangue;
+    C.Brush.Style := bsClear;
+    C.Rectangle(0, 0, W, H);
+  end
+  else
+  begin
+    C.Pen.Color := RGBToColor(5, 6, 7);
+    C.MoveTo(0, H - 1);
+    C.LineTo(0, 0);
+    C.LineTo(W - 1, 0);
+    C.Pen.Color := RGBToColor(46, 50, 58);
+    C.MoveTo(W - 1, 1);
+    C.LineTo(W - 1, H - 1);
+    C.LineTo(0, H - 1);
+  end;
 end;
 
 initialization

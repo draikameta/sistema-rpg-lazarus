@@ -1729,32 +1729,40 @@ begin
 
   if (Ctrl is TEdit) then
   begin
-    TEdit(Ctrl).Color := ColWell;
-    TEdit(Ctrl).Font.Color := ColTxtPrimary;
+    TEdit(Ctrl).Color := TokPoco;
+    TEdit(Ctrl).Font.Color := TokOsso;
+    TEdit(Ctrl).Font.Name := FonteNome(fpTexto);
     TEdit(Ctrl).ParentFont := False;
   end
   else if (Ctrl is TMemo) then
   begin
-    TMemo(Ctrl).Color := ColWell;
-    TMemo(Ctrl).Font.Color := ColTxtPrimary;
+    TMemo(Ctrl).Color := TokPoco;
+    TMemo(Ctrl).Font.Color := TokOsso;
+    if Ctrl = mmHistorico then
+      TMemo(Ctrl).Font.Name := FonteNome(fpDado)
+    else
+      TMemo(Ctrl).Font.Name := FonteNome(fpTexto);
     TMemo(Ctrl).ParentFont := False;
   end
   else if (Ctrl is TListBox) then
   begin
-    TListBox(Ctrl).Color := ColWell;
-    TListBox(Ctrl).Font.Color := ColTxtPrimary;
+    TListBox(Ctrl).Color := TokPoco;
+    TListBox(Ctrl).Font.Color := TokOsso;
+    TListBox(Ctrl).Font.Name := FonteNome(fpTexto);
     TListBox(Ctrl).ParentFont := False;
   end
   else if (Ctrl is TSpinEdit) then
   begin
-    TSpinEdit(Ctrl).Color := ColWell;
-    TSpinEdit(Ctrl).Font.Color := ColTxtPrimary;
+    TSpinEdit(Ctrl).Color := TokPoco;
+    TSpinEdit(Ctrl).Font.Color := TokOsso;
+    TSpinEdit(Ctrl).Font.Name := FonteNome(fpDado);
     TSpinEdit(Ctrl).ParentFont := False;
   end
   else if (Ctrl is TComboBox) then
   begin
-    TComboBox(Ctrl).Color := ColWell;
-    TComboBox(Ctrl).Font.Color := ColTxtPrimary;
+    TComboBox(Ctrl).Color := TokPoco;
+    TComboBox(Ctrl).Font.Color := TokOsso;
+    TComboBox(Ctrl).Font.Name := FonteNome(fpTexto);
     TComboBox(Ctrl).ParentFont := False;
   end;
 

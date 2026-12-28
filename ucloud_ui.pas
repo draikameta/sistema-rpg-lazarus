@@ -2899,14 +2899,10 @@ end;
 procedure TPanelCloudOVS.WrapperPaint(Sender: TObject);
 var
   P: TPanel;
-  C: TCanvas;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
-  C := P.Canvas;
-  C.Brush.Color := ColMestreWell;
-  C.Pen.Color := ColMestreAco;
-  C.Rectangle(0, 0, P.Width, P.Height);
+  DesenharMolduraPoco(P.Canvas, P.Width, P.Height, False);
 end;
 
 procedure TPanelCloudOVS.BotaoPaint(Sender: TObject);

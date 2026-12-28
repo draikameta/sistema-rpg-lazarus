@@ -914,17 +914,10 @@ end;
 procedure TPanelArmaduraOVS.WrapperPaint(Sender: TObject);
 var
   P: TPanel;
-  C: TCanvas;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
-  C := P.Canvas;
-  C.Brush.Color := ColWellArm;
-  C.FillRect(0, 0, P.Width, P.Height);
-  C.Pen.Color := ColAcoArm;
-  C.Brush.Style := bsClear;
-  C.Rectangle(0, 0, P.Width, P.Height);
-  C.Brush.Style := bsSolid;
+  DesenharMolduraPoco(P.Canvas, P.Width, P.Height, False);
 end;
 
 procedure TPanelArmaduraOVS.BotaoPaint(Sender: TObject);
