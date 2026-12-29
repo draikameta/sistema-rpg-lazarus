@@ -237,6 +237,7 @@ type
     procedure AplicarTema(const ATema: TTemaPersonagemOVS);
     procedure DefinirModoDev(Ativo: Boolean);
     procedure CarregarDemoMestre;
+    function ModoMestreAtivo: Boolean;
     procedure ProcessarTickLogin;
     procedure ExecutarSincronizacaoCompleta(Silencioso: Boolean = True);
 
@@ -1286,6 +1287,12 @@ begin
     FModoDemoMestre := False;
   AtualizarEstadosBotoes;
   AtualizarLayout;
+end;
+
+function TPanelCloudOVS.ModoMestreAtivo: Boolean;
+begin
+  Result := FModoDemoMestre or
+    ((FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre);
 end;
 
 procedure TPanelCloudOVS.CarregarDemoMestre;

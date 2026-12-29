@@ -435,6 +435,7 @@ type
     OrigemX: Integer;
     OrigemY: Integer;
     OrigemLarg, OrigemAlt: Integer;
+    OrigemRot: Boolean;
     ItemAlvoMenu: TItem;
     CaminhosDocs: TStringList;
     CacheImagensItens: TStringList;
@@ -537,10 +538,15 @@ type
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
+    function ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
     function ObterSpriteRealceMaleta(const CaminhoRelativo: string;
       DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
-      out PaddingUsado: Integer): TPortableNetworkGraphic;
+      out PaddingUsado: Integer; Rot90: Boolean = False): TPortableNetworkGraphic;
     procedure LimparCacheRealceItens;
+    procedure ControleMouseWheelSemFoco(Sender: TObject; Shift: TShiftState;
+      WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+    function PodeEditarAtributos: Boolean;
+    procedure AtualizarPermissaoEdicaoAtributos;
     procedure ExecutarBenchmarkMaleta;
 
   public
@@ -722,6 +728,7 @@ begin
     pbTopNav.Invalidate;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.Invalidate;
+  AtualizarPermissaoEdicaoAtributos;
 end;
 
 procedure TForm1.tmrCloudSyncTimer(Sender: TObject);
@@ -1430,9 +1437,19 @@ begin
   CacheImagensItens.Clear;
 end;
 
+function TForm1.ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
+begin
+  Result := False;
+  if (Item = nil) or (Pic = nil) then Exit;
+  if (Item.Largura <> Item.Altura) and (Pic.Width <> Pic.Height) then
+    Result := ((Item.Largura > Item.Altura) <> (Pic.Width > Pic.Height))
+  else
+    Result := Item.Rotacionado;
+end;
+
 function TForm1.ObterSpriteRealceMaleta(const CaminhoRelativo: string;
   DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
-  out PaddingUsado: Integer): TPortableNetworkGraphic;
+  out PaddingUsado: Integer; Rot90: Boolean = False): TPortableNetworkGraphic;
 var
   Chave: string;
   Idx: Integer;
@@ -1450,7 +1467,7 @@ begin
     FCacheRealceItens.Duplicates := dupIgnore;
   end;
 
-  Chave := Format('%s|%dx%d|%d|%d', [CaminhoRelativo, DrawW, DrawH, ColorToRGB(CorRealce), Espessura]);
+  Chave := Format('%s|%dx%d|%d|%d|%d', [CaminhoRelativo, DrawW, DrawH, ColorToRGB(CorRealce), Espessura, Ord(Rot90)]);
   Idx := FCacheRealceItens.IndexOf(Chave);
   if Idx >= 0 then
   begin
@@ -1467,9 +1484,73 @@ begin
   if FCacheRealceItens.Count >= 96 then
     LimparCacheRealceItens;
 
-  Result := GerarSpriteComRealceSilhueta(Pic, DrawW, DrawH, CorRealce, Espessura, Gerou, PaddingUsado);
+  Result := GerarSpriteComRealceSilhueta(Pic, DrawW, DrawH, CorRealce, Espessura, Gerou, PaddingUsado, Rot90);
   if Result <> nil then
     FCacheRealceItens.AddObject(Chave, Result);
+end;
+
+procedure TForm1.ControleMouseWheelSemFoco(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+begin
+  TratarScrollSemFoco(Sender, WheelDelta, Handled);
+end;
+
+function TForm1.PodeEditarAtributos: Boolean;
+begin
+  Result := FModoDevAtivo or
+    (Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa and FCloudCliente.EhMestre) or
+    (Assigned(FPainelCloud) and FPainelCloud.ModoMestreAtivo);
+end;
+
+procedure TForm1.AtualizarPermissaoEdicaoAtributos;
+var
+  Pode: Boolean;
+  SpinsAttr: array[0..44] of TSpinEdit;
+  i: Integer;
+begin
+  Pode := PodeEditarAtributos;
+  // 36 atributos/pericias BASE dos 6 cards de Pericias
+  SpinsAttr[0]  := seInteligencia;     SpinsAttr[1]  := sePoder;
+  SpinsAttr[2]  := sePsicologia;       SpinsAttr[3]  := seMedicina;
+  SpinsAttr[4]  := sePrimeirosSocorros; SpinsAttr[5] := seTesteCognicao;
+  SpinsAttr[6]  := seAcrobacia;        SpinsAttr[7]  := seArremesso;
+  SpinsAttr[8]  := seAtletismo;        SpinsAttr[9]  := seConstituicao;
+  SpinsAttr[10] := seDestreza;         SpinsAttr[11] := seForca;
+  SpinsAttr[12] := seTesteFisico;      SpinsAttr[13] := seAvaliacao;
+  SpinsAttr[14] := seEscutar;          SpinsAttr[15] := seEncontrar;
+  SpinsAttr[16] := seFurtividade;      SpinsAttr[17] := seAvaliarAlvo;
+  SpinsAttr[18] := seTesteDiligencia;  SpinsAttr[19] := seAparencia;
+  SpinsAttr[20] := seIntimidar;        SpinsAttr[21] := seLabia;
+  SpinsAttr[22] := seTesteInterpessoal; SpinsAttr[23] := seAtirarLeves;
+  SpinsAttr[24] := seAtirarPesadas;    SpinsAttr[25] := seBloqueio;
+  SpinsAttr[26] := seEsquiva;          SpinsAttr[27] := seLuta;
+  SpinsAttr[28] := seModoRajada;       SpinsAttr[29] := seTesteBatalha;
+  SpinsAttr[30] := seCuriosidades;     SpinsAttr[31] := seMecanica;
+  SpinsAttr[32] := seSobrevivencia;    SpinsAttr[33] := seSorte;
+  SpinsAttr[34] := seLinguagem;        SpinsAttr[35] := seTesteGeral;
+  // 9 atributos fixos da ficha na lateral (maximos, resistencias base, corpo e mov)
+  SpinsAttr[36] := seVidaMax;          SpinsAttr[37] := seSanMax;
+  SpinsAttr[38] := seResCON;           SpinsAttr[39] := seResCRB;
+  SpinsAttr[40] := seResFIS;           SpinsAttr[41] := seResCOR;
+  SpinsAttr[42] := seResPER;           SpinsAttr[43] := seCorpo;
+  SpinsAttr[44] := seMovimento;
+
+  for i := 0 to High(SpinsAttr) do
+    if SpinsAttr[i] <> nil then
+    begin
+      SpinsAttr[i].ReadOnly := not Pode;
+      SpinsAttr[i].Enabled := Pode;
+      SpinsAttr[i].TabStop := Pode;
+      if i <= 35 then
+        SpinsAttr[i].Visible := Pode;
+    end;
+
+  if gbCognicao <> nil then gbCognicao.Invalidate;
+  if gbFisico <> nil then gbFisico.Invalidate;
+  if gbDiligencia <> nil then gbDiligencia.Invalidate;
+  if gbInterpessoal <> nil then gbInterpessoal.Invalidate;
+  if gbBatalha <> nil then gbBatalha.Invalidate;
+  if gbGeral <> nil then gbGeral.Invalidate;
 end;
 
 function TForm1.ObterImagemCache(const CaminhoRelativo: string): TPicture;
@@ -1824,6 +1905,7 @@ begin
     TSpinEdit(Ctrl).Font.Color := TokOsso;
     TSpinEdit(Ctrl).Font.Name := FonteNome(fpDado);
     TSpinEdit(Ctrl).ParentFont := False;
+    TSpinEdit(Ctrl).OnMouseWheel := @ControleMouseWheelSemFoco;
   end
   else if (Ctrl is TComboBox) then
   begin
@@ -1831,6 +1913,7 @@ begin
     TComboBox(Ctrl).Font.Color := TokOsso;
     TComboBox(Ctrl).Font.Name := FonteNome(fpTexto);
     TComboBox(Ctrl).ParentFont := False;
+    TComboBox(Ctrl).OnMouseWheel := @ControleMouseWheelSemFoco;
   end;
 
   if Ctrl is TWinControl then
@@ -2476,11 +2559,42 @@ begin
         CobaiaPlayer.VidaAtual := 1;
         SincronizarUIComCobaia;
       end;
+    end
+    else if Arg = '--demo-rot' then
+    begin
+      if CobaiaPlayer <> nil then
+      begin
+        // Rotaciona item 4x1 (ex.: Escopeta Tatica) para 1x4 para validacao visual
+        for VagaX := 0 to CobaiaPlayer.QuantidadeItens - 1 do
+        begin
+          It := CobaiaPlayer.ObterItemPorIndice(VagaX);
+          if (It <> nil) and (It.Largura = 4) and (It.Altura = 1) then
+          begin
+            It.Largura := 1;
+            It.Altura := 4;
+            It.SlotX := 4;
+            It.SlotY := 1;
+            It.Rotacionado := True;
+            ItemSelecionado := It;
+            Break;
+          end;
+        end;
+      end;
     end;
   end;
 
   if DemoMestre and Assigned(FPainelCloud) then
     FPainelCloud.CarregarDemoMestre;
+
+  AtualizarPermissaoEdicaoAtributos;
+  if Assigned(FPnlDurabDev) then
+    AplicarTemaControle(FPnlDurabDev);
+  if Assigned(FPainelArmadura) then
+    AplicarTemaControle(FPainelArmadura);
+  if Assigned(FPainelCloud) then
+    AplicarTemaControle(FPainelCloud);
+  if Assigned(FPainelCatalogo) then
+    AplicarTemaControle(FPainelCatalogo);
 
   if DemoArmadura and Assigned(FPainelArmadura) then
   begin
@@ -2998,6 +3112,7 @@ begin
       Temp := ItemSegurado.Largura;
       ItemSegurado.Largura := ItemSegurado.Altura;
       ItemSegurado.Altura := Temp;
+      ItemSegurado.Rotacionado := not ItemSegurado.Rotacionado;
       pbMaleta.Invalidate;
     end;
   end
@@ -3007,6 +3122,7 @@ begin
     ItemSegurado.SlotY := OrigemY;
     ItemSegurado.Largura := OrigemLarg;
     ItemSegurado.Altura := OrigemAlt;
+    ItemSegurado.Rotacionado := OrigemRot;
     ItemSegurado := nil;
     AtualizarDetalhesItemUI;
     pbMaleta.Invalidate;
@@ -3085,7 +3201,10 @@ procedure TForm1.PageControl1Change(Sender: TObject);
 begin
   pbTopNav.Invalidate;
   if PageControl1.ActivePageIndex = 0 then
-    OrganizarLayoutPericias
+  begin
+    OrganizarLayoutPericias;
+    AtualizarPermissaoEdicaoAtributos;
+  end
   else if PageControl1.ActivePageIndex = 1 then
   begin
     ReposicionarTopoMaleta;
@@ -3146,6 +3265,7 @@ begin
       if pbVital <> nil then
         pbVital.Invalidate;
       AtualizarDetalhesItemUI;
+      AtualizarPermissaoEdicaoAtributos;
       if pbMaleta <> nil then
         pbMaleta.Invalidate;
       ShowMessage('Modo Dev desativado.');
@@ -3167,6 +3287,7 @@ begin
       if pbVital <> nil then
         pbVital.Invalidate;
       AtualizarDetalhesItemUI;
+      AtualizarPermissaoEdicaoAtributos;
       if pbMaleta <> nil then
         pbMaleta.Invalidate;
       ShowMessage('Modo Dev ATIVADO!' + LineEnding +
@@ -3968,10 +4089,11 @@ const
   RowH = 33;
 var
   P: TPanel;
-  W, H, i, NumRows, YRow: Integer;
+  W, H, i, k, NumRows, YRow: Integer;
   SpinX, BomX, ExtX: Integer;
   Titulo: string;
   Accent: TColor;
+  TS: TTextStyle;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
@@ -4033,6 +4155,30 @@ begin
       begin
         Brush.Color := MixColor(ColCard, ColWell, 0.25);
         FillRect(Classes.Rect(6, YRow + 1, W - 6, YRow + RowH - 1));
+      end;
+
+      // BASE read-only well (visao do jogador: sem spin, sem digitacao, sem scroll)
+      if not PodeEditarAtributos then
+      begin
+        Brush.Color := ColWell;
+        Pen.Color := ColBorder;
+        Rectangle(SpinX, YRow + 5, SpinX + 50, YRow + RowH - 5);
+        for k := 0 to P.ControlCount - 1 do
+          if (P.Controls[k] is TSpinEdit) and (Abs(P.Controls[k].Top - (YRow + 5)) <= 8) then
+          begin
+            Brush.Style := bsClear;
+            Font.Name := FonteNome(fpDado);
+            Font.Height := -12;
+            Font.Style := [fsBold];
+            Font.Color := TokOsso;
+            TS := TextStyle;
+            TS.Alignment := taCenter;
+            TS.Layout := tlCenter;
+            TextRect(Classes.Rect(SpinX, YRow + 5, SpinX + 50, YRow + RowH - 5),
+              SpinX, YRow + 5, IntToStr(TSpinEdit(P.Controls[k]).Value), TS);
+            Brush.Style := bsSolid;
+            Break;
+          end;
       end;
 
       // Bom badge well
@@ -4587,7 +4733,7 @@ var
   TileCol, BdrCol, GhostCol, GhostFill: TColor;
   Txt, SzTag, FundoKey: string;
   TS: TTextStyle;
-  FreeOk: Boolean;
+  FreeOk, Rot90: Boolean;
   Canv, BgCanv: TCanvas;
 begin
   if pbMaleta = nil then Exit;
@@ -4835,7 +4981,7 @@ begin
           Brush.Style := bsSolid;
         end;
 
-        // PNG Sprite com realce de silhueta alfa cacheado (somente na maleta)
+        // PNG Sprite com realce de silhueta alfa cacheado (somente na maleta) + rotacao 90°
         Pic := ObterImagemCache(Item.ImagemArquivo);
         if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
         begin
@@ -4847,8 +4993,17 @@ begin
           DispH := (ItemRect.Bottom - ItemRect.Top) - Pad * 2;
           if (DispW > 0) and (DispH > 0) then
           begin
-            ImgW := Pic.Width;
-            ImgH := Pic.Height;
+            Rot90 := ItemDeveRotacionar90(Item, Pic);
+            if Rot90 then
+            begin
+              ImgW := Pic.Height;
+              ImgH := Pic.Width;
+            end
+            else
+            begin
+              ImgW := Pic.Width;
+              ImgH := Pic.Height;
+            end;
             Scale := DispW / ImgW;
             if (DispH / ImgH) < Scale then
               Scale := DispH / ImgH;
@@ -4859,7 +5014,7 @@ begin
             DestRect.Right := DestRect.Left + DrawW;
             DestRect.Bottom := DestRect.Top + DrawH;
             RealcePng := ObterSpriteRealceMaleta(Item.ImagemArquivo, DrawW, DrawH,
-              RealceSilhuetaCor, EspUsada, PadRealce);
+              RealceSilhuetaCor, EspUsada, PadRealce, Rot90);
             if RealcePng <> nil then
               Draw(DestRect.Left - PadRealce, DestRect.Top - PadRealce, RealcePng)
             else
@@ -5010,6 +5165,41 @@ begin
       Rectangle(GhostRect);
       Pen.Width := 1;
 
+      // Desenha o sprite rotacionado + realce no preview/ghost durante o arrastar
+      Pic := ObterImagemCache(ItemSegurado.ImagemArquivo);
+      if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
+      begin
+        EspUsada := RealceSilhuetaEspessura;
+        Pad := 5 + EspUsada;
+        DispW := (GhostRect.Right - GhostRect.Left) - Pad * 2;
+        DispH := (GhostRect.Bottom - GhostRect.Top) - Pad * 2;
+        if (DispW > 0) and (DispH > 0) then
+        begin
+          Rot90 := ItemDeveRotacionar90(ItemSegurado, Pic);
+          if Rot90 then
+          begin
+            ImgW := Pic.Height;
+            ImgH := Pic.Width;
+          end
+          else
+          begin
+            ImgW := Pic.Width;
+            ImgH := Pic.Height;
+          end;
+          Scale := DispW / ImgW;
+          if (DispH / ImgH) < Scale then
+            Scale := DispH / ImgH;
+          DrawW := Max(1, Round(ImgW * Scale));
+          DrawH := Max(1, Round(ImgH * Scale));
+          DestRect.Left := GhostRect.Left + ((GhostRect.Right - GhostRect.Left) - DrawW) div 2;
+          DestRect.Top := GhostRect.Top + ((GhostRect.Bottom - GhostRect.Top) - DrawH) div 2;
+          RealcePng := ObterSpriteRealceMaleta(ItemSegurado.ImagemArquivo, DrawW, DrawH,
+            RealceSilhuetaCor, EspUsada, PadRealce, Rot90);
+          if RealcePng <> nil then
+            Draw(DestRect.Left - PadRealce, DestRect.Top - PadRealce, RealcePng);
+        end;
+      end;
+
       Brush.Style := bsClear;
       Font.Name := FonteNome(fpTexto);
       Font.Height := -11;
@@ -5060,6 +5250,7 @@ begin
       OrigemY := ItemSegurado.SlotY;
       OrigemLarg := ItemSegurado.Largura;
       OrigemAlt := ItemSegurado.Altura;
+      OrigemRot := ItemSegurado.Rotacionado;
       FMaletaDragOffCol := ColunaClicada - OrigemX;
       FMaletaDragOffRow := LinhaClicada - OrigemY;
       FMaletaHoverCol := ColunaClicada;

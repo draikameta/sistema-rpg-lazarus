@@ -68,6 +68,7 @@ type
    DurabilidadeAtual: Integer;
    DurabilidadeMax: Integer;
    DurabilidadeVisivel: Boolean;
+   Rotacionado: Boolean; // somente em memoria (nao altera formato de save)
   end;
 
   TTipoTrauma = (trFisico, trPsicologico, trSobrenatural);

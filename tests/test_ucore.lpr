@@ -1549,13 +1549,25 @@ begin
       Intf.Free;
     end;
 
-    ResA := GerarSpriteComRealceSilhueta(PicAlpha, 32, 32, TokSangue, 2, Gerou, Pad);
+    ResA := GerarSpriteComRealceSilhueta(PicAlpha, 32, 32, TokSangue, 2, Gerou, Pad, False);
     try
       AssertTrue(ResA <> nil, 'Sprite com alfa gera PNG');
       AssertTrue(Gerou, 'Sprite com alfa gera realce');
       AssertEqInt(2, Pad, 'Padding do realce = 2px');
       AssertEqInt(36, ResA.Width, 'Largura com padding = 32 + 4');
       AssertEqInt(36, ResA.Height, 'Altura com padding = 32 + 4');
+    finally
+      ResA.Free;
+    end;
+
+    // 2b. Rotacao 90° horario acompanha imagem + realce
+    ResA := GerarSpriteComRealceSilhueta(PicAlpha, 16, 48, TokSangue, 2, Gerou, Pad, True);
+    try
+      AssertTrue(ResA <> nil, 'Sprite rotacionado 90 gera PNG');
+      AssertTrue(Gerou, 'Sprite rotacionado 90 gera realce');
+      AssertEqInt(2, Pad, 'Padding do realce rotacionado = 2px');
+      AssertEqInt(20, ResA.Width, 'Largura rotacionada com padding = 16 + 4');
+      AssertEqInt(52, ResA.Height, 'Altura rotacionada com padding = 48 + 4');
     finally
       ResA.Free;
     end;

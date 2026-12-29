@@ -97,6 +97,8 @@ function DetectarFlagFontFallback: Boolean;
 function InicializarTemaInputsOS: Boolean;
 function TemaInputsOSAtivo: Boolean;
 procedure DesenharMolduraPoco(C: TCanvas; W, H: Integer; Focado: Boolean = False);
+// Bloqueia alteracao de TSpinEdit/TComboBox por roda do mouse quando sem foco e encaminha para o scroll ancestral
+procedure TratarScrollSemFoco(Sender: TObject; WheelDelta: Integer; var Handled: Boolean);
 
 // Realce de silhueta alfa dos itens na maleta/mochila (configuravel em um unico lugar)
 const
@@ -110,6 +112,7 @@ procedure DefinirConfigRealceSilhueta(Cor: TColor; Espessura: Integer);
 procedure ResetarConfigRealceSilhueta;
 
 // Gera um PNG 32bpp pre-escalado para DrawWxDrawH com contorno de silhueta dilatado atras do item.
+// Se Rotacionar90=True, rotaciona a imagem 90 graus horario antes do downscale e o realce acompanha.
 // Se o PNG nao tiver canal alfa util (fundo opaco), GerouRealce=False e retorna o sprite escalado puro.
 function GerarSpriteComRealceSilhueta(
   Origem: TPicture;
@@ -117,13 +120,14 @@ function GerarSpriteComRealceSilhueta(
   CorRealce: TColor;
   Espessura: Integer;
   out GerouRealce: Boolean;
-  out PaddingUsado: Integer
+  out PaddingUsado: Integer;
+  Rotacionar90: Boolean = False
 ): TPortableNetworkGraphic;
 
 implementation
 
 uses
-  IntfGraphics, FPImage, GraphType,
+  Controls, Forms, IntfGraphics, FPImage, GraphType,
   {$IFDEF UNIX}
   dynlibs
   {$ENDIF}
@@ -528,17 +532,17 @@ const
     '  base[PRELIGHT]    = "#121417"' + LineEnding +
     '  base[ACTIVE]      = "#3A1013"' + LineEnding +
     '  base[SELECTED]    = "#5A1114"' + LineEnding +
-    '  base[INSENSITIVE] = "#0A0B0D"' + LineEnding +
+    '  base[INSENSITIVE] = "#0C0D0F"' + LineEnding +
     '  fg[NORMAL]      = "#D6D0C2"' + LineEnding +
     '  fg[PRELIGHT]    = "#EAE4D8"' + LineEnding +
     '  fg[ACTIVE]      = "#D6D0C2"' + LineEnding +
     '  fg[SELECTED]    = "#EAE4D8"' + LineEnding +
-    '  fg[INSENSITIVE] = "#5E626A"' + LineEnding +
+    '  fg[INSENSITIVE] = "#4E525A"' + LineEnding +
     '  text[NORMAL]      = "#D6D0C2"' + LineEnding +
     '  text[PRELIGHT]    = "#EAE4D8"' + LineEnding +
     '  text[ACTIVE]      = "#D6D0C2"' + LineEnding +
     '  text[SELECTED]    = "#EAE4D8"' + LineEnding +
-    '  text[INSENSITIVE] = "#6A6E76"' + LineEnding +
+    '  text[INSENSITIVE] = "#C4BEB2"' + LineEnding +
     '}' + LineEnding +
     'style "ovs_poco_input" = "ovs_poco_base" {' + LineEnding +
     '  xthickness = 1' + LineEnding +
@@ -644,6 +648,38 @@ begin
   end;
 end;
 
+procedure TratarScrollSemFoco(Sender: TObject; WheelDelta: Integer; var Handled: Boolean);
+var
+  WC: TWinControl;
+  Anc: TWinControl;
+  SB: TScrollingWinControl;
+  NovoPos, MaxPos: Integer;
+begin
+  if not (Sender is TWinControl) then Exit;
+  WC := TWinControl(Sender);
+  // Se estiver focado e habilitado, deixa o controle processar normalmente
+  if WC.Focused and WC.Enabled then Exit;
+
+  // Sem foco: bloqueia alteracao acidental de valor e encaminha scroll para o painel ancestral
+  Handled := True;
+  Anc := WC.Parent;
+  while Anc <> nil do
+  begin
+    if Anc is TScrollingWinControl then
+    begin
+      SB := TScrollingWinControl(Anc);
+      MaxPos := Max(0, SB.VertScrollBar.Range - SB.ClientHeight);
+      if MaxPos > 0 then
+      begin
+        NovoPos := EnsureRange(SB.VertScrollBar.Position - (WheelDelta div 3), 0, MaxPos);
+        SB.VertScrollBar.Position := NovoPos;
+      end;
+      Exit;
+    end;
+    Anc := Anc.Parent;
+  end;
+end;
+
 function RealceSilhuetaCor: TColor; inline;
 begin
   Result := GRealceCor;
@@ -672,7 +708,8 @@ function GerarSpriteComRealceSilhueta(
   CorRealce: TColor;
   Espessura: Integer;
   out GerouRealce: Boolean;
-  out PaddingUsado: Integer
+  out PaddingUsado: Integer;
+  Rotacionar90: Boolean = False
 ): TPortableNetworkGraphic;
 type
   TOffsetPt = record
@@ -681,9 +718,9 @@ type
 var
   SrcIntf, OutIntf: TLazIntfImage;
   RawDesc: TRawImageDescription;
-  SrcW, SrcH, OutW, OutH, Esp, Esp2: Integer;
+  SrcW, SrcH, EffSrcW, EffSrcH, OutW, OutH, Esp, Esp2: Integer;
   x, y, sx0, sy0, sx1, sy1, ox, oy, nx, ny, k, NumOff, MinD2: Integer;
-  fx, fy, tx, ty, w00, w10, w01, w11: Double;
+  fx, fy, srcX, srcY, tx, ty, w00, w10, w01, w11: Double;
   c00, c10, c01, c11, Sc, BgC, OutC: TFPColor;
   Scaled: array of TFPColor;
   Mask: array of Byte;
@@ -711,32 +748,61 @@ begin
     SrcH := SrcIntf.Height;
     if (SrcW <= 0) or (SrcH <= 0) then Exit;
 
-    // 1. Downscale bilinear para DrawW x DrawH preservando canal alfa
+    if Rotacionar90 then
+    begin
+      EffSrcW := SrcH;
+      EffSrcH := SrcW;
+    end
+    else
+    begin
+      EffSrcW := SrcW;
+      EffSrcH := SrcH;
+    end;
+
+    // 1. Downscale bilinear para DrawW x DrawH preservando canal alfa (com rotacao 90° horario opcional)
     SetLength(Scaled, DrawW * DrawH);
     TranspCount := 0;
     for y := 0 to DrawH - 1 do
     begin
       if DrawH > 1 then
-        fy := (y + 0.5) * (SrcH / DrawH) - 0.5
+        fy := (y + 0.5) * (EffSrcH / DrawH) - 0.5
       else
         fy := 0.0;
       if fy < 0 then fy := 0;
-      if fy > SrcH - 1 then fy := SrcH - 1;
-      sy0 := Trunc(fy);
-      sy1 := Min(SrcH - 1, sy0 + 1);
-      ty := fy - sy0;
+      if fy > EffSrcH - 1 then fy := EffSrcH - 1;
 
       for x := 0 to DrawW - 1 do
       begin
         if DrawW > 1 then
-          fx := (x + 0.5) * (SrcW / DrawW) - 0.5
+          fx := (x + 0.5) * (EffSrcW / DrawW) - 0.5
         else
           fx := 0.0;
         if fx < 0 then fx := 0;
-        if fx > SrcW - 1 then fx := SrcW - 1;
-        sx0 := Trunc(fx);
+        if fx > EffSrcW - 1 then fx := EffSrcW - 1;
+
+        if Rotacionar90 then
+        begin
+          // Rotacao 90° horario: (fx, fy) no destino -> (fy, SrcH - 1 - fx) na origem
+          srcX := fy;
+          srcY := (SrcH - 1) - fx;
+        end
+        else
+        begin
+          srcX := fx;
+          srcY := fy;
+        end;
+
+        if srcX < 0 then srcX := 0;
+        if srcX > SrcW - 1 then srcX := SrcW - 1;
+        if srcY < 0 then srcY := 0;
+        if srcY > SrcH - 1 then srcY := SrcH - 1;
+
+        sx0 := Trunc(srcX);
         sx1 := Min(SrcW - 1, sx0 + 1);
-        tx := fx - sx0;
+        tx := srcX - sx0;
+        sy0 := Trunc(srcY);
+        sy1 := Min(SrcH - 1, sy0 + 1);
+        ty := srcY - sy0;
 
         c00 := SrcIntf.Colors[sx0, sy0];
         c10 := SrcIntf.Colors[sx1, sy0];
