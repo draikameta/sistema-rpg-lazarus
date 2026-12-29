@@ -42,6 +42,7 @@ type
     FPbDetalheHeader: TPaintBox;
     FPbDetalheStats: TPaintBox;
     FPnlDossierWrap: TPanel;
+    FPbTarjaHabilidades: TPaintBox;
     FMmDossier: TMemo;
 
     FPnlConfirmar: TPanel;
@@ -64,6 +65,7 @@ type
 
     function ObterTemplateSelecionado: TPersonagemTemplate;
     function PersonagemConfirmadoParaJogador(const PersonagemId: string): Boolean;
+    function TemHabilidadesCensuradas(T: TPersonagemTemplate; Conf: Boolean): Boolean;
     function ResolverCaminhoRetrato(const CaminhoRelativo: string): string;
     function ObterRetratoCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheRetratos;
@@ -85,6 +87,7 @@ type
     procedure PbResumoMesaPaint(Sender: TObject);
     procedure PbDetalheHeaderPaint(Sender: TObject);
     procedure PbDetalheStatsPaint(Sender: TObject);
+    procedure PbTarjaHabilidadesPaint(Sender: TObject);
     procedure PbGradePaint(Sender: TObject);
     procedure FiltroButtonPaint(Sender: TObject);
     procedure BtnConfirmarPaint(Sender: TObject);
@@ -105,6 +108,8 @@ type
     destructor Destroy; override;
 
     procedure Configurar(AGerenciador: TGerenciadorCatalogoMesa; APapel: TPapelUsuario = puJogador);
+    procedure DefinirPapel(APapel: TPapelUsuario);
+    procedure SelecionarPrimeiroComHabilidadeOculta;
     procedure DefinirNomeJogadorPadrao(const NomeJog: string);
     procedure DefinirModoDev(Ativo: Boolean);
     procedure AtualizarLayout;
@@ -366,6 +371,14 @@ begin
   FPnlDossierWrap.Caption := '';
   FPnlDossierWrap.BorderWidth := 8;
   FPnlDossierWrap.BorderSpacing.Left := 1;
+
+  FPbTarjaHabilidades := TPaintBox.Create(Self);
+  FPbTarjaHabilidades.Parent := FPnlDossierWrap;
+  FPbTarjaHabilidades.Align := alTop;
+  FPbTarjaHabilidades.Height := 54;
+  FPbTarjaHabilidades.BorderSpacing.Bottom := 6;
+  FPbTarjaHabilidades.Visible := False;
+  FPbTarjaHabilidades.OnPaint := @PbTarjaHabilidadesPaint;
 
   FMmDossier := TMemo.Create(Self);
   FMmDossier.Parent := FPnlDossierWrap;
@@ -766,6 +779,22 @@ begin
   end;
 end;
 
+function TPanelCatalogoOVS.TemHabilidadesCensuradas(T: TPersonagemTemplate; Conf: Boolean): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  if T = nil then Exit;
+  if T.HabilidadesOcultasNoCatalogo and (not T.PodeVerDadoOculto(FPapel, Conf)) then
+    Exit(True);
+  if not T.PodeVerSpoilerMestre(FPapel) then
+  begin
+    for i := 0 to High(T.Habilidades) do
+      if T.Habilidades[i].EhSpoilerMestre then
+        Exit(True);
+  end;
+end;
+
 procedure TPanelCatalogoOVS.AtualizarDossier;
 var
   T: TPersonagemTemplate;
@@ -783,11 +812,20 @@ begin
 
   if T = nil then
   begin
+    if Assigned(FPbTarjaHabilidades) then
+      FPbTarjaHabilidades.Visible := False;
     FMmDossier.Lines.Text := 'Nenhum personagem selecionado.';
     Exit;
   end;
 
   Conf := PersonagemConfirmadoParaJogador(T.Id);
+  if Assigned(FPbTarjaHabilidades) then
+  begin
+    FPbTarjaHabilidades.Visible := TemHabilidadesCensuradas(T, Conf);
+    if FPbTarjaHabilidades.Visible then
+      FPbTarjaHabilidades.Invalidate;
+  end;
+
   TemCam := False;
   if T.ExigeEscolhaCaminho and (FCbCaminho.ItemIndex >= 0) then
     TemCam := T.BuscarCaminho(FCbCaminho.Text, VarCam);
@@ -817,17 +855,20 @@ begin
       S.Add('• ' + T.NotasPublicas[i]);
     S.Add('');
 
-    // Habilidades
+    // Habilidades (spoiler blindado: nenhum nome, descricao ou custo real entra no Memo quando oculto)
     S.Add('HABILIDADES');
     Oculto := T.HabilidadesOcultasNoCatalogo and (not T.PodeVerDadoOculto(FPapel, Conf));
     if Oculto then
-      S.Add('??? — Reveladas apenas após confirmação definitiva da escolha.')
+      S.Add('■ [ ??? ] — CENSURADO (reveladas após descoberta/confirmação).')
     else
     begin
       for i := 0 to High(T.Habilidades) do
       begin
         if T.Habilidades[i].EhSpoilerMestre and (not T.PodeVerSpoilerMestre(FPapel)) then
+        begin
+          S.Add('■ [ ??? ] — CENSURADO');
           Continue;
+        end;
         LnLim := T.Habilidades[i].Nome + ': ' + T.Habilidades[i].Descricao;
         if T.Habilidades[i].Custo <> '' then
           LnLim := LnLim + ' [Custo: ' + T.Habilidades[i].Custo + ']';
@@ -841,7 +882,10 @@ begin
         for i := 0 to High(VarCam.Habilidades) do
         begin
           if VarCam.Habilidades[i].EhSpoilerMestre and (not T.PodeVerSpoilerMestre(FPapel)) then
+          begin
+            S.Add('■ [ ??? ] — CENSURADO');
             Continue;
+          end;
           S.Add('• [' + VarCam.Nome + '] ' + VarCam.Habilidades[i].Nome + ': ' + VarCam.Habilidades[i].Descricao);
         end;
       end;
@@ -851,7 +895,7 @@ begin
     // Melhores / Perícias
     S.Add('PERÍCIAS DA FICHA');
     if T.PericiasOcultasNoCatalogo and (not T.PodeVerDadoOculto(FPapel, Conf)) then
-      S.Add('??? — Valores ocultos no catálogo público.')
+      S.Add('■ [ ??? ] — CENSURADO (valores ocultos no catálogo público).')
     else
     begin
       for i := 0 to High(T.Pericias) do
@@ -1266,14 +1310,45 @@ begin
       Font.Color := ColTxtDim;
       TextRect(Classes.Rect(R.Left + 2, R.Top + 3, R.Right - 2, R.Top + 18), R.Left + 2, R.Top + 3, Labels[i], TS);
 
-      if BoxW < 84 then
-        Font.Height := -11
+      if Vals[i] = '???' then
+      begin
+        DesenharTarjaCensura(FPbDetalheStats.Canvas,
+          Classes.Rect(R.Left + 5, R.Top + 21, R.Right - 5, R.Bottom - 5),
+          '???', True, False);
+      end
       else
-        Font.Height := -12;
-      Font.Color := Cols[i];
-      TextRect(Classes.Rect(R.Left + 2, R.Top + 20, R.Right - 2, R.Bottom - 2), R.Left + 2, R.Top + 20, Vals[i], TS);
+      begin
+        if BoxW < 84 then
+          Font.Height := -11
+        else
+          Font.Height := -12;
+        Font.Color := Cols[i];
+        TextRect(Classes.Rect(R.Left + 2, R.Top + 20, R.Right - 2, R.Bottom - 2), R.Left + 2, R.Top + 20, Vals[i], TS);
+      end;
       Brush.Style := bsSolid;
     end;
+  end;
+end;
+
+procedure TPanelCatalogoOVS.PbTarjaHabilidadesPaint(Sender: TObject);
+var
+  W, H: Integer;
+  R: TRect;
+begin
+  if FPbTarjaHabilidades = nil then Exit;
+  W := FPbTarjaHabilidades.Width;
+  H := FPbTarjaHabilidades.Height;
+  if (W <= 4) or (H <= 4) then Exit;
+
+  with FPbTarjaHabilidades.Canvas do
+  begin
+    Brush.Style := bsSolid;
+    Brush.Color := ColSidebar;
+    FillRect(0, 0, W, H);
+
+    R := Classes.Rect(0, 0, W, H);
+    DesenharTarjaCensura(FPbTarjaHabilidades.Canvas, R,
+      'HABILIDADES: ???  [ CENSURADO ]', True, True);
   end;
 end;
 
@@ -1714,6 +1789,37 @@ procedure TPanelCatalogoOVS.CamposTextoChange(Sender: TObject);
 begin
   AtualizarCamposConfirmacao;
   FBtnConfirmar.Invalidate;
+end;
+
+procedure TPanelCatalogoOVS.DefinirPapel(APapel: TPapelUsuario);
+begin
+  if FModoDev then
+    FPapel := puMestre
+  else
+    FPapel := APapel;
+  AtualizarDados;
+  AtualizarCamposConfirmacao;
+  if Assigned(FBtnConfirmar) then
+    FBtnConfirmar.Invalidate;
+end;
+
+procedure TPanelCatalogoOVS.SelecionarPrimeiroComHabilidadeOculta;
+var
+  i: Integer;
+  T: TPersonagemTemplate;
+begin
+  if FListaVisivel = nil then Exit;
+  for i := 0 to FListaVisivel.Count - 1 do
+  begin
+    T := TPersonagemTemplate(FListaVisivel[i]);
+    if (T <> nil) and T.HabilidadesOcultasNoCatalogo then
+    begin
+      FSelecionadoId := T.Id;
+      AtualizarDossier;
+      if Assigned(FPbGrade) then FPbGrade.Invalidate;
+      Exit;
+    end;
+  end;
 end;
 
 procedure TPanelCatalogoOVS.DefinirModoDev(Ativo: Boolean);

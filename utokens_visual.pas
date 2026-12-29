@@ -100,6 +100,20 @@ procedure DesenharMolduraPoco(C: TCanvas; W, H: Integer; Focado: Boolean = False
 // Bloqueia alteracao de TSpinEdit/TComboBox por roda do mouse quando sem foco e encaminha para o scroll ancestral
 procedure TratarScrollSemFoco(Sender: TObject; WheelDelta: Integer; var Handled: Boolean);
 
+// Tarja de Censura (assinatura visual do Efugio para conteudo nao descoberto/bloqueado)
+function TokTarjaFundo: TColor; inline;
+function TokTarjaBarra: TColor; inline;
+function TokTarjaBorda: TColor; inline;
+function TokTarjaTexto: TColor; inline;
+function TokTarjaAcento: TColor; inline;
+procedure DesenharTarjaCensura(
+  ACanvas: TCanvas;
+  const ARect: TRect;
+  const Rotulo: string = 'CENSURADO';
+  ComFileteSangue: Boolean = False;
+  ComBarrasRedacao: Boolean = False
+);
+
 // Realce de silhueta alfa dos itens na maleta/mochila (configuravel em um unico lugar)
 const
   TOK_REALCE_SILHUETA_ESP_PADRAO = 2;
@@ -971,6 +985,110 @@ begin
     end;
   finally
     SrcIntf.Free;
+  end;
+end;
+
+function TokTarjaFundo: TColor; inline; begin Result := RGBToColor(6, 7, 9); end;
+function TokTarjaBarra: TColor; inline; begin Result := RGBToColor(16, 17, 21); end;
+function TokTarjaBorda: TColor; inline; begin Result := RGBToColor(42, 44, 50); end;
+function TokTarjaTexto: TColor; inline; begin Result := RGBToColor(152, 148, 140); end;
+function TokTarjaAcento: TColor; inline; begin Result := TokSangue; end;
+
+procedure DesenharTarjaCensura(
+  ACanvas: TCanvas;
+  const ARect: TRect;
+  const Rotulo: string = 'CENSURADO';
+  ComFileteSangue: Boolean = False;
+  ComBarrasRedacao: Boolean = False
+);
+const
+  BarFracs: array[0..4] of Double = (0.86, 0.68, 0.92, 0.56, 0.78);
+var
+  W, H, i, BarY, BarH, BarGap, BarW, PadX, BadgeW, BadgeH, CX, CY: Integer;
+  BadgeR, TextR: TRect;
+  TS: TTextStyle;
+begin
+  if ACanvas = nil then Exit;
+  W := ARect.Right - ARect.Left;
+  H := ARect.Bottom - ARect.Top;
+  if (W <= 2) or (H <= 2) then Exit;
+
+  with ACanvas do
+  begin
+    Brush.Style := bsSolid;
+    Brush.Color := TokTarjaFundo;
+    Pen.Style := psSolid;
+    Pen.Color := TokTarjaBorda;
+    Rectangle(ARect);
+
+    if ComFileteSangue and (W >= 10) and (H >= 8) then
+    begin
+      Brush.Color := TokTarjaAcento;
+      FillRect(Classes.Rect(ARect.Left + 1, ARect.Top + 1, ARect.Left + 3, ARect.Bottom - 1));
+    end;
+
+    // Linhas geométricas planas de redação para áreas grandes (sem textura fotográfica)
+    if ComBarrasRedacao and (W >= 80) and (H >= 48) then
+    begin
+      PadX := 14;
+      if ComFileteSangue then PadX := 16;
+      BarH := EnsureRange(H div 14, 6, 12);
+      BarGap := Max(5, BarH div 2 + 2);
+      BarY := ARect.Top + 12;
+      i := 0;
+      Brush.Color := TokTarjaBarra;
+      while (BarY + BarH <= ARect.Bottom - 10) and (i < 16) do
+      begin
+        BarW := Round((W - PadX * 2) * BarFracs[i mod Length(BarFracs)]);
+        if BarW > 12 then
+          FillRect(Classes.Rect(ARect.Left + PadX, BarY, ARect.Left + PadX + BarW, BarY + BarH));
+        Inc(BarY, BarH + BarGap);
+        Inc(i);
+      end;
+    end;
+
+    if Trim(Rotulo) <> '' then
+    begin
+      Font.Name := FonteNome(fpDado);
+      if H <= 18 then
+        Font.Height := -9
+      else if H <= 28 then
+        Font.Height := -10
+      else
+        Font.Height := -11;
+      Font.Style := [fsBold];
+
+      if ComBarrasRedacao and (W >= 110) and (H >= 44) then
+      begin
+        BadgeW := Min(W - 24, Max(TextWidth(Rotulo) + 22, 96));
+        BadgeH := Min(H - 12, 24);
+        CX := ARect.Left + W div 2;
+        CY := ARect.Top + H div 2;
+        BadgeR := Classes.Rect(CX - BadgeW div 2, CY - BadgeH div 2, CX + BadgeW div 2, CY + BadgeH div 2);
+        Brush.Style := bsSolid;
+        Brush.Color := TokTarjaFundo;
+        Pen.Color := TokTarjaAcento;
+        Rectangle(BadgeR);
+        TextR := BadgeR;
+      end
+      else
+      begin
+        TextR := Classes.Rect(ARect.Left + 4, ARect.Top + 1, ARect.Right - 4, ARect.Bottom - 1);
+        if ComFileteSangue then
+          Inc(TextR.Left, 3);
+      end;
+
+      Brush.Style := bsClear;
+      Font.Color := TokTarjaTexto;
+      TS := TextStyle;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      TS.SingleLine := True;
+      TS.Clipping := True;
+      TS.EndEllipsis := True;
+      TextRect(TextR, TextR.Left, TextR.Top, Rotulo, TS);
+      Brush.Style := bsSolid;
+    end;
   end;
 end;
 

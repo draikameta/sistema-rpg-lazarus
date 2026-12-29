@@ -452,6 +452,7 @@ type
     FHoverSkillLbl: TLabel;
     FUltimaRolagemTipo: TResultadoTeste;
     FTemRolagem: Boolean;
+    FDocSelecionadoBloqueado: Boolean;
     FCatalogoMesa: TGerenciadorCatalogoMesa;
     FPainelCatalogo: TPanelCatalogoOVS;
     FtsCatalogo: TTabSheet;
@@ -547,6 +548,8 @@ type
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
     function PodeEditarAtributos: Boolean;
     procedure AtualizarPermissaoEdicaoAtributos;
+    procedure AtualizarListaDocumentosUI;
+    procedure lbDocumentosDrawItem(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
     procedure ExecutarBenchmarkMaleta;
 
   public
@@ -1149,19 +1152,7 @@ begin
     seLinguagem.Value := CobaiaPlayer.Ger.Linguagem;
     seTesteGeral.Value := CobaiaPlayer.Ger.TesteGeral;
 
-    lbDocumentos.Items.Clear;
-    CaminhosDocs.Clear;
-    imgDocumento.Picture.Clear;
-    for i := 0 to CobaiaPlayer.QuantidadeDocumentos - 1 do
-    begin
-      Doc := CobaiaPlayer.ObterDocumento(i);
-      if Doc <> nil then
-      begin
-        lbDocumentos.Items.Add(Doc.Titulo);
-        CaminhosDocs.Add(Doc.CaminhoArquivo);
-      end;
-    end;
-    pnlDocViewer.Invalidate;
+    AtualizarListaDocumentosUI;
 
     mmAnotacoes.Text := CobaiaPlayer.Anotacoes;
     mmDiario.Text := CobaiaPlayer.Diario;
@@ -1551,6 +1542,164 @@ begin
   if gbInterpessoal <> nil then gbInterpessoal.Invalidate;
   if gbBatalha <> nil then gbBatalha.Invalidate;
   if gbGeral <> nil then gbGeral.Invalidate;
+
+  // Sincroniza visao Jogador vs Mestre no Catalogo, Documentos e Maleta (Tarja de Censura)
+  if Assigned(FPainelCatalogo) then
+  begin
+    if Pode then
+      FPainelCatalogo.DefinirPapel(puMestre)
+    else
+      FPainelCatalogo.DefinirPapel(puJogador);
+  end;
+  AtualizarListaDocumentosUI;
+  FMaletaFundoKey := '';
+  if pbMaleta <> nil then pbMaleta.Invalidate;
+end;
+
+procedure TForm1.AtualizarListaDocumentosUI;
+var
+  i, SelAnt: Integer;
+  Doc: TDocumento;
+  EhMestre: Boolean;
+begin
+  if (lbDocumentos = nil) or (CaminhosDocs = nil) or (CobaiaPlayer = nil) then Exit;
+  SelAnt := lbDocumentos.ItemIndex;
+  EhMestre := PodeEditarAtributos;
+
+  lbDocumentos.Items.BeginUpdate;
+  try
+    lbDocumentos.Items.Clear;
+    CaminhosDocs.Clear;
+    for i := 0 to CobaiaPlayer.QuantidadeDocumentos - 1 do
+    begin
+      Doc := CobaiaPlayer.ObterDocumento(i);
+      if Doc <> nil then
+      begin
+        if Doc.Bloqueado and (not EhMestre) then
+        begin
+          // Spoiler blindado: nunca coloca titulo ou caminho real no ListBox
+          lbDocumentos.Items.Add('??? — [ARQUIVO CENSURADO]');
+          CaminhosDocs.Add('');
+        end
+        else
+        begin
+          lbDocumentos.Items.Add(Doc.Titulo);
+          CaminhosDocs.Add(Doc.CaminhoArquivo);
+        end;
+      end;
+    end;
+  finally
+    lbDocumentos.Items.EndUpdate;
+  end;
+
+  if (SelAnt >= 0) and (SelAnt < lbDocumentos.Items.Count) then
+  begin
+    lbDocumentos.ItemIndex := SelAnt;
+    lbDocumentosClick(nil);
+  end
+  else
+  begin
+    FDocSelecionadoBloqueado := False;
+    if imgDocumento <> nil then
+    begin
+      imgDocumento.Picture.Clear;
+      imgDocumento.Visible := True;
+    end;
+    if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+  end;
+end;
+
+procedure TForm1.lbDocumentosDrawItem(Control: TWinControl; Index: Integer; ARect: TRect; State: TOwnerDrawState);
+var
+  LB: TListBox;
+  Doc: TDocumento;
+  EhMestre, Bloq, IsSel: Boolean;
+  Txt, TagTxt: string;
+  TS: TTextStyle;
+  TagW: Integer;
+  ItemR, TagR, TxtR: TRect;
+begin
+  if not (Control is TListBox) then Exit;
+  LB := TListBox(Control);
+  if (Index < 0) or (Index >= LB.Items.Count) then Exit;
+
+  EhMestre := PodeEditarAtributos;
+  Doc := nil;
+  if CobaiaPlayer <> nil then
+    Doc := CobaiaPlayer.ObterDocumento(Index);
+  Bloq := (Doc <> nil) and Doc.Bloqueado;
+  IsSel := odSelected in State;
+
+  with LB.Canvas do
+  begin
+    Brush.Style := bsSolid;
+    Brush.Color := ColWell;
+    FillRect(ARect);
+
+    ItemR := Classes.Rect(ARect.Left + 2, ARect.Top + 1, ARect.Right - 2, ARect.Bottom - 1);
+
+    if Bloq and (not EhMestre) then
+    begin
+      // Tarja de censura sobre documento bloqueado (texto real nunca renderizado)
+      DesenharTarjaCensura(LB.Canvas, ItemR, '???  //  CENSURADO', True, False);
+      if IsSel then
+      begin
+        Brush.Style := bsClear;
+        Pen.Color := ColCrimsonBright;
+        Rectangle(ItemR);
+        Brush.Style := bsSolid;
+      end;
+      Exit;
+    end;
+
+    if IsSel then
+    begin
+      Brush.Color := MixColorVis(ColCard, ColCrimson, 0.22);
+      Pen.Color := ColCrimsonBright;
+    end
+    else
+    begin
+      Brush.Color := ColWell;
+      Pen.Color := ColWell;
+    end;
+    Rectangle(ItemR);
+
+    TS := TextStyle;
+    TS.Layout := tlCenter;
+    TS.SingleLine := True;
+    TS.Clipping := True;
+    TS.EndEllipsis := True;
+
+    TxtR := Classes.Rect(ItemR.Left + 8, ItemR.Top, ItemR.Right - 8, ItemR.Bottom);
+
+    if Bloq and EhMestre then
+    begin
+      TagTxt := 'OCULTO';
+      Font.Name := FonteNome(fpDado);
+      Font.Height := -9;
+      Font.Style := [fsBold];
+      TagW := TextWidth(TagTxt) + 10;
+      TagR := Classes.Rect(ItemR.Right - TagW - 6, ItemR.Top + 3, ItemR.Right - 6, ItemR.Bottom - 3);
+      Brush.Color := TokTarjaFundo;
+      Pen.Color := TokAmber;
+      Rectangle(TagR);
+      Brush.Style := bsClear;
+      Font.Color := TokAmber;
+      TS.Alignment := taCenter;
+      TextRect(TagR, TagR.Left, TagR.Top, TagTxt, TS);
+      TxtR.Right := TagR.Left - 6;
+    end;
+
+    Txt := LB.Items[Index];
+    Brush.Style := bsClear;
+    Font.Name := FonteNome(fpTexto);
+    Font.Height := -11;
+    if IsSel then Font.Style := [fsBold] else Font.Style := [];
+    Font.Color := ColTxtPrimary;
+    TS.Alignment := taLeftJustify;
+    TextRect(TxtR, TxtR.Left, TxtR.Top, Txt, TS);
+    Brush.Style := bsSolid;
+  end;
 end;
 
 function TForm1.ObterImagemCache(const CaminhoRelativo: string): TPicture;
@@ -1946,6 +2095,13 @@ begin
   pnlDocsRoot.Color := ColDarkBg;
   pnlDocViewer.Color := ColDarkBg;
   pnlEstadoRoot.Color := ColDarkBg;
+
+  if lbDocumentos <> nil then
+  begin
+    lbDocumentos.Style := lbOwnerDrawFixed;
+    lbDocumentos.ItemHeight := 26;
+    lbDocumentos.OnDrawItem := @lbDocumentosDrawItem;
+  end;
 
   AplicarTemaControle(Self);
 
@@ -2580,6 +2736,21 @@ begin
           end;
         end;
       end;
+    end
+    else if Arg = '--demo-tarja' then
+    begin
+      if CobaiaPlayer <> nil then
+      begin
+        CobaiaPlayer.LimparDocumentos;
+        CobaiaPlayer.AddDocumento('Dossiê de Campo — Protocolo Zero',
+          'assets/marca/efugio_emblema.png', True);
+        CobaiaPlayer.AddDocumento('Registro Público — Emblema OVS',
+          'assets/marca/efugio_emblema.png', False);
+        // Bloqueia 6 slots inferiores da maleta (sem revelar conteudo)
+        for VagaY := 8 to 9 do
+          for VagaX := 2 to 4 do
+            CobaiaPlayer.DefinirSlotBloqueado(VagaX, VagaY, True);
+      end;
     end;
   end;
 
@@ -2587,6 +2758,24 @@ begin
     FPainelCloud.CarregarDemoMestre;
 
   AtualizarPermissaoEdicaoAtributos;
+
+  // Selecoes opcionais pos-sincronizacao (validacao visual sem spoiler)
+  for i := 1 to ParamCount do
+  begin
+    Arg := ParamStr(i);
+    if Pos('--demo-doc-idx=', Arg) = 1 then
+    begin
+      VagaX := StrToIntDef(Copy(Arg, 16, 10), -1);
+      if (lbDocumentos <> nil) and (VagaX >= 0) and (VagaX < lbDocumentos.Items.Count) then
+      begin
+        lbDocumentos.ItemIndex := VagaX;
+        lbDocumentosClick(nil);
+      end;
+    end
+    else if (Arg = '--demo-cat-oculto') and Assigned(FPainelCatalogo) then
+      FPainelCatalogo.SelecionarPrimeiroComHabilidadeOculta;
+  end;
+
   if Assigned(FPnlDurabDev) then
     AplicarTemaControle(FPnlDurabDev);
   if Assigned(FPainelArmadura) then
@@ -2891,13 +3080,20 @@ begin
   laCOR.Top := 32; seResCOR.Top := 52;
   laPER.Top := 32; seResPER.Top := 52;
 
-  gbIdentidade.SetBounds(10, 266, 350, 172);
+  gbIdentidade.SetBounds(10, 266, 350, 141);
   laNome.Top := 38; edNome.Top := 34;
   laJogador.Top := 69; edJogador.Top := 65; laTendencia.Top := 69; cbTendencia.Top := 65;
-  laPotencial.Top := 100; edPotencial.Top := 96;
-  laCorpo.Top := 131; seCorpo.Top := 127; laMovimento.Top := 131; seMovimento.Top := 127;
+  // Potencial Existente e escala de ameaca do Mestre para criaturas/NPCs (removido da ficha da cobaia)
+  if laPotencial <> nil then laPotencial.Visible := False;
+  if edPotencial <> nil then
+  begin
+    edPotencial.Visible := False;
+    edPotencial.Enabled := False;
+    edPotencial.TabStop := False;
+  end;
+  laCorpo.Top := 100; seCorpo.Top := 96; laMovimento.Top := 100; seMovimento.Top := 96;
 
-  gbCombate.SetBounds(10, 444, 350, 180);
+  gbCombate.SetBounds(10, 413, 350, 180);
   laDano.Top := 38; seQtdDano.Top := 34; cbTipoDano.Top := 34;
   btnAplicarDano.Top := 64; btnCurarPV.Top := 64;
   laSanDelta.Top := 108; seQtdSan.Top := 104; cbTipoTrauma.Top := 104;
@@ -3160,11 +3356,28 @@ procedure TForm1.lbDocumentosClick(Sender: TObject);
 var
   IndexClicado: Integer;
   NomeDoArquivo, Resolvido: string;
+  Doc: TDocumento;
 begin
   IndexClicado := lbDocumentos.ItemIndex;
 
   if IndexClicado >= 0 then
   begin
+    Doc := nil;
+    if CobaiaPlayer <> nil then
+      Doc := CobaiaPlayer.ObterDocumento(IndexClicado);
+
+    // Spoiler blindado: se bloqueado na visao do jogador, nunca carrega imagem real nem caminho
+    if (Doc <> nil) and Doc.Bloqueado and (not PodeEditarAtributos) then
+    begin
+      FDocSelecionadoBloqueado := True;
+      imgDocumento.Picture.Clear;
+      imgDocumento.Visible := False;
+      pnlDocViewer.Invalidate;
+      Exit;
+    end;
+
+    FDocSelecionadoBloqueado := False;
+    imgDocumento.Visible := True;
     NomeDoArquivo := CaminhosDocs[IndexClicado];
     if CobaiaPlayer <> nil then
       Resolvido := CobaiaPlayer.ResolverCaminhoAsset(NomeDoArquivo)
@@ -4310,7 +4523,26 @@ begin
     MoveTo(R.Left + 8, R.Bottom - 24); LineTo(R.Left + 8, R.Bottom - 8); LineTo(R.Left + 24, R.Bottom - 8);
     MoveTo(R.Right - 24, R.Bottom - 8); LineTo(R.Right - 8, R.Bottom - 8); LineTo(R.Right - 8, R.Bottom - 24);
 
-    if (imgDocumento.Picture = nil) or (imgDocumento.Picture.Graphic = nil) or imgDocumento.Picture.Graphic.Empty then
+    if FDocSelecionadoBloqueado and (not PodeEditarAtributos) then
+    begin
+      DesenharTarjaCensura(pnlDocViewer.Canvas,
+        Classes.Rect(R.Left + 22, R.Top + 24, R.Right - 22, R.Bottom - 44),
+        '[ ARQUIVO CLASSIFICADO — CENSURADO ]', True, True);
+
+      Brush.Style := bsClear;
+      TS := TextStyle;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      TS.SingleLine := True;
+      Font.Name := FonteNome(fpTexto);
+      Font.Height := -10;
+      Font.Style := [];
+      Font.Color := ColTxtDim;
+      TextRect(Classes.Rect(R.Left + 16, R.Bottom - 36, R.Right - 16, R.Bottom - 10), 0, 0,
+        'Conteúdo bloqueado — disponível após descoberta em sessão.', TS);
+      Brush.Style := bsSolid;
+    end
+    else if (imgDocumento.Picture = nil) or (imgDocumento.Picture.Graphic = nil) or imgDocumento.Picture.Graphic.Empty then
     begin
       if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
       begin
@@ -4779,10 +5011,15 @@ begin
   if (CobaiaPlayer <> nil) and (ItemSegurado = nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
     ItemHover := CobaiaPlayer.ObterItemNaPosicao(FMaletaHoverCol, FMaletaHoverRow);
 
-  // Camada estatica da maleta (moldura, celulas, coordenadas, marca d'agua) cacheada em FBufMaletaFundo
-  FundoKey := Format('%dx%d|%dx%d|%d|%d|%d|%d|%d|%d',
+  // Camada estatica da maleta (moldura, celulas, coordenadas, marca d'agua, slots bloqueados) cacheada em FBufMaletaFundo
+  if CobaiaPlayer <> nil then
+    Txt := CobaiaPlayer.ChaveSlotsBloqueados
+  else
+    Txt := '';
+  FundoKey := Format('%dx%d|%dx%d|%d|%d|%d|%d|%d|%d|%d|%s',
     [W, H, GridCols, GridRows, FMaletaOriginX, FMaletaOriginY, FMaletaCellSize,
-     ColorToRGB(ColDarkBg), ColorToRGB(ColBorderHi), ColorToRGB(ColCrimsonBright)]);
+     ColorToRGB(ColDarkBg), ColorToRGB(ColBorderHi), ColorToRGB(ColCrimsonBright),
+     Ord(PodeEditarAtributos), Txt]);
   if Assigned(FBufMaletaFundo) and
      ((FMaletaFundoKey <> FundoKey) or (FBufMaletaFundo.Width <> W) or (FBufMaletaFundo.Height <> H)) then
   begin
@@ -4893,6 +5130,40 @@ begin
           MarcaY := TrayRect.Top + ((TrayRect.Bottom - TrayRect.Top) - MarcaSize) div 2;
           StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
         end;
+      end;
+
+      // Tarja de Censura sobre slots bloqueados (jogador ve tarja opaca; mestre ve marcacao tecnica discreta)
+      if CobaiaPlayer <> nil then
+      begin
+        for R := 0 to GridRows - 1 do
+          for C := 0 to GridCols - 1 do
+            if CobaiaPlayer.SlotEstaBloqueado(C, R) then
+            begin
+              CellX := FMaletaOriginX + C * FMaletaCellSize;
+              CellY := FMaletaOriginY + R * FMaletaCellSize;
+              CellRect := Classes.Rect(CellX + 1, CellY + 1, CellX + FMaletaCellSize - 1, CellY + FMaletaCellSize - 1);
+              if not PodeEditarAtributos then
+                DesenharTarjaCensura(BgCanv, CellRect, '///', True, False)
+              else
+              begin
+                Brush.Style := bsSolid;
+                Brush.Color := RGBToColor(18, 17, 20);
+                Pen.Style := psDot;
+                Pen.Color := TokAmber;
+                Rectangle(CellRect);
+                Pen.Style := psSolid;
+                Brush.Style := bsClear;
+                Font.Name := FonteNome(fpDado);
+                Font.Height := -9;
+                Font.Style := [fsBold];
+                Font.Color := TokAmber;
+                TS.Alignment := taCenter;
+                TS.Layout := tlCenter;
+                TS.SingleLine := True;
+                TextRect(CellRect, CellRect.Left, CellRect.Top, 'BLQ', TS);
+                Brush.Style := bsSolid;
+              end;
+            end;
       end;
     end;
     FMaletaFundoKey := FundoKey;

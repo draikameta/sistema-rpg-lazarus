@@ -1607,6 +1607,47 @@ begin
   end;
 end;
 
+procedure TestTarjaCensuraESlotsBloqueados;
+var
+  C, C2: TCobaia;
+  Arq: string;
+begin
+  Arq := IncludeTrailingPathDelimiter(GetTempDir) + 'test_tarja_slots_efugio.json';
+  C := TCobaia.Create('TesteTarja', 12, 50);
+  C2 := TCobaia.Create('Vazia', 10, 40);
+  try
+    // Documentos: bloqueado vs descoberto
+    C.AddDocumento('Doc Bloqueado', 'doc1.png', True);
+    C.AddDocumento('Doc Descoberto', 'doc2.png', False);
+    AssertTrue(C.ObterDocumento(0).Bloqueado, 'Doc 0 nasce bloqueado');
+    AssertTrue(not C.ObterDocumento(1).Bloqueado, 'Doc 1 nasce descoberto');
+
+    // Slots bloqueados impedem EspacoLivre
+    AssertTrue(C.EspacoLivre(2, 2, 2, 8, nil), 'Area 2x2 livre antes de bloquear');
+    C.DefinirSlotBloqueado(3, 9, True);
+    AssertTrue(C.SlotEstaBloqueado(3, 9), 'Slot (3,9) marcado bloqueado');
+    AssertTrue(not C.EspacoLivre(2, 2, 2, 8, nil), 'EspacoLivre bloqueia sobreposicao em slot bloqueado');
+    AssertTrue(C.EspacoLivre(2, 2, 0, 8, nil), 'Area adjacente sem bloqueio segue livre');
+
+    // Round-trip no save preservando Bloqueado e SlotsBloqueados
+    C.SalvarEmArquivo(Arq);
+    C2.CarregarDeArquivo(Arq);
+    AssertEqInt(2, C2.QuantidadeDocumentos, 'Round-trip preserva 2 documentos');
+    AssertTrue(C2.ObterDocumento(0).Bloqueado, 'Round-trip preserva Doc 0 bloqueado');
+    AssertTrue(not C2.ObterDocumento(1).Bloqueado, 'Round-trip preserva Doc 1 descoberto');
+    AssertTrue(C2.SlotEstaBloqueado(3, 9), 'Round-trip preserva slot bloqueado (3,9)');
+    AssertTrue(not C2.SlotEstaBloqueado(0, 0), 'Round-trip mantem slot (0,0) desbloqueado');
+
+    // Desbloquear libera EspacoLivre novamente
+    C2.DefinirSlotBloqueado(3, 9, False);
+    AssertTrue(C2.EspacoLivre(2, 2, 2, 8, nil), 'Desbloquear slot libera EspacoLivre');
+  finally
+    C.Free;
+    C2.Free;
+    if FileExists(Arq) then DeleteFile(Arq);
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1627,6 +1668,7 @@ begin
   TestCloudResumoArmaduraEArmas;
   TestTokensVisuaisEFontes;
   TestRealceSilhuetaMaleta;
+  TestTarjaCensuraESlotsBloqueados;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

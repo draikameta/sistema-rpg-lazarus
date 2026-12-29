@@ -49,6 +49,7 @@ type
   public
     Titulo: string;
     CaminhoArquivo: string;
+    Bloqueado: Boolean;
   end;
 
   TItem = class
@@ -153,6 +154,7 @@ type
       FUsaSanidade: Boolean;
 
       FMaletaColunas, FMaletaLinhas: Integer;
+      FSlotsBloqueados: array[0..11, 0..11] of Boolean;
       FRublos: Integer;
       FPersonagemId: string;
       FRetratoArquivo: string;
@@ -198,6 +200,10 @@ type
       public
         function EncontrarVaga(Larg, Alt: Integer; out VagaX, VagaY: Integer): Boolean;
         function RedimensionarMaleta(NovasColunas, NovasLinhas: Integer): Boolean;
+        function SlotEstaBloqueado(Col, Row: Integer): Boolean;
+        procedure DefinirSlotBloqueado(Col, Row: Integer; Bloqueado: Boolean);
+        procedure LimparSlotsBloqueados;
+        function ChaveSlotsBloqueados: string;
         function JaResgatouCodigo(const Codigo: string): Boolean;
         function RegistrarCodigoResgatado(const Codigo: string): Boolean;
 
@@ -211,7 +217,7 @@ type
         function AplicarTorniqueteImprovisado: Boolean;
         function ResolverCaminhoAsset(const CaminhoRelativo: string): string;
 
-        procedure AddDocumento(Titulo, CaminhoArquivo: string);
+        procedure AddDocumento(Titulo, CaminhoArquivo: string; Bloqueado: Boolean = False);
         procedure LimparDocumentos;
         function QuantidadeDocumentos: Integer;
         function ObterDocumento(Index: Integer): TDocumento;
@@ -590,6 +596,7 @@ type
 
     FMaletaColunas := 5;
     FMaletaLinhas := 10;
+    LimparSlotsBloqueados;
     FRublos := 0;
     FPersonagemId := '';
     FRetratoArquivo := '';
@@ -840,6 +847,7 @@ type
     FMovimento := 9;
     FMaletaColunas := 5;
     FMaletaLinhas := 10;
+    LimparSlotsBloqueados;
     FRublos := 0;
     FUsaSanidade := True;
     FPersonagemId := '';
@@ -1052,13 +1060,48 @@ type
     Result := True;
   end;
 
-  procedure TCobaia.AddDocumento(Titulo, CaminhoArquivo: string);
+  function TCobaia.SlotEstaBloqueado(Col, Row: Integer): Boolean;
+  begin
+    if (Col >= 0) and (Col <= 11) and (Row >= 0) and (Row <= 11) then
+      Result := FSlotsBloqueados[Col, Row]
+    else
+      Result := False;
+  end;
+
+  procedure TCobaia.DefinirSlotBloqueado(Col, Row: Integer; Bloqueado: Boolean);
+  begin
+    if (Col >= 0) and (Col <= 11) and (Row >= 0) and (Row <= 11) then
+      FSlotsBloqueados[Col, Row] := Bloqueado;
+  end;
+
+  procedure TCobaia.LimparSlotsBloqueados;
+  var
+    c, r: Integer;
+  begin
+    for c := 0 to 11 do
+      for r := 0 to 11 do
+        FSlotsBloqueados[c, r] := False;
+  end;
+
+  function TCobaia.ChaveSlotsBloqueados: string;
+  var
+    c, r: Integer;
+  begin
+    Result := '';
+    for r := 0 to FMaletaLinhas - 1 do
+      for c := 0 to FMaletaColunas - 1 do
+        if SlotEstaBloqueado(c, r) then
+          Result := Result + IntToStr(c) + ',' + IntToStr(r) + ';';
+  end;
+
+  procedure TCobaia.AddDocumento(Titulo, CaminhoArquivo: string; Bloqueado: Boolean = False);
   var
     Doc: TDocumento;
   begin
     Doc := TDocumento.Create;
     Doc.Titulo := Titulo;
     Doc.CaminhoArquivo := CaminhoArquivo;
+    Doc.Bloqueado := Bloqueado;
     FDocumentos.Add(Doc);
   end;
 
@@ -1087,8 +1130,8 @@ type
   procedure TCobaia.SalvarEmArquivo(CaminhoArquivo: string);
   var
     JRaiz, JAtributos, JIdentidade, JItem, JDoc, JArmCorpo, JPeca: TJSONObject;
-    JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos: TJSONArray;
-    i: Integer;
+    JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos, JArraySlotsBlq: TJSONArray;
+    i, sc, sr: Integer;
     c: TCondicao;
     z: TZonaArmadura;
     ItemAtual: TItem;
@@ -1236,9 +1279,21 @@ type
         JDoc := TJSONObject.Create;
         JDoc.Add('Titulo', DocAtual.Titulo);
         JDoc.Add('Arquivo', DocAtual.CaminhoArquivo);
+        if DocAtual.Bloqueado then
+          JDoc.Add('Bloqueado', True);
         JArrayDocs.Add(JDoc);
       end;
       JRaiz.Add('Documentos', JArrayDocs);
+
+      if ChaveSlotsBloqueados <> '' then
+      begin
+        JArraySlotsBlq := TJSONArray.Create;
+        for sr := 0 to FMaletaLinhas - 1 do
+          for sc := 0 to FMaletaColunas - 1 do
+            if SlotEstaBloqueado(sc, sr) then
+              JArraySlotsBlq.Add(IntToStr(sc) + ',' + IntToStr(sr));
+        JRaiz.Add('SlotsBloqueados', JArraySlotsBlq);
+      end;
 
       JArrayHist := TJSONArray.Create;
       for i := 0 to FHistorico.Count - 1 do
@@ -1270,14 +1325,14 @@ type
     Parser: TJSONParser;
     JData: TJSONData;
     JRaiz, JAtributos, JIdentidade, JArmCorpo, JPeca: TJSONObject;
-    JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos: TJSONArray;
+    JArrayItens, JArrayDocs, JArrayCond, JArrayHist, JArrayCodigos, JArraySlotsBlq: TJSONArray;
     JItem, JDoc: TJSONObject;
     Temp: TCobaia;
     SchemaVersao: Integer;
-    i: Integer;
+    i, SepSlot, SC, SR: Integer;
     CondTemp: TCondicao;
     z: TZonaArmadura;
-    NomeItem, ImgItem, TituloDoc, ArqDoc: string;
+    NomeItem, ImgItem, TituloDoc, ArqDoc, SlotStr: string;
     Larg, Alt, PosX, PosY, CorInt, ColMaleta, LinMaleta: Integer;
     UsaSanTemp: Boolean;
   begin
@@ -1487,7 +1542,23 @@ type
           JDoc := JArrayDocs.Objects[i];
           TituloDoc := JDoc.Get('Titulo', 'Documento');
           ArqDoc := JDoc.Get('Arquivo', '');
-          Temp.AddDocumento(TituloDoc, ArqDoc);
+          Temp.AddDocumento(TituloDoc, ArqDoc, JDoc.Get('Bloqueado', False));
+        end;
+      end;
+
+      if JRaiz.Find('SlotsBloqueados', JArraySlotsBlq) then
+      begin
+        for i := 0 to JArraySlotsBlq.Count - 1 do
+        begin
+          SlotStr := Trim(JArraySlotsBlq.Strings[i]);
+          SepSlot := Pos(',', SlotStr);
+          if SepSlot > 1 then
+          begin
+            SC := StrToIntDef(Copy(SlotStr, 1, SepSlot - 1), -1);
+            SR := StrToIntDef(Copy(SlotStr, SepSlot + 1, 10), -1);
+            if (SC >= 0) and (SC <= 11) and (SR >= 0) and (SR <= 11) then
+              Temp.DefinirSlotBloqueado(SC, SR, True);
+          end;
         end;
       end;
 
@@ -1513,6 +1584,7 @@ type
       FRublos := Temp.FRublos;
       FMaletaColunas := Temp.FMaletaColunas;
       FMaletaLinhas := Temp.FMaletaLinhas;
+      FSlotsBloqueados := Temp.FSlotsBloqueados;
       FUsaSanidade := Temp.FUsaSanidade;
       FPersonagemId := Temp.FPersonagemId;
       FRetratoArquivo := Temp.FRetratoArquivo;
@@ -1957,6 +2029,8 @@ type
     begin
         for cy := Y to Y + Alt - 1 do
         begin
+          if SlotEstaBloqueado(cx, cy) then Exit;
+
           ItemNoCaminho := ObterItemNaPosicao(cx, cy);
 
           if (ItemNoCaminho <> nil) and (ItemNoCaminho <> ItemIgnorado) then Exit;
