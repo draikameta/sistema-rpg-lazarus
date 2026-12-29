@@ -193,12 +193,12 @@ function TokCrimsonDark: TColor; inline; begin Result := GPalCrimsonDark; end;
 function TokCrimsonText: TColor; inline; begin Result := GPalCrimsonText; end;
 function TokLataoEscuro: TColor; inline; begin Result := RGBToColor(68, 56, 34); end;
 
-function TokSanBlue: TColor; inline; begin Result := RGBToColor(78, 102, 124); end;
-function TokSanDark: TColor; inline; begin Result := RGBToColor(24, 34, 44); end;
-function TokGreen: TColor; inline; begin Result := RGBToColor(82, 126, 94); end;
-function TokGreenDark: TColor; inline; begin Result := RGBToColor(24, 40, 28); end;
-function TokCyan: TColor; inline; begin Result := RGBToColor(148, 170, 182); end;
-function TokAmber: TColor; inline; begin Result := RGBToColor(168, 132, 74); end;
+function TokSanBlue: TColor; inline; begin Result := RGBToColor($8A, $8F, $98); end;
+function TokSanDark: TColor; inline; begin Result := RGBToColor($24, $27, $2C); end;
+function TokGreen: TColor; inline; begin Result := RGBToColor($C8, $C2, $B4); end;
+function TokGreenDark: TColor; inline; begin Result := RGBToColor($2D, $30, $36); end;
+function TokCyan: TColor; inline; begin Result := RGBToColor($B0, $94, $5A); end;
+function TokAmber: TColor; inline; begin Result := RGBToColor($B0, $94, $5A); end;
 
 function MixColorVis(C1, C2: TColor; T: Double): TColor;
 var

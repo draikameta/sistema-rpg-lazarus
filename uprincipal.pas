@@ -3246,12 +3246,14 @@ begin
     if CobaiaPlayer <> nil then
     begin
       MeioY := H div 2 + 6;
-      Pen.Width := 4; // Glow
+      Pen.Width := 4; // Glow fosco em Sangue Arterial (ou Chumbo escuro em obito)
 
-      if EmObito or Critico then
-        Pen.Color := $00000055
+      if EmObito then
+        Pen.Color := RGBToColor(32, 34, 38)
+      else if Critico then
+        Pen.Color := TokSangue
       else
-        Pen.Color := $00004400;
+        Pen.Color := TokCrimsonDark;
 
       if EmObito then
       begin
@@ -3273,10 +3275,10 @@ begin
       end;
 
       Pen.Width := 1;
-      if EmObito or Critico then
-        Pen.Color := ColCrimson
+      if EmObito then
+        Pen.Color := TokChumbo
       else
-        Pen.Color := clLime;
+        Pen.Color := TokCrimsonBright;
 
       MoveTo(Max(0, DeslocamentoX - 105), MeioY);
       if EmObito then
@@ -3296,8 +3298,8 @@ begin
         end;
       end;
 
-      Brush.Color := clWhite;
-      Pen.Color := clWhite;
+      Brush.Color := TokOsso;
+      Pen.Color := TokOsso;
       FillRect(DeslocamentoX - 2, MeioY - 2, DeslocamentoX + 2, MeioY + 2);
     end;
 
@@ -3426,21 +3428,21 @@ begin
     begin
       Atual := CobaiaPlayer.VidaAtual;
       MaxVal := Max(1, CobaiaPlayer.VidaMax);
-      CorFill := RGBToColor(214, 34, 48);
-      CorDark := RGBToColor(78, 14, 22);
+      CorFill := TokCrimsonBright;
+      CorDark := TokCrimsonDark;
     end
     else
     begin
       Atual := CobaiaPlayer.SanidadeAtual;
       MaxVal := Max(1, CobaiaPlayer.SanidadeMax);
-      CorFill := ColSanBlue;
-      CorDark := ColSanDark;
+      CorFill := TokChumbo;
+      CorDark := RGBToColor(42, 46, 52);
     end;
   end
   else
   begin
-    CorFill := RGBToColor(214, 34, 48);
-    CorDark := RGBToColor(78, 14, 22);
+    CorFill := TokCrimsonBright;
+    CorDark := TokCrimsonDark;
   end;
 
   Frac := EnsureRange(Atual / MaxVal, 0.0, 1.0);
@@ -3462,6 +3464,18 @@ begin
       FillRect(Classes.Rect(2, 2, 2 + FillW, H - 2));
       Brush.Color := CorFill;
       FillRect(Classes.Rect(2, 2, 2 + FillW, 2 + Max(2, (H - 4) div 2)));
+      // Padrao hachurado diagonal na barra de SAN para diferenciar de VIDA sem azul saturado
+      if PB = pbSanidade then
+      begin
+        Pen.Color := RGBToColor(20, 22, 26);
+        i := 4;
+        while i < FillW + H do
+        begin
+          MoveTo(Max(2, 2 + i - (H - 4)), Min(H - 3, 2 + i));
+          LineTo(Min(2 + FillW - 1, 2 + i), Max(2, 2 + i - FillW + 1));
+          Inc(i, 7);
+        end;
+      end;
     end;
 
     // Subtle segmented calibration ticks
@@ -3883,37 +3897,19 @@ begin
   NumRows := Max(0, P.Tag);
 
   Titulo := 'PERÍCIAS';
-  Accent := ColCrimson;
+  Accent := ColBorderHi;
   if P = gbCognicao then
-  begin
-    Titulo := '01 // COGNIÇÃO';
-    Accent := ColSanBlue;
-  end
+    Titulo := '01 // COGNIÇÃO'
   else if P = gbFisico then
-  begin
-    Titulo := '02 // FÍSICO';
-    Accent := ColGreen;
-  end
+    Titulo := '02 // FÍSICO'
   else if P = gbDiligencia then
-  begin
-    Titulo := '03 // DILIGÊNCIA';
-    Accent := ColAmber;
-  end
+    Titulo := '03 // DILIGÊNCIA'
   else if P = gbInterpessoal then
-  begin
-    Titulo := '04 // INTERPESSOAL';
-    Accent := ColBorderHi;
-  end
+    Titulo := '04 // INTERPESSOAL'
   else if P = gbBatalha then
-  begin
-    Titulo := '05 // BATALHA';
-    Accent := ColCrimsonBright;
-  end
+    Titulo := '05 // BATALHA'
   else if P = gbGeral then
-  begin
     Titulo := '06 // GERAL';
-    Accent := ColCrimson;
-  end;
 
   SpinX := W - 134;
   BomX := W - 76;
@@ -3958,12 +3954,12 @@ begin
 
       // Bom badge well
       Brush.Color := ColWell;
-      Pen.Color := ColGreenDark;
+      Pen.Color := ColBorder;
       Rectangle(BomX, YRow + 5, BomX + 34, YRow + RowH - 5);
 
       // Extremo badge well
       Brush.Color := ColWell;
-      Pen.Color := ColSanDark;
+      Pen.Color := TokLataoEscuro;
       Rectangle(ExtX, YRow + 5, ExtX + 32, YRow + RowH - 5);
     end;
 

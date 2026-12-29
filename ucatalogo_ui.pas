@@ -463,14 +463,27 @@ begin
   end;
 end;
 
+function DificuldadeCurta(Dif: TDificuldadePersonagem): string;
+begin
+  case Dif of
+    difMuitoFacil:    Result := 'M. FÁCIL';
+    difFacil:         Result := 'FÁCIL';
+    difIntermediario: Result := 'MÉDIO';
+    difDificil:       Result := 'DIFÍCIL';
+    difPesadelo:      Result := 'PESADELO';
+  else
+    Result := UTF8UpperCase(DificuldadeParaTexto(Dif));
+  end;
+end;
+
 function TPanelCatalogoOVS.CorDificuldade(Dif: TDificuldadePersonagem): TColor;
 begin
   case Dif of
     difPesadelo: Result := ColCrimson;
     difDificil: Result := ColAmber;
-    difIntermediario: Result := ColSanBlue;
+    difIntermediario: Result := TokOsso;
   else
-    Result := ColGreen;
+    Result := TokChumbo;
   end;
 end;
 
@@ -1360,26 +1373,27 @@ begin
 
       // Pill Categoria + Dificuldade
       if T.Categoria = catBonus then CatCol := ColAmber else CatCol := ColTxtMuted;
-      PillR := Classes.Rect(CardR.Left + 94, CardR.Top + 13, CardR.Left + 150, CardR.Top + 29);
-      Brush.Color := MixColorCat(ColWell, CatCol, 0.22);
+      PillR := Classes.Rect(CardR.Left + 94, CardR.Top + 13, CardR.Left + 148, CardR.Top + 29);
+      Brush.Color := MixColorCat(ColWell, CatCol, 0.16);
       Pen.Color := CatCol;
       Rectangle(PillR);
       Brush.Style := bsClear;
-      Font.Name := FonteNome(fpTexto);
-      Font.Height := -9;
+      Font.Name := FonteNome(fpDisplay);
+      Font.Height := -10;
       Font.Style := [fsBold];
       Font.Color := CatCol;
       TS.Alignment := taCenter;
       TextRect(PillR, PillR.Left, PillR.Top, UTF8UpperCase(CategoriaCatalogoParaTexto(T.Categoria)), TS);
 
       Brush.Style := bsSolid;
-      PillR := Classes.Rect(CardR.Left + 154, CardR.Top + 13, CardR.Right - 10, CardR.Top + 29);
-      Brush.Color := MixColorCat(ColWell, Accent, 0.18);
+      PillR := Classes.Rect(CardR.Left + 152, CardR.Top + 13, CardR.Right - 10, CardR.Top + 29);
+      Brush.Color := MixColorCat(ColWell, Accent, 0.16);
       Pen.Color := Accent;
       Rectangle(PillR);
       Brush.Style := bsClear;
       Font.Color := Accent;
-      TextRect(PillR, PillR.Left, PillR.Top, UTF8UpperCase(DificuldadeParaTexto(T.Dificuldade)), TS);
+      TextRect(PillR, PillR.Left, PillR.Top, DificuldadeCurta(T.Dificuldade), TS);
+      Font.Name := FonteNome(fpTexto);
 
       // Nome (autoajusta fonte de -13 até -11 para não cortar títulos longos como "Cobaia Fugitiva (Nome livre)")
       MaxNameW := (CardR.Right - 10) - (CardR.Left + 94);

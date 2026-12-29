@@ -133,16 +133,16 @@ const
   ColCrimVivo    = $002E24BC; // RGB(188,36,46)
   ColCrimEscuro  = $00141054; // RGB(84,16,20)
 
-  ColIntactaFill = $002C3E1C; // RGB(28,62,44)
-  ColIntactaBdr  = $006C9A4A; // RGB(74,154,108)
-  ColDanifFill   = $0014344A; // RGB(74,52,20)
-  ColDanifBdr    = $00348EC4; // RGB(196,142,52)
-  ColDestrFill   = $0016124C; // RGB(76,18,22)
-  ColDestrBdr    = $002E28BA; // RGB(186,40,46)
-  ColVazioFill   = $00221C1A; // RGB(26,28,34)
-  ColVazioBdr    = $00443A36; // RGB(54,58,68)
+  ColIntactaFill = $0024211E; // Chapa escura (sem verde)
+  ColIntactaBdr  = $00C2D0D6; // Osso #D6D0C2
+  ColDanifFill   = $00182834; // Latao escuro
+  ColDanifBdr    = $005A94B0; // Latao Fosco #B0945A
+  ColDestrFill   = $0014103A; // Sangue escuro
+  ColDestrBdr    = $00221CBA; // Sangue Arterial #BA1C22
+  ColVazioFill   = $0013110F; // Poco
+  ColVazioBdr    = $003C3834; // Chumbo escuro
 
-  ColSanAzul     = $00BA9668; // RGB(104,150,186)
+  ColSanAzul     = $0088807C; // Chumbo #7C8088 (sem azul saturado)
 
 function TPanelArmaduraOVS.CriarWrapperEdit(AParent: TWinControl; out Ed: TEdit;
   const Placeholder: string): TPanel;
