@@ -478,6 +478,8 @@ type
     FBufVital: TBitmap;
     FBufRetrato: TBitmap;
     FBufMaleta: TBitmap;
+    FBufMaletaFundo: TBitmap;
+    FMaletaFundoKey: string;
     FBtnSalvarBaseDev: TSpeedButton;
     FPainelArmadura: TPanelArmaduraOVS;
     FBtnAbrirArmaduras: TSpeedButton;
@@ -534,6 +536,7 @@ type
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
+    procedure ExecutarBenchmarkMaleta;
 
   public
 
@@ -698,8 +701,6 @@ begin
   if ScrollBox1 = nil then Exit;
   ScrollBox1.Canvas.Brush.Color := ColDarkBg;
   ScrollBox1.Canvas.FillRect(ScrollBox1.ClientRect);
-  if Assigned(FAtmosfera) then
-    FAtmosfera.Desenhar(ScrollBox1.Canvas, ScrollBox1.ClientRect, 0.90);
 end;
 
 procedure TForm1.OnCloudCobaiaAtualizada(Sender: TObject);
@@ -1406,7 +1407,8 @@ var
 begin
   if CacheImagensItens = nil then Exit;
   for i := 0 to CacheImagensItens.Count - 1 do
-    TPicture(CacheImagensItens.Objects[i]).Free;
+    if CacheImagensItens.Objects[i] <> nil then
+      TPicture(CacheImagensItens.Objects[i]).Free;
   CacheImagensItens.Clear;
 end;
 
@@ -1427,7 +1429,11 @@ begin
   end;
 
   Resolvido := CobaiaPlayer.ResolverCaminhoAsset(CaminhoRelativo);
-  if Resolvido = '' then Exit;
+  if Resolvido = '' then
+  begin
+    CacheImagensItens.AddObject(CaminhoRelativo, nil);
+    Exit;
+  end;
 
   Pic := TPicture.Create;
   try
@@ -1436,6 +1442,7 @@ begin
     Result := Pic;
   except
     Pic.Free;
+    CacheImagensItens.AddObject(CaminhoRelativo, nil);
     Result := nil;
   end;
 end;
@@ -2140,6 +2147,8 @@ begin
   FBufVital := TBitmap.Create;
   FBufRetrato := TBitmap.Create;
   FBufMaleta := TBitmap.Create;
+  FBufMaletaFundo := TBitmap.Create;
+  FMaletaFundoKey := '';
   FTemaAtual := ObterTemaPadraoEfugio;
   FAtmosfera := TAtmosferaPersonagem.Create;
   FAtmosfera.Configurar(FTemaAtual);
@@ -2446,6 +2455,121 @@ begin
 
   tmrPulso.Interval := 40;
   tmrPulso.Enabled := True;
+
+  for i := 1 to ParamCount do
+    if ParamStr(i) = '--bench-maleta' then
+    begin
+      ExecutarBenchmarkMaleta;
+      Application.Terminate;
+      Break;
+    end;
+end;
+
+procedure TForm1.ExecutarBenchmarkMaleta;
+var
+  SL: TStringList;
+  SR, SRSub: TSearchRec;
+  BaseDir, SubDir, Rel: string;
+  It: TItem;
+  i, Col, Row, PaintsDrag, PrevCol, PrevRow: Integer;
+  T0, T1, TAbrir, TPaint100, TDrag100: QWord;
+  NeedPaint: Boolean;
+begin
+  if CobaiaPlayer = nil then Exit;
+  SL := TStringList.Create;
+  try
+    BaseDir := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'assets' + PathDelim + 'itens' + PathDelim;
+    if FindFirst(BaseDir + '*', faDirectory, SRSub) = 0 then
+    begin
+      repeat
+        if ((SRSub.Attr and faDirectory) <> 0) and (SRSub.Name <> '.') and (SRSub.Name <> '..') then
+        begin
+          SubDir := BaseDir + SRSub.Name + PathDelim;
+          if FindFirst(SubDir + '*.png', faAnyFile, SR) = 0 then
+          begin
+            repeat
+              Rel := 'assets/itens/' + SRSub.Name + '/' + SR.Name;
+              SL.Add(Rel);
+            until (FindNext(SR) <> 0) or (SL.Count >= 8);
+            FindClose(SR);
+          end;
+        end;
+      until (FindNext(SRSub) <> 0) or (SL.Count >= 8);
+      FindClose(SRSub);
+    end;
+
+    // Popula maleta com 8 itens genericos (sem spoilers) usando PNGs reais
+    while CobaiaPlayer.QuantidadeItens > 0 do
+      CobaiaPlayer.RemoverItem(CobaiaPlayer.ObterItemPorIndice(0));
+    Col := 0;
+    Row := 0;
+    for i := 0 to SL.Count - 1 do
+    begin
+      NeedPaint := False;
+      for Row := 0 to CobaiaPlayer.MaletaLinhas - 1 do
+      begin
+        for Col := 0 to CobaiaPlayer.MaletaColunas - 1 do
+          if CobaiaPlayer.EspacoLivre(2, 1, Col, Row, nil) then
+          begin
+            NeedPaint := True;
+            Break;
+          end;
+        if NeedPaint then Break;
+      end;
+      if not NeedPaint then Break;
+      CobaiaPlayer.AddItem(Format('Item #%d', [i + 1]), 2, 1, Col, Row, TokSangue, SL[i]);
+    end;
+
+    // 1. Mede abertura / troca de aba 0 -> 1 + primeiro paint (com carga de PNGs)
+    PageControl1.ActivePageIndex := 0;
+    Application.ProcessMessages;
+    LimparCacheImagens;
+    T0 := GetTickCount64;
+    PageControl1.ActivePageIndex := 1;
+    PageControl1Change(PageControl1);
+    pbMaletaPaint(pbMaleta);
+    T1 := GetTickCount64;
+    TAbrir := T1 - T0;
+
+    // 2. Mede 100 repaints consecutivos da maleta (com cache de imagens aquecido)
+    T0 := GetTickCount64;
+    for i := 1 to 100 do
+      pbMaletaPaint(pbMaleta);
+    T1 := GetTickCount64;
+    TPaint100 := T1 - T0;
+
+    // 3. Simula 100 movimentos de 1px durante drag horizontal sobre a maleta
+    ItemSegurado := CobaiaPlayer.ObterItemPorIndice(0);
+    PaintsDrag := 0;
+    PrevCol := -1;
+    PrevRow := -1;
+    T0 := GetTickCount64;
+    for i := 0 to 99 do
+    begin
+      if not PontoParaSlotMaleta(FMaletaOriginX + 8 + i, FMaletaOriginY + 8, Col, Row) then
+      begin
+        Col := -1; Row := -1;
+      end;
+      NeedPaint := (Col <> PrevCol) or (Row <> PrevRow);
+      PrevCol := Col;
+      PrevRow := Row;
+      FMaletaHoverCol := Col;
+      FMaletaHoverRow := Row;
+      if NeedPaint then
+      begin
+        Inc(PaintsDrag);
+        pbMaletaPaint(pbMaleta);
+      end;
+    end;
+    T1 := GetTickCount64;
+    TDrag100 := T1 - T0;
+    ItemSegurado := nil;
+
+    WriteLn(Format('BENCH_MALETA itens=%d abrir_ms=%d paint100_ms=%d paint_avg_ms=%.2f drag100_paints=%d drag100_ms=%d',
+      [CobaiaPlayer.QuantidadeItens, TAbrir, TPaint100, TPaint100 / 100.0, PaintsDrag, TDrag100]));
+  finally
+    SL.Free;
+  end;
 end;
 
 procedure TForm1.FormDestroy(Sender: TObject);
@@ -2456,6 +2580,7 @@ begin
   if Assigned(FBufVital) then FBufVital.Free;
   if Assigned(FBufRetrato) then FBufRetrato.Free;
   if Assigned(FBufMaleta) then FBufMaleta.Free;
+  if Assigned(FBufMaletaFundo) then FBufMaletaFundo.Free;
   LimparCacheImagens;
   CacheImagensItens.Free;
   if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
@@ -2879,19 +3004,22 @@ end;
 procedure TForm1.PageControl1Change(Sender: TObject);
 begin
   pbTopNav.Invalidate;
-  OrganizarLayoutPericias;
-  if PageControl1.ActivePageIndex = 1 then
-    ReposicionarTopoMaleta;
-  CalcularGeometriaMaleta;
-  pbMaleta.Invalidate;
-  if (PageControl1.ActivePageIndex = 1) and Assigned(FPainelArmadura) and FModoArmaduraAtivo then
+  if PageControl1.ActivePageIndex = 0 then
+    OrganizarLayoutPericias
+  else if PageControl1.ActivePageIndex = 1 then
   begin
-    FPainelArmadura.AtualizarLayout;
-    FPainelArmadura.AtualizarDados;
-  end;
-  if (PageControl1.ActivePageIndex = 4) and Assigned(FPainelCatalogo) then
-    FPainelCatalogo.AtualizarLayout;
-  if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
+    ReposicionarTopoMaleta;
+    CalcularGeometriaMaleta;
+    pbMaleta.Invalidate;
+    if Assigned(FPainelArmadura) and FModoArmaduraAtivo then
+    begin
+      FPainelArmadura.AtualizarLayout;
+      FPainelArmadura.AtualizarDados;
+    end;
+  end
+  else if (PageControl1.ActivePageIndex = 4) and Assigned(FPainelCatalogo) then
+    FPainelCatalogo.AtualizarLayout
+  else if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
   begin
     FPainelCloud.AplicarTema(FTemaAtual);
     if FCloudCliente.ConectadoNaMesa then
@@ -3055,25 +3183,8 @@ begin
   begin
     if (pbRetratoCobaia <> nil) and ((FAnimTickAtm mod 3) = 0) then
       pbRetratoCobaia.Invalidate;
-    case PageControl1.ActivePageIndex of
-      0:
-        begin
-          if (pnlRolagem <> nil) and ((FAnimTickAtm mod 2) = 0) then
-            pnlRolagem.Invalidate;
-        end;
-      1:
-        begin
-          if (not FModoArmaduraAtivo) and (ItemSegurado = nil) and
-             (pbMaleta <> nil) and ((FAnimTickAtm mod 4) = 0) then
-            pbMaleta.Invalidate;
-        end;
-      2:
-        begin
-          if ((imgDocumento = nil) or (not imgDocumento.Visible)) and
-             (pnlDocViewer <> nil) and ((FAnimTickAtm mod 4) = 0) then
-            pnlDocViewer.Invalidate;
-        end;
-    end;
+    if (PageControl1.ActivePageIndex = 0) and (pnlRolagem <> nil) and ((FAnimTickAtm mod 2) = 0) then
+      pnlRolagem.Invalidate;
   end;
 
   if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
@@ -3154,7 +3265,10 @@ begin
         for X := Max(0, DeslocamentoX + 1) to Min(W, DeslocamentoX + 24) do
           LineTo(X, MeioY - Random(38) + 19);
         if DeslocamentoX + 25 <= W then
+        begin
+          LineTo(DeslocamentoX + 25, MeioY);
           LineTo(W, MeioY);
+        end;
       end;
 
       Pen.Width := 1;
@@ -3175,7 +3289,10 @@ begin
         for X := Max(0, DeslocamentoX + 1) to Min(W, DeslocamentoX + 24) do
           LineTo(X, MeioY - Random(38) + 19);
         if DeslocamentoX + 25 <= Min(W, DeslocamentoX + 105) then
+        begin
+          LineTo(DeslocamentoX + 25, MeioY);
           LineTo(Min(W, DeslocamentoX + 105), MeioY);
+        end;
       end;
 
       Brush.Color := clWhite;
@@ -3765,8 +3882,6 @@ begin
     // Header band
     Brush.Color := ColCardHdr;
     FillRect(1, 1, W - 1, 28);
-    if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(P.Canvas, Classes.Rect(4, 2, W - 4, 27), 0.35);
     Brush.Color := Accent;
     FillRect(1, 1, 4, 28);
 
@@ -3917,8 +4032,6 @@ begin
     Brush.Color := RGBToColor(10, 11, 13);
     Pen.Color := ColBorder;
     Rectangle(R);
-    if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(pnlDocViewer.Canvas, R, 0.85);
 
     // Corner viewfinder reticles
     Pen.Color := ColCrimson;
@@ -4347,10 +4460,10 @@ var
   ImgW, ImgH, DispW, DispH, DrawW, DrawH, Pad: Integer;
   Scale: Double;
   TileCol, BdrCol, GhostCol, GhostFill: TColor;
-  Txt, SzTag: string;
+  Txt, SzTag, FundoKey: string;
   TS: TTextStyle;
   FreeOk: Boolean;
-  Canv: TCanvas;
+  Canv, BgCanv: TCanvas;
 begin
   if pbMaleta = nil then Exit;
   CalcularGeometriaMaleta;
@@ -4395,113 +4508,142 @@ begin
   if (CobaiaPlayer <> nil) and (ItemSegurado = nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
     ItemHover := CobaiaPlayer.ObterItemNaPosicao(FMaletaHoverCol, FMaletaHoverRow);
 
+  // Camada estatica da maleta (moldura, celulas, coordenadas, marca d'agua) cacheada em FBufMaletaFundo
+  FundoKey := Format('%dx%d|%dx%d|%d|%d|%d|%d|%d|%d',
+    [W, H, GridCols, GridRows, FMaletaOriginX, FMaletaOriginY, FMaletaCellSize,
+     ColorToRGB(ColDarkBg), ColorToRGB(ColBorderHi), ColorToRGB(ColCrimsonBright)]);
+  if Assigned(FBufMaletaFundo) and
+     ((FMaletaFundoKey <> FundoKey) or (FBufMaletaFundo.Width <> W) or (FBufMaletaFundo.Height <> H)) then
+  begin
+    if (FBufMaletaFundo.Width <> W) or (FBufMaletaFundo.Height <> H) then
+      FBufMaletaFundo.SetSize(W, H);
+    BgCanv := FBufMaletaFundo.Canvas;
+    with BgCanv do
+    begin
+      Brush.Style := bsSolid;
+      Brush.Color := ColDarkBg;
+      FillRect(0, 0, W, H);
+
+      // Subtle workbench crosshairs
+      Pen.Color := RGBToColor(24, 25, 30);
+      MoveTo(16, 16); LineTo(42, 16); MoveTo(16, 16); LineTo(16, 42);
+      MoveTo(W - 42, 16); LineTo(W - 16, 16); MoveTo(W - 16, 16); LineTo(W - 16, 42);
+      MoveTo(16, H - 16); LineTo(42, H - 16); MoveTo(16, H - 42); LineTo(16, H - 16);
+      MoveTo(W - 42, H - 16); LineTo(W - 16, H - 16); MoveTo(W - 16, H - 42); LineTo(W - 16, H - 16);
+
+      // Outer attaché case shell
+      Brush.Color := RGBToColor(26, 27, 32);
+      Pen.Color := ColBorderHi;
+      Rectangle(FMaletaCaseRect);
+
+      // Case highlight & shadow bevel
+      Pen.Color := RGBToColor(58, 60, 68);
+      MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 2);
+      LineTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Top + 1);
+      LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
+      Pen.Color := RGBToColor(8, 9, 11);
+      MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 1);
+      LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Bottom - 1);
+      LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
+
+      // Metallic corner guards
+      Brush.Color := RGBToColor(38, 40, 46);
+      Pen.Color := ColBorderHi;
+      Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Top, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Top + 14);
+      Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Top, FMaletaCaseRect.Right, FMaletaCaseRect.Top + 14);
+      Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Bottom);
+      Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Right, FMaletaCaseRect.Bottom);
+
+      // Top suitcase clasp latches
+      Brush.Color := ColCrimsonDark;
+      Pen.Color := ColCrimsonBright;
+      Rectangle(FMaletaCaseRect.Left + 62, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Left + 106, FMaletaCaseRect.Top + 7);
+      Rectangle(FMaletaCaseRect.Right - 106, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Right - 62, FMaletaCaseRect.Top + 7);
+
+      // Case header stencil
+      Brush.Style := bsClear;
+      Font.Name := FonteNome(fpDisplay);
+      Font.Height := -10;
+      Font.Style := [fsBold];
+      Font.Color := ColCrimsonText;
+      TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA DE CAMPO // EFÚGIO');
+
+      // Column letters A..L
+      Font.Height := -9;
+      Font.Color := ColTxtDim;
+      for C := 0 to GridCols - 1 do
+        TextOut(FMaletaOriginX + C * FMaletaCellSize + FMaletaCellSize div 2 - 3, FMaletaOriginY - 13, Chr(Ord('A') + C));
+
+      // Row numbers 1..GridRows
+      for R := 0 to GridRows - 1 do
+      begin
+        Txt := IntToStr(R + 1);
+        TextOut(FMaletaOriginX - 15 - (Ord(R >= 9) * 3), FMaletaOriginY + R * FMaletaCellSize + FMaletaCellSize div 2 - 6, Txt);
+      end;
+      Brush.Style := bsSolid;
+
+      // Inner recessed foam tray
+      TrayRect := Classes.Rect(FMaletaOriginX - 2, FMaletaOriginY - 2,
+        FMaletaOriginX + FMaletaCellSize * GridCols + 2, FMaletaOriginY + FMaletaCellSize * GridRows + 2);
+      Brush.Color := RGBToColor(9, 10, 12);
+      Pen.Color := RGBToColor(54, 56, 64);
+      Rectangle(TrayRect);
+
+      // Draw all slots
+      for R := 0 to GridRows - 1 do
+        for C := 0 to GridCols - 1 do
+        begin
+          CellX := FMaletaOriginX + C * FMaletaCellSize;
+          CellY := FMaletaOriginY + R * FMaletaCellSize;
+          CellRect := Classes.Rect(CellX + 1, CellY + 1, CellX + FMaletaCellSize - 1, CellY + FMaletaCellSize - 1);
+
+          Brush.Color := RGBToColor(15, 16, 20);
+          Pen.Color := RGBToColor(27, 28, 34);
+          Rectangle(CellRect);
+
+          // Micro crosshair inside each slot pocket
+          Pen.Color := RGBToColor(30, 32, 38);
+          MoveTo(CellX + FMaletaCellSize div 2 - 3, CellY + FMaletaCellSize div 2);
+          LineTo(CellX + FMaletaCellSize div 2 + 4, CellY + FMaletaCellSize div 2);
+          MoveTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 - 3);
+          LineTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 + 4);
+        end;
+
+      // Efúgio watermark in tray background (pre-scaled once into static buffer)
+      if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
+      begin
+        MarcaSize := Round(Min(TrayRect.Right - TrayRect.Left, TrayRect.Bottom - TrayRect.Top) * 0.72);
+        if MarcaSize > 24 then
+        begin
+          MarcaX := TrayRect.Left + ((TrayRect.Right - TrayRect.Left) - MarcaSize) div 2;
+          MarcaY := TrayRect.Top + ((TrayRect.Bottom - TrayRect.Top) - MarcaSize) div 2;
+          StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
+        end;
+      end;
+    end;
+    FMaletaFundoKey := FundoKey;
+  end;
+
   with Canv do
   begin
-    Brush.Style := bsSolid;
-    Brush.Color := ColDarkBg;
-    FillRect(0, 0, W, H);
-    if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(Canv, Classes.Rect(0, 0, W, H), 1.0);
+    if Assigned(FBufMaletaFundo) then
+      Draw(0, 0, FBufMaletaFundo)
+    else
+    begin
+      Brush.Style := bsSolid;
+      Brush.Color := ColDarkBg;
+      FillRect(0, 0, W, H);
+    end;
 
-    // Subtle workbench crosshairs
-    Pen.Color := RGBToColor(24, 25, 30);
-    MoveTo(16, 16); LineTo(42, 16); MoveTo(16, 16); LineTo(16, 42);
-    MoveTo(W - 42, 16); LineTo(W - 16, 16); MoveTo(W - 16, 16); LineTo(W - 16, 42);
-    MoveTo(16, H - 16); LineTo(42, H - 16); MoveTo(16, H - 42); LineTo(16, H - 16);
-    MoveTo(W - 42, H - 16); LineTo(W - 16, H - 16); MoveTo(W - 16, H - 42); LineTo(W - 16, H - 16);
-
-    // Outer attaché case shell
-    Brush.Color := RGBToColor(26, 27, 32);
-    Pen.Color := ColBorderHi;
-    Rectangle(FMaletaCaseRect);
-
-    // Case highlight & shadow bevel
-    Pen.Color := RGBToColor(58, 60, 68);
-    MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 2);
-    LineTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Top + 1);
-    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
-    Pen.Color := RGBToColor(8, 9, 11);
-    MoveTo(FMaletaCaseRect.Left + 1, FMaletaCaseRect.Bottom - 1);
-    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Bottom - 1);
-    LineTo(FMaletaCaseRect.Right - 1, FMaletaCaseRect.Top + 1);
-
-    // Metallic corner guards
-    Brush.Color := RGBToColor(38, 40, 46);
-    Pen.Color := ColBorderHi;
-    Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Top, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Top + 14);
-    Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Top, FMaletaCaseRect.Right, FMaletaCaseRect.Top + 14);
-    Rectangle(FMaletaCaseRect.Left, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Left + 14, FMaletaCaseRect.Bottom);
-    Rectangle(FMaletaCaseRect.Right - 14, FMaletaCaseRect.Bottom - 14, FMaletaCaseRect.Right, FMaletaCaseRect.Bottom);
-
-    // Top suitcase clasp latches
-    Brush.Color := ColCrimsonDark;
-    Pen.Color := ColCrimsonBright;
-    Rectangle(FMaletaCaseRect.Left + 62, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Left + 106, FMaletaCaseRect.Top + 7);
-    Rectangle(FMaletaCaseRect.Right - 106, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Right - 62, FMaletaCaseRect.Top + 7);
-
-    // Case header stencil & Rublos/slot counter
+    // Dynamic Rublos/slot counter
     Brush.Style := bsClear;
-    Font.Name := FonteNome(fpDisplay);
+    Font.Name := FonteNome(fpDado);
     Font.Height := -10;
     Font.Style := [fsBold];
-    Font.Color := ColCrimsonText;
-    TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA DE CAMPO // EFÚGIO');
     Txt := Format('₽ %d   •   %d / %d SLOTS', [RublosVal, UsedSlots, GridCols * GridRows]);
     Font.Color := ColTxtMuted;
     TextOut(FMaletaOriginX + FMaletaCellSize * GridCols - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
-
-    // Column letters A..L
-    Font.Height := -9;
-    Font.Color := ColTxtDim;
-    for C := 0 to GridCols - 1 do
-      TextOut(FMaletaOriginX + C * FMaletaCellSize + FMaletaCellSize div 2 - 3, FMaletaOriginY - 13, Chr(Ord('A') + C));
-
-    // Row numbers 1..GridRows
-    for R := 0 to GridRows - 1 do
-    begin
-      Txt := IntToStr(R + 1);
-      TextOut(FMaletaOriginX - 15 - (Ord(R >= 9) * 3), FMaletaOriginY + R * FMaletaCellSize + FMaletaCellSize div 2 - 6, Txt);
-    end;
     Brush.Style := bsSolid;
-
-    // Inner recessed foam tray
-    TrayRect := Classes.Rect(FMaletaOriginX - 2, FMaletaOriginY - 2,
-      FMaletaOriginX + FMaletaCellSize * GridCols + 2, FMaletaOriginY + FMaletaCellSize * GridRows + 2);
-    Brush.Color := RGBToColor(9, 10, 12);
-    Pen.Color := RGBToColor(54, 56, 64);
-    Rectangle(TrayRect);
-
-    // Draw all slots
-    for R := 0 to GridRows - 1 do
-      for C := 0 to GridCols - 1 do
-      begin
-        CellX := FMaletaOriginX + C * FMaletaCellSize;
-        CellY := FMaletaOriginY + R * FMaletaCellSize;
-        CellRect := Classes.Rect(CellX + 1, CellY + 1, CellX + FMaletaCellSize - 1, CellY + FMaletaCellSize - 1);
-
-        Brush.Color := RGBToColor(15, 16, 20);
-        Pen.Color := RGBToColor(27, 28, 34);
-        Rectangle(CellRect);
-
-        // Micro crosshair inside each slot pocket
-        Pen.Color := RGBToColor(30, 32, 38);
-        MoveTo(CellX + FMaletaCellSize div 2 - 3, CellY + FMaletaCellSize div 2);
-        LineTo(CellX + FMaletaCellSize div 2 + 4, CellY + FMaletaCellSize div 2);
-        MoveTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 - 3);
-        LineTo(CellX + FMaletaCellSize div 2, CellY + FMaletaCellSize div 2 + 4);
-      end;
-
-    // Efúgio watermark in tray background
-    if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
-    begin
-      MarcaSize := Round(Min(TrayRect.Right - TrayRect.Left, TrayRect.Bottom - TrayRect.Top) * 0.72);
-      if MarcaSize > 24 then
-      begin
-        MarcaX := TrayRect.Left + ((TrayRect.Right - TrayRect.Left) - MarcaSize) div 2;
-        MarcaY := TrayRect.Top + ((TrayRect.Bottom - TrayRect.Top) - MarcaSize) div 2;
-        StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
-      end;
-    end;
 
     // Draw stored items as merged RE4 equipment blocks
     if CobaiaPlayer <> nil then
@@ -4848,7 +4990,7 @@ begin
       pbMaleta.Hint := Dica;
   end;
 
-  if ChangedSlot or (ItemSegurado <> nil) then
+  if ChangedSlot then
     pbMaleta.Invalidate;
 end;
 
