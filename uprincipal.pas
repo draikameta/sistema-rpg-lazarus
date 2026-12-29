@@ -480,6 +480,7 @@ type
     FBufMaleta: TBitmap;
     FBufMaletaFundo: TBitmap;
     FMaletaFundoKey: string;
+    FCacheRealceItens: TStringList;
     FBtnSalvarBaseDev: TSpeedButton;
     FPainelArmadura: TPanelArmaduraOVS;
     FBtnAbrirArmaduras: TSpeedButton;
@@ -536,6 +537,10 @@ type
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
+    function ObterSpriteRealceMaleta(const CaminhoRelativo: string;
+      DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
+      out PaddingUsado: Integer): TPortableNetworkGraphic;
+    procedure LimparCacheRealceItens;
     procedure ExecutarBenchmarkMaleta;
 
   public
@@ -1402,15 +1407,69 @@ begin
   AtualizarHistoricoUI;
 end;
 
+procedure TForm1.LimparCacheRealceItens;
+var
+  i: Integer;
+begin
+  if FCacheRealceItens = nil then Exit;
+  for i := 0 to FCacheRealceItens.Count - 1 do
+    if FCacheRealceItens.Objects[i] <> nil then
+      TPortableNetworkGraphic(FCacheRealceItens.Objects[i]).Free;
+  FCacheRealceItens.Clear;
+end;
+
 procedure TForm1.LimparCacheImagens;
 var
   i: Integer;
 begin
+  LimparCacheRealceItens;
   if CacheImagensItens = nil then Exit;
   for i := 0 to CacheImagensItens.Count - 1 do
     if CacheImagensItens.Objects[i] <> nil then
       TPicture(CacheImagensItens.Objects[i]).Free;
   CacheImagensItens.Clear;
+end;
+
+function TForm1.ObterSpriteRealceMaleta(const CaminhoRelativo: string;
+  DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
+  out PaddingUsado: Integer): TPortableNetworkGraphic;
+var
+  Chave: string;
+  Idx: Integer;
+  Pic: TPicture;
+  Gerou: Boolean;
+begin
+  Result := nil;
+  PaddingUsado := 0;
+  if (Trim(CaminhoRelativo) = '') or (DrawW <= 0) or (DrawH <= 0) then Exit;
+
+  if FCacheRealceItens = nil then
+  begin
+    FCacheRealceItens := TStringList.Create;
+    FCacheRealceItens.Sorted := True;
+    FCacheRealceItens.Duplicates := dupIgnore;
+  end;
+
+  Chave := Format('%s|%dx%d|%d|%d', [CaminhoRelativo, DrawW, DrawH, ColorToRGB(CorRealce), Espessura]);
+  Idx := FCacheRealceItens.IndexOf(Chave);
+  if Idx >= 0 then
+  begin
+    Result := TPortableNetworkGraphic(FCacheRealceItens.Objects[Idx]);
+    if Result <> nil then
+      PaddingUsado := Max(0, (Result.Width - DrawW) div 2);
+    Exit;
+  end;
+
+  Pic := ObterImagemCache(CaminhoRelativo);
+  if (Pic = nil) or (Pic.Width <= 0) or (Pic.Height <= 0) then Exit;
+
+  // Evita acumulo excessivo em redimensionamentos sucessivos
+  if FCacheRealceItens.Count >= 96 then
+    LimparCacheRealceItens;
+
+  Result := GerarSpriteComRealceSilhueta(Pic, DrawW, DrawH, CorRealce, Espessura, Gerou, PaddingUsado);
+  if Result <> nil then
+    FCacheRealceItens.AddObject(Chave, Result);
 end;
 
 function TForm1.ObterImagemCache(const CaminhoRelativo: string): TPicture;
@@ -2603,6 +2662,7 @@ begin
   if Assigned(FBufMaletaFundo) then FBufMaletaFundo.Free;
   LimparCacheImagens;
   CacheImagensItens.Free;
+  if Assigned(FCacheRealceItens) then FCacheRealceItens.Free;
   if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
   if Assigned(FPicEmblemaIcone) then FPicEmblemaIcone.Free;
   if Assigned(FPicEmblemaDark) then FPicEmblemaDark.Free;
@@ -4521,7 +4581,8 @@ var
   TrayRect, CellRect, ItemRect, DestRect, BadgeRect, GhostRect, ClipR: TRect;
   Item, ItemHover: TItem;
   Pic: TPicture;
-  ImgW, ImgH, DispW, DispH, DrawW, DrawH, Pad: Integer;
+  RealcePng: TPortableNetworkGraphic;
+  ImgW, ImgH, DispW, DispH, DrawW, DrawH, Pad, EspUsada, PadRealce: Integer;
   Scale: Double;
   TileCol, BdrCol, GhostCol, GhostFill: TColor;
   Txt, SzTag, FundoKey: string;
@@ -4745,9 +4806,9 @@ begin
           FMaletaOriginX + (Item.SlotX + Item.Largura) * FMaletaCellSize - 2,
           FMaletaOriginY + (Item.SlotY + Item.Altura) * FMaletaCellSize - 2);
 
-        TileCol := MixColor(RGBToColor(26, 28, 34), ColorToRGB(Item.Cor), 0.36);
+        TileCol := MixColor(RGBToColor(18, 20, 24), ColorToRGB(Item.Cor), 0.14);
         if Item = ItemHover then
-          TileCol := MixColor(TileCol, ColTxtPrimary, 0.08);
+          TileCol := MixColor(TileCol, ColTxtPrimary, 0.07);
 
         if Item = ItemSelecionado then
           BdrCol := ColAmber
@@ -4763,8 +4824,8 @@ begin
         Rectangle(ItemRect);
 
         // Top sheen stripe
-        Brush.Color := MixColor(TileCol, clWhite, 0.12);
-        FillRect(Classes.Rect(ItemRect.Left + 2, ItemRect.Top + 2, ItemRect.Right - 2, ItemRect.Top + 5));
+        Brush.Color := MixColor(TileCol, clWhite, 0.08);
+        FillRect(Classes.Rect(ItemRect.Left + 2, ItemRect.Top + 2, ItemRect.Right - 2, ItemRect.Top + 4));
 
         if Item = ItemSelecionado then
         begin
@@ -4774,11 +4835,14 @@ begin
           Brush.Style := bsSolid;
         end;
 
-        // PNG Sprite or Vector Silhouette
+        // PNG Sprite com realce de silhueta alfa cacheado (somente na maleta)
         Pic := ObterImagemCache(Item.ImagemArquivo);
         if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
         begin
-          Pad := 6;
+          EspUsada := RealceSilhuetaEspessura;
+          if Item = ItemSelecionado then
+            EspUsada := Min(TOK_REALCE_SILHUETA_ESP_MAX, EspUsada + 1);
+          Pad := 5 + EspUsada;
           DispW := (ItemRect.Right - ItemRect.Left) - Pad * 2;
           DispH := (ItemRect.Bottom - ItemRect.Top) - Pad * 2;
           if (DispW > 0) and (DispH > 0) then
@@ -4788,13 +4852,18 @@ begin
             Scale := DispW / ImgW;
             if (DispH / ImgH) < Scale then
               Scale := DispH / ImgH;
-            DrawW := Round(ImgW * Scale);
-            DrawH := Round(ImgH * Scale);
+            DrawW := Max(1, Round(ImgW * Scale));
+            DrawH := Max(1, Round(ImgH * Scale));
             DestRect.Left := ItemRect.Left + ((ItemRect.Right - ItemRect.Left) - DrawW) div 2;
             DestRect.Top := ItemRect.Top + ((ItemRect.Bottom - ItemRect.Top) - DrawH) div 2;
             DestRect.Right := DestRect.Left + DrawW;
             DestRect.Bottom := DestRect.Top + DrawH;
-            StretchDraw(DestRect, Pic.Graphic);
+            RealcePng := ObterSpriteRealceMaleta(Item.ImagemArquivo, DrawW, DrawH,
+              RealceSilhuetaCor, EspUsada, PadRealce);
+            if RealcePng <> nil then
+              Draw(DestRect.Left - PadRealce, DestRect.Top - PadRealce, RealcePng)
+            else
+              StretchDraw(DestRect, Pic.Graphic);
           end;
         end
         else

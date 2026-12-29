@@ -3,7 +3,7 @@ program test_ucore;
 {$mode objfpc}{$H+}
 
 uses
-  Classes, SysUtils, Interfaces, Graphics, fpjson, jsonparser, jsonscanner,
+  Classes, SysUtils, Interfaces, Graphics, IntfGraphics, FPImage, GraphType, fpjson, jsonparser, jsonscanner,
   Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data, utokens_visual;
 
 var
@@ -1497,6 +1497,104 @@ begin
   AssertEqStr('Courier Prime', FonteNome(fpDado), 'Dado embarcada');
 end;
 
+procedure TestRealceSilhuetaMaleta;
+var
+  PicAlpha, PicOpaco: TPicture;
+  Intf: TLazIntfImage;
+  Desc: TRawImageDescription;
+  PngA, PngO, ResA, ResO: TPortableNetworkGraphic;
+  x, y, Pad: Integer;
+  Gerou: Boolean;
+  C: TFPColor;
+begin
+  // 1. Configuracao de cor e espessura em lugar unico (com clamping 1..8)
+  ResetarConfigRealceSilhueta;
+  AssertTrue(RealceSilhuetaCor = TokSangue, 'Cor padrao do realce e TokSangue');
+  AssertEqInt(TOK_REALCE_SILHUETA_ESP_PADRAO, RealceSilhuetaEspessura, 'Espessura padrao do realce = 2');
+  DefinirConfigRealceSilhueta(RGBToColor(200, 30, 40), 12);
+  AssertEqInt(TOK_REALCE_SILHUETA_ESP_MAX, RealceSilhuetaEspessura, 'Espessura clamp maximo = 8');
+  DefinirConfigRealceSilhueta(RGBToColor(200, 30, 40), 0);
+  AssertEqInt(TOK_REALCE_SILHUETA_ESP_MIN, RealceSilhuetaEspessura, 'Espessura clamp minimo = 1');
+  ResetarConfigRealceSilhueta;
+
+  // 2. PNG 32x32 com quadrado opaco central 12x12 e fundo transparente -> deve gerar realce
+  PicAlpha := TPicture.Create;
+  PicOpaco := TPicture.Create;
+  try
+    Desc.Init_BPP32_B8G8R8A8_BIO_TTB(32, 32);
+    Intf := TLazIntfImage.Create(32, 32);
+    try
+      Intf.DataDescription := Desc;
+      for y := 0 to 31 do
+        for x := 0 to 31 do
+        begin
+          if (x >= 10) and (x <= 21) and (y >= 10) and (y <= 21) then
+          begin
+            C.Red := $8000; C.Green := $8000; C.Blue := $8000; C.Alpha := $FFFF;
+          end
+          else
+          begin
+            C.Red := 0; C.Green := 0; C.Blue := 0; C.Alpha := 0;
+          end;
+          Intf.Colors[x, y] := C;
+        end;
+      PngA := TPortableNetworkGraphic.Create;
+      try
+        PngA.LoadFromIntfImage(Intf);
+        PicAlpha.Assign(PngA);
+      finally
+        PngA.Free;
+      end;
+    finally
+      Intf.Free;
+    end;
+
+    ResA := GerarSpriteComRealceSilhueta(PicAlpha, 32, 32, TokSangue, 2, Gerou, Pad);
+    try
+      AssertTrue(ResA <> nil, 'Sprite com alfa gera PNG');
+      AssertTrue(Gerou, 'Sprite com alfa gera realce');
+      AssertEqInt(2, Pad, 'Padding do realce = 2px');
+      AssertEqInt(36, ResA.Width, 'Largura com padding = 32 + 4');
+      AssertEqInt(36, ResA.Height, 'Altura com padding = 32 + 4');
+    finally
+      ResA.Free;
+    end;
+
+    // 3. PNG 32x32 totalmente opaco (sem alfa util) -> sem realce, sem quebrar
+    Intf := TLazIntfImage.Create(32, 32);
+    try
+      Intf.DataDescription := Desc;
+      C.Red := $7000; C.Green := $7000; C.Blue := $7000; C.Alpha := $FFFF;
+      for y := 0 to 31 do
+        for x := 0 to 31 do
+          Intf.Colors[x, y] := C;
+      PngO := TPortableNetworkGraphic.Create;
+      try
+        PngO.LoadFromIntfImage(Intf);
+        PicOpaco.Assign(PngO);
+      finally
+        PngO.Free;
+      end;
+    finally
+      Intf.Free;
+    end;
+
+    ResO := GerarSpriteComRealceSilhueta(PicOpaco, 32, 32, TokSangue, 2, Gerou, Pad);
+    try
+      AssertTrue(ResO <> nil, 'Sprite opaco ainda retorna PNG escalado valido');
+      AssertTrue(not Gerou, 'Sprite opaco NAO gera realce');
+      AssertEqInt(0, Pad, 'Sprite opaco tem padding 0');
+      AssertEqInt(32, ResO.Width, 'Largura opaca preservada = 32');
+      AssertEqInt(32, ResO.Height, 'Altura opaca preservada = 32');
+    finally
+      ResO.Free;
+    end;
+  finally
+    PicAlpha.Free;
+    PicOpaco.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1516,6 +1614,7 @@ begin
   TestDurabilidadeArmas;
   TestCloudResumoArmaduraEArmas;
   TestTokensVisuaisEFontes;
+  TestRealceSilhuetaMaleta;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

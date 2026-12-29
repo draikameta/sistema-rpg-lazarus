@@ -98,9 +98,32 @@ function InicializarTemaInputsOS: Boolean;
 function TemaInputsOSAtivo: Boolean;
 procedure DesenharMolduraPoco(C: TCanvas; W, H: Integer; Focado: Boolean = False);
 
+// Realce de silhueta alfa dos itens na maleta/mochila (configuravel em um unico lugar)
+const
+  TOK_REALCE_SILHUETA_ESP_PADRAO = 2;
+  TOK_REALCE_SILHUETA_ESP_MIN    = 1;
+  TOK_REALCE_SILHUETA_ESP_MAX    = 8;
+
+function RealceSilhuetaCor: TColor; inline;
+function RealceSilhuetaEspessura: Integer; inline;
+procedure DefinirConfigRealceSilhueta(Cor: TColor; Espessura: Integer);
+procedure ResetarConfigRealceSilhueta;
+
+// Gera um PNG 32bpp pre-escalado para DrawWxDrawH com contorno de silhueta dilatado atras do item.
+// Se o PNG nao tiver canal alfa util (fundo opaco), GerouRealce=False e retorna o sprite escalado puro.
+function GerarSpriteComRealceSilhueta(
+  Origem: TPicture;
+  DrawW, DrawH: Integer;
+  CorRealce: TColor;
+  Espessura: Integer;
+  out GerouRealce: Boolean;
+  out PaddingUsado: Integer
+): TPortableNetworkGraphic;
+
 implementation
 
 uses
+  IntfGraphics, FPImage, GraphType,
   {$IFDEF UNIX}
   dynlibs
   {$ENDIF}
@@ -142,6 +165,10 @@ var
   GPalCrimsonBright: TColor = $00221CBA;
   GPalCrimsonDark: TColor = $000E0B3A;
   GPalCrimsonText: TColor = $004642C6;
+
+  // Configuracao do realce de silhueta alfa na maleta (um unico lugar)
+  GRealceCor: TColor = $001A149C; // Sangue Arterial #9C141A
+  GRealceEspessura: Integer = TOK_REALCE_SILHUETA_ESP_PADRAO;
 
   // Estado das fontes embarcadas
   GFontesFallbackForcado: Boolean = False;
@@ -617,8 +644,273 @@ begin
   end;
 end;
 
+function RealceSilhuetaCor: TColor; inline;
+begin
+  Result := GRealceCor;
+end;
+
+function RealceSilhuetaEspessura: Integer; inline;
+begin
+  Result := GRealceEspessura;
+end;
+
+procedure DefinirConfigRealceSilhueta(Cor: TColor; Espessura: Integer);
+begin
+  GRealceCor := Cor;
+  GRealceEspessura := EnsureRange(Espessura, TOK_REALCE_SILHUETA_ESP_MIN, TOK_REALCE_SILHUETA_ESP_MAX);
+end;
+
+procedure ResetarConfigRealceSilhueta;
+begin
+  GRealceCor := TokSangue;
+  GRealceEspessura := TOK_REALCE_SILHUETA_ESP_PADRAO;
+end;
+
+function GerarSpriteComRealceSilhueta(
+  Origem: TPicture;
+  DrawW, DrawH: Integer;
+  CorRealce: TColor;
+  Espessura: Integer;
+  out GerouRealce: Boolean;
+  out PaddingUsado: Integer
+): TPortableNetworkGraphic;
+type
+  TOffsetPt = record
+    DX, DY, D2: Integer;
+  end;
+var
+  SrcIntf, OutIntf: TLazIntfImage;
+  RawDesc: TRawImageDescription;
+  SrcW, SrcH, OutW, OutH, Esp, Esp2: Integer;
+  x, y, sx0, sy0, sx1, sy1, ox, oy, nx, ny, k, NumOff, MinD2: Integer;
+  fx, fy, tx, ty, w00, w10, w01, w11: Double;
+  c00, c10, c01, c11, Sc, BgC, OutC: TFPColor;
+  Scaled: array of TFPColor;
+  Mask: array of Byte;
+  Offsets: array of TOffsetPt;
+  TranspCount: Integer;
+  TemAlfaUtil: Boolean;
+  CR, CG, CB: Byte;
+  HaloR, HaloG, HaloB, HaloA: Word;
+  Sa, Ha, InvSa, OutA: Double;
+begin
+  Result := nil;
+  GerouRealce := False;
+  PaddingUsado := 0;
+
+  if (Origem = nil) or (Origem.Graphic = nil) or Origem.Graphic.Empty or
+     (DrawW <= 0) or (DrawH <= 0) then
+    Exit;
+
+  if not (Origem.Graphic is TRasterImage) then
+    Exit;
+
+  SrcIntf := TRasterImage(Origem.Graphic).CreateIntfImage;
+  try
+    SrcW := SrcIntf.Width;
+    SrcH := SrcIntf.Height;
+    if (SrcW <= 0) or (SrcH <= 0) then Exit;
+
+    // 1. Downscale bilinear para DrawW x DrawH preservando canal alfa
+    SetLength(Scaled, DrawW * DrawH);
+    TranspCount := 0;
+    for y := 0 to DrawH - 1 do
+    begin
+      if DrawH > 1 then
+        fy := (y + 0.5) * (SrcH / DrawH) - 0.5
+      else
+        fy := 0.0;
+      if fy < 0 then fy := 0;
+      if fy > SrcH - 1 then fy := SrcH - 1;
+      sy0 := Trunc(fy);
+      sy1 := Min(SrcH - 1, sy0 + 1);
+      ty := fy - sy0;
+
+      for x := 0 to DrawW - 1 do
+      begin
+        if DrawW > 1 then
+          fx := (x + 0.5) * (SrcW / DrawW) - 0.5
+        else
+          fx := 0.0;
+        if fx < 0 then fx := 0;
+        if fx > SrcW - 1 then fx := SrcW - 1;
+        sx0 := Trunc(fx);
+        sx1 := Min(SrcW - 1, sx0 + 1);
+        tx := fx - sx0;
+
+        c00 := SrcIntf.Colors[sx0, sy0];
+        c10 := SrcIntf.Colors[sx1, sy0];
+        c01 := SrcIntf.Colors[sx0, sy1];
+        c11 := SrcIntf.Colors[sx1, sy1];
+
+        w00 := (1.0 - tx) * (1.0 - ty);
+        w10 := tx * (1.0 - ty);
+        w01 := (1.0 - tx) * ty;
+        w11 := tx * ty;
+
+        Sc.Red   := EnsureRange(Round(c00.Red * w00 + c10.Red * w10 + c01.Red * w01 + c11.Red * w11), 0, 65535);
+        Sc.Green := EnsureRange(Round(c00.Green * w00 + c10.Green * w10 + c01.Green * w01 + c11.Green * w11), 0, 65535);
+        Sc.Blue  := EnsureRange(Round(c00.Blue * w00 + c10.Blue * w10 + c01.Blue * w01 + c11.Blue * w11), 0, 65535);
+        Sc.Alpha := EnsureRange(Round(c00.Alpha * w00 + c10.Alpha * w10 + c01.Alpha * w01 + c11.Alpha * w11), 0, 65535);
+
+        Scaled[y * DrawW + x] := Sc;
+        if Sc.Alpha < $2000 then
+          Inc(TranspCount);
+      end;
+    end;
+
+    // 2. Checa se o PNG possui canal alfa util (>= 2% de pixels transparentes)
+    TemAlfaUtil := (Espessura > 0) and ((TranspCount * 50) >= (DrawW * DrawH));
+
+    if not TemAlfaUtil then
+    begin
+      Esp := 0;
+      OutW := DrawW;
+      OutH := DrawH;
+    end
+    else
+    begin
+      Esp := EnsureRange(Espessura, TOK_REALCE_SILHUETA_ESP_MIN, TOK_REALCE_SILHUETA_ESP_MAX);
+      OutW := DrawW + 2 * Esp;
+      OutH := DrawH + 2 * Esp;
+    end;
+
+    RawDesc.Init_BPP32_B8G8R8A8_BIO_TTB(OutW, OutH);
+    OutIntf := TLazIntfImage.Create(OutW, OutH);
+    try
+      OutIntf.DataDescription := RawDesc;
+
+      if not TemAlfaUtil then
+      begin
+        for y := 0 to DrawH - 1 do
+          for x := 0 to DrawW - 1 do
+            OutIntf.Colors[x, y] := Scaled[y * DrawW + x];
+        GerouRealce := False;
+        PaddingUsado := 0;
+      end
+      else
+      begin
+        // 3. Mascara binaria da silhueta alfa
+        SetLength(Mask, DrawW * DrawH);
+        for k := 0 to DrawW * DrawH - 1 do
+          if Scaled[k].Alpha >= $3000 then
+            Mask[k] := 1
+          else
+            Mask[k] := 0;
+
+        // 4. Tabela de offsets circulares para dilatacao suave em raio Esp
+        Esp2 := Esp * Esp;
+        SetLength(Offsets, (2 * Esp + 1) * (2 * Esp + 1));
+        NumOff := 0;
+        for ny := -Esp to Esp do
+          for nx := -Esp to Esp do
+            if (nx * nx + ny * ny) <= Esp2 then
+            begin
+              Offsets[NumOff].DX := nx;
+              Offsets[NumOff].DY := ny;
+              Offsets[NumOff].D2 := nx * nx + ny * ny;
+              Inc(NumOff);
+            end;
+
+        RedGreenBlue(ColorToRGB(CorRealce), CR, CG, CB);
+        HaloR := Word(CR) * 257;
+        HaloG := Word(CG) * 257;
+        HaloB := Word(CB) * 257;
+
+        // 5. Compõe realce dilatado atras + sprite escalado na frente
+        for oy := 0 to OutH - 1 do
+        begin
+          y := oy - Esp;
+          for ox := 0 to OutW - 1 do
+          begin
+            x := ox - Esp;
+            if (x >= 0) and (x < DrawW) and (y >= 0) and (y < DrawH) then
+              Sc := Scaled[y * DrawW + x]
+            else
+            begin
+              Sc.Red := 0; Sc.Green := 0; Sc.Blue := 0; Sc.Alpha := 0;
+            end;
+
+            // Pixel totalmente opaco do item: nao precisa consultar dilatacao
+            if Sc.Alpha >= $F000 then
+            begin
+              OutIntf.Colors[ox, oy] := Sc;
+              Continue;
+            end;
+
+            MinD2 := Esp2 + 1;
+            for k := 0 to NumOff - 1 do
+            begin
+              nx := x + Offsets[k].DX;
+              ny := y + Offsets[k].DY;
+              if (nx >= 0) and (nx < DrawW) and (ny >= 0) and (ny < DrawH) then
+                if Mask[ny * DrawW + nx] = 1 then
+                begin
+                  if Offsets[k].D2 < MinD2 then
+                  begin
+                    MinD2 := Offsets[k].D2;
+                    if MinD2 <= 1 then Break;
+                  end;
+                end;
+            end;
+
+            if MinD2 <= Esp2 then
+            begin
+              if (Esp >= 2) and (MinD2 = Esp2) then
+                HaloA := $C800 // borda externa suavizada (~78%)
+              else
+                HaloA := $FFFF;
+
+              BgC.Red := HaloR;
+              BgC.Green := HaloG;
+              BgC.Blue := HaloB;
+              BgC.Alpha := HaloA;
+
+              if Sc.Alpha = 0 then
+                OutIntf.Colors[ox, oy] := BgC
+              else
+              begin
+                // Alpha-over: Sc (item) sobre BgC (realce)
+                Sa := Sc.Alpha / 65535.0;
+                Ha := BgC.Alpha / 65535.0;
+                InvSa := 1.0 - Sa;
+                OutA := Sa + Ha * InvSa;
+                if OutA > 0.0001 then
+                begin
+                  OutC.Red   := EnsureRange(Round((Sc.Red * Sa + BgC.Red * Ha * InvSa) / OutA), 0, 65535);
+                  OutC.Green := EnsureRange(Round((Sc.Green * Sa + BgC.Green * Ha * InvSa) / OutA), 0, 65535);
+                  OutC.Blue  := EnsureRange(Round((Sc.Blue * Sa + BgC.Blue * Ha * InvSa) / OutA), 0, 65535);
+                  OutC.Alpha := EnsureRange(Round(OutA * 65535.0), 0, 65535);
+                end
+                else
+                begin
+                  OutC.Red := 0; OutC.Green := 0; OutC.Blue := 0; OutC.Alpha := 0;
+                end;
+                OutIntf.Colors[ox, oy] := OutC;
+              end;
+            end
+            else
+              OutIntf.Colors[ox, oy] := Sc;
+          end;
+        end;
+
+        GerouRealce := True;
+        PaddingUsado := Esp;
+      end;
+
+      Result := TPortableNetworkGraphic.Create;
+      Result.LoadFromIntfImage(OutIntf);
+    finally
+      OutIntf.Free;
+    end;
+  finally
+    SrcIntf.Free;
+  end;
+end;
+
 initialization
   ResetarPaletaVisual;
+  ResetarConfigRealceSilhueta;
 
 finalization
   FinalizarFontesVisuais;
