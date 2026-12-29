@@ -138,6 +138,13 @@ type
     function TextoSanidadeParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean): string;
     function TextoArmaduraParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean): string;
     function TextoNomeParaUI(Papel: TPapelUsuario): string;
+    function ObterMelhoresPericiasResumo(MaxItens: Integer = 3): string;
+    function HabilidadeNomeEhSecreto(const H: THabilidadeTemplate): Boolean;
+    procedure FormatarHabilidadesParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean;
+      const CaminhoSelecionado: string; Destino: TStrings;
+      out TemDetalheCensurado, TemNomeSecreto: Boolean);
+    procedure FormatarPericiasParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean;
+      Destino: TStrings; out PericiasCensuradas: Boolean);
 
     procedure AplicarEmCobaia(Destino: TCobaia; const NomeJogador, NomePersonalizado,
       Caminho, Fobia: string);
@@ -437,6 +444,167 @@ begin
 
   if (Papel = puMestre) and (Trim(NomeSecretoMestre) <> '') then
     Result := Result + ' [Mestre: ' + NomeSecretoMestre + ']';
+end;
+
+function TPersonagemTemplate.ObterMelhoresPericiasResumo(MaxItens: Integer): string;
+var
+  IdxList: array of Integer;
+  i, j, Tmp, N, Limite: Integer;
+  Nm, Cat: string;
+
+  function EhResumoCategoria(const ANome, ACat: string): Boolean;
+  begin
+    Result := SameText(Trim(ANome), Trim(ACat)) or
+              SameText(Trim(ANome), 'Cognição') or
+              SameText(Trim(ANome), 'Físico') or
+              SameText(Trim(ANome), 'Diligência') or
+              SameText(Trim(ANome), 'Interpessoal') or
+              SameText(Trim(ANome), 'Batalha') or
+              SameText(Trim(ANome), 'Geral');
+  end;
+begin
+  Result := '';
+  if MaxItens <= 0 then Exit;
+
+  N := 0;
+  SetLength(IdxList, Length(Pericias));
+  for i := 0 to High(Pericias) do
+  begin
+    Nm := Trim(Pericias[i].Nome);
+    Cat := Trim(Pericias[i].Categoria);
+    if (Nm <> '') and (not EhResumoCategoria(Nm, Cat)) then
+    begin
+      IdxList[N] := i;
+      Inc(N);
+    end;
+  end;
+  SetLength(IdxList, N);
+
+  // Ordenacao estavel por ValorBase decrescente
+  for i := 1 to N - 1 do
+  begin
+    Tmp := IdxList[i];
+    j := i - 1;
+    while (j >= 0) and (Pericias[IdxList[j]].ValorBase < Pericias[Tmp].ValorBase) do
+    begin
+      IdxList[j + 1] := IdxList[j];
+      Dec(j);
+    end;
+    IdxList[j + 1] := Tmp;
+  end;
+
+  Limite := MaxItens;
+  if Limite > N then Limite := N;
+  for i := 0 to Limite - 1 do
+  begin
+    if i > 0 then Result := Result + ', ';
+    Result := Result + Format('%s (%d)', [Pericias[IdxList[i]].Nome, Pericias[IdxList[i]].ValorBase]);
+  end;
+end;
+
+function TPersonagemTemplate.HabilidadeNomeEhSecreto(const H: THabilidadeTemplate): Boolean;
+var
+  Nm: string;
+begin
+  Nm := Trim(H.Nome);
+  Result := H.EhSpoilerMestre or (Nm = '') or (Nm = '???');
+end;
+
+procedure TPersonagemTemplate.FormatarHabilidadesParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean;
+  const CaminhoSelecionado: string; Destino: TStrings;
+  out TemDetalheCensurado, TemNomeSecreto: Boolean);
+var
+  i: Integer;
+  PodeVerDetalhes, PodeVerSpoiler: Boolean;
+  VarCam: TCaminhoVariante;
+  TemCam: Boolean;
+
+  procedure EmitirHabilidade(const H: THabilidadeTemplate; const Prefixo: string);
+  var
+    LnLim: string;
+  begin
+    if HabilidadeNomeEhSecreto(H) and (not PodeVerSpoiler) then
+    begin
+      // Habilidade secreta sem nome revelado -> tarja integral "???" (nenhum nome/detalhe vaza)
+      Destino.Add('■ ??? — [ CENSURADO ]');
+      TemNomeSecreto := True;
+      Exit;
+    end;
+
+    if PodeVerDetalhes then
+    begin
+      LnLim := Prefixo + H.Nome + ': ' + H.Descricao;
+      if H.Custo <> '' then
+        LnLim := LnLim + ' [Custo: ' + H.Custo + ']';
+      if H.Limite <> '' then
+        LnLim := LnLim + ' [Limite: ' + H.Limite + ']';
+      if H.EhSpoilerMestre and PodeVerSpoiler then
+        LnLim := LnLim + ' [OCULTO]';
+      Destino.Add('• ' + LnLim);
+    end
+    else
+    begin
+      // Apresentacao da cobaia: nome visivel, detalhe/custo/efeito censurado sem vazar texto real
+      Destino.Add('• ' + Prefixo + H.Nome + ' — [ detalhe CENSURADO ]');
+      TemDetalheCensurado := True;
+    end;
+  end;
+begin
+  TemDetalheCensurado := False;
+  TemNomeSecreto := False;
+  if Destino = nil then Exit;
+
+  PodeVerDetalhes := PodeVerDadoOculto(Papel, ConfirmadoParaJogador);
+  PodeVerSpoiler := PodeVerSpoilerMestre(Papel);
+
+  TemCam := False;
+  if ExigeEscolhaCaminho and (Trim(CaminhoSelecionado) <> '') then
+    TemCam := BuscarCaminho(CaminhoSelecionado, VarCam);
+
+  for i := 0 to High(Habilidades) do
+    EmitirHabilidade(Habilidades[i], '');
+
+  if TemCam then
+    for i := 0 to High(VarCam.Habilidades) do
+      EmitirHabilidade(VarCam.Habilidades[i], '[' + VarCam.Nome + '] ');
+end;
+
+procedure TPersonagemTemplate.FormatarPericiasParaUI(Papel: TPapelUsuario; ConfirmadoParaJogador: Boolean;
+  Destino: TStrings; out PericiasCensuradas: Boolean);
+var
+  i: Integer;
+  Resumo: string;
+begin
+  PericiasCensuradas := False;
+  if Destino = nil then Exit;
+
+  if PodeVerDadoOculto(Papel, ConfirmadoParaJogador) then
+  begin
+    // Mestre ou ficha ja assumida pelo jogador: lista completa da ficha
+    for i := 0 to High(Pericias) do
+    begin
+      if Pericias[i].EhEspecial then
+        Destino.Add(Format('★ %s (%s): %d [%s]', [Pericias[i].Nome, Pericias[i].Categoria,
+          Pericias[i].ValorBase, TipoPericiaParaTexto(Pericias[i].Tipo)]))
+      else if Pericias[i].ValorBase >= 55 then
+        Destino.Add(Format('• %s (%s): %d [%s]', [Pericias[i].Nome, Pericias[i].Categoria,
+          Pericias[i].ValorBase, TipoPericiaParaTexto(Pericias[i].Tipo)]));
+    end;
+  end
+  else if PericiasOcultasNoCatalogo then
+  begin
+    PericiasCensuradas := True;
+    Destino.Add('■ [ ??? ] — CENSURADO (valores ocultos no catálogo público).');
+  end
+  else
+  begin
+    // Apresentacao da cobaia: somente as melhores pericias, nunca a lista completa
+    Resumo := ObterMelhoresPericiasResumo(3);
+    if Resumo <> '' then
+      Destino.Add('Melhores: ' + Resumo)
+    else
+      Destino.Add('—');
+  end;
 end;
 
 procedure TPersonagemTemplate.AplicarEmCobaia(Destino: TCobaia; const NomeJogador, NomePersonalizado,

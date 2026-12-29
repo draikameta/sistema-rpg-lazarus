@@ -114,6 +114,28 @@ procedure DesenharTarjaCensura(
   ComBarrasRedacao: Boolean = False
 );
 
+// Material Folha (exclusivo de Documentos/Dossie — derivado de Osso/Chapa/Chumbo/Sangue)
+function TokFolhaFundo: TColor; inline;
+function TokFolhaHdr: TColor; inline;
+function TokFolhaBorda: TColor; inline;
+function TokFolhaTexto: TColor; inline;
+function TokFolhaTextoMut: TColor; inline;
+function TokFolhaSelecao: TColor; inline;
+
+// Visor Osso (exclusivo do Monitor de Cobaias na visao do Mestre)
+function TokVisorOssoFundo: TColor; inline;
+function TokVisorOssoCard: TColor; inline;
+function TokVisorOssoHdr: TColor; inline;
+function TokVisorOssoBorda: TColor; inline;
+function TokVisorOssoTexto: TColor; inline;
+function TokVisorOssoTextoMut: TColor; inline;
+function TokVisorOssoVitalOk: TColor; inline;
+
+// Estado somente leitura (campos travados na visao do jogador)
+function TokReadOnlyFundo: TColor; inline;
+function TokReadOnlyBorda: TColor; inline;
+function TokReadOnlyTexto: TColor; inline;
+
 // Realce de silhueta alfa dos itens na maleta/mochila (configuravel em um unico lugar)
 const
   TOK_REALCE_SILHUETA_ESP_PADRAO = 2;
@@ -546,17 +568,17 @@ const
     '  base[PRELIGHT]    = "#121417"' + LineEnding +
     '  base[ACTIVE]      = "#3A1013"' + LineEnding +
     '  base[SELECTED]    = "#5A1114"' + LineEnding +
-    '  base[INSENSITIVE] = "#0C0D0F"' + LineEnding +
+    '  base[INSENSITIVE] = "#111316"' + LineEnding +
     '  fg[NORMAL]      = "#D6D0C2"' + LineEnding +
     '  fg[PRELIGHT]    = "#EAE4D8"' + LineEnding +
     '  fg[ACTIVE]      = "#D6D0C2"' + LineEnding +
     '  fg[SELECTED]    = "#EAE4D8"' + LineEnding +
-    '  fg[INSENSITIVE] = "#4E525A"' + LineEnding +
+    '  fg[INSENSITIVE] = "#5A5F68"' + LineEnding +
     '  text[NORMAL]      = "#D6D0C2"' + LineEnding +
     '  text[PRELIGHT]    = "#EAE4D8"' + LineEnding +
     '  text[ACTIVE]      = "#D6D0C2"' + LineEnding +
     '  text[SELECTED]    = "#EAE4D8"' + LineEnding +
-    '  text[INSENSITIVE] = "#C4BEB2"' + LineEnding +
+    '  text[INSENSITIVE] = "#BDB7AA"' + LineEnding +
     '}' + LineEnding +
     'style "ovs_poco_input" = "ovs_poco_base" {' + LineEnding +
     '  xthickness = 1' + LineEnding +
@@ -567,6 +589,20 @@ const
     '  base[NORMAL] = "#0C0D0F"' + LineEnding +
     '  fg[NORMAL]   = "#D6D0C2"' + LineEnding +
     '  fg[PRELIGHT] = "#F0EAE0"' + LineEnding +
+    '}' + LineEnding +
+    'style "ovs_folha_memo" = "ovs_poco_base" {' + LineEnding +
+    '  bg[NORMAL]        = "#D6D0C2"' + LineEnding +
+    '  bg[INSENSITIVE]   = "#CCC6B8"' + LineEnding +
+    '  base[NORMAL]      = "#D6D0C2"' + LineEnding +
+    '  base[PRELIGHT]    = "#D6D0C2"' + LineEnding +
+    '  base[ACTIVE]      = "#BFAEA8"' + LineEnding +
+    '  base[SELECTED]    = "#9C141A"' + LineEnding +
+    '  base[INSENSITIVE] = "#CCC6B8"' + LineEnding +
+    '  fg[NORMAL]        = "#16181B"' + LineEnding +
+    '  text[NORMAL]      = "#16181B"' + LineEnding +
+    '  text[ACTIVE]      = "#16181B"' + LineEnding +
+    '  text[SELECTED]    = "#D6D0C2"' + LineEnding +
+    '  text[INSENSITIVE] = "#3A3D42"' + LineEnding +
     '}' + LineEnding +
     'style "ovs_poco_scroll" = "ovs_poco_base" {' + LineEnding +
     '  GtkRange::trough-border = 0' + LineEnding +
@@ -594,6 +630,9 @@ const
     'widget_class "*<GtkComboBox>*<GtkToggleButton>*" style "ovs_poco_input"' + LineEnding +
     'widget_class "*<GtkComboBox>*<GtkCellView>*" style "ovs_poco_input"' + LineEnding +
     'class "GtkTextView" style "ovs_poco_input"' + LineEnding +
+    'widget "*mmAnotacoes*" style "ovs_folha_memo"' + LineEnding +
+    'widget "*mmDiario*" style "ovs_folha_memo"' + LineEnding +
+    'widget "*FMmDossier*" style "ovs_folha_memo"' + LineEnding +
     'class "GtkTreeView" style "ovs_poco_input"' + LineEnding +
     'class "GtkScrolledWindow" style "ovs_poco_base"' + LineEnding +
     'class "GtkScrollbar" style "ovs_poco_scroll"' + LineEnding +
@@ -993,6 +1032,25 @@ function TokTarjaBarra: TColor; inline; begin Result := RGBToColor(16, 17, 21); 
 function TokTarjaBorda: TColor; inline; begin Result := RGBToColor(42, 44, 50); end;
 function TokTarjaTexto: TColor; inline; begin Result := RGBToColor(152, 148, 140); end;
 function TokTarjaAcento: TColor; inline; begin Result := TokSangue; end;
+
+function TokFolhaFundo: TColor; inline; begin Result := TokOsso; end;
+function TokFolhaHdr: TColor; inline; begin Result := MixColorVis(TokOsso, TokChumbo, 0.16); end;
+function TokFolhaBorda: TColor; inline; begin Result := MixColorVis(TokChumbo, TokPoco, 0.35); end;
+function TokFolhaTexto: TColor; inline; begin Result := TokChapa; end;
+function TokFolhaTextoMut: TColor; inline; begin Result := MixColorVis(TokChapa, TokChumbo, 0.45); end;
+function TokFolhaSelecao: TColor; inline; begin Result := MixColorVis(TokOsso, TokSangue, 0.16); end;
+
+function TokVisorOssoFundo: TColor; inline; begin Result := TokOsso; end;
+function TokVisorOssoCard: TColor; inline; begin Result := RGBToColor($E2, $DD, $D1); end;
+function TokVisorOssoHdr: TColor; inline; begin Result := MixColorVis(TokOsso, TokChumbo, 0.20); end;
+function TokVisorOssoBorda: TColor; inline; begin Result := MixColorVis(TokChumbo, TokPoco, 0.40); end;
+function TokVisorOssoTexto: TColor; inline; begin Result := TokChapa; end;
+function TokVisorOssoTextoMut: TColor; inline; begin Result := MixColorVis(TokChapa, TokChumbo, 0.42); end;
+function TokVisorOssoVitalOk: TColor; inline; begin Result := RGBToColor(24, 122, 54); end;
+
+function TokReadOnlyFundo: TColor; inline; begin Result := MixColorVis(TokPoco, TokChapa, 0.35); end;
+function TokReadOnlyBorda: TColor; inline; begin Result := MixColorVis(TokBorder, TokPoco, 0.35); end;
+function TokReadOnlyTexto: TColor; inline; begin Result := MixColorVis(TokOsso, TokChumbo, 0.22); end;
 
 procedure DesenharTarjaCensura(
   ACanvas: TCanvas;

@@ -1648,6 +1648,85 @@ begin
   end;
 end;
 
+procedure TestApresentacaoCobaiaEFatia6;
+var
+  Ger: TGerenciadorCatalogoMesa;
+  Rob, Tal, Wil: TPersonagemTemplate;
+  SL: TStringList;
+  TemDet, TemSec, PerCens: Boolean;
+  Txt: string;
+begin
+  Ger := TGerenciadorCatalogoMesa.Create;
+  SL := TStringList.Create;
+  try
+    PopularCatalogoEfugio(Ger);
+
+    // 1. Robert Nanini: melhores pericias + nomes das habilidades sem vazar descricao
+    Rob := Ger.BuscarTemplate('robert-nanini');
+    AssertTrue(Rob <> nil, 'Template robert-nanini encontrado');
+    SL.Clear;
+    Rob.FormatarPericiasParaUI(puJogador, False, SL, PerCens);
+    AssertEqInt(1, SL.Count, 'Apresentacao exibe apenas 1 linha resumo de melhores pericias');
+    AssertTrue(not PerCens, 'Robert Nanini nao tem pericias censuradas');
+    AssertTrue(Pos('Avaliação (80)', SL.Text) > 0, 'Melhores pericias inclui Avaliacao (80)');
+    AssertTrue(Pos('Curiosidades (75)', SL.Text) > 0, 'Melhores pericias inclui Curiosidades (75)');
+    AssertTrue(Pos('Medicina', SL.Text) = 0, 'Apresentacao nao expoe pericias baixas da ficha');
+
+    SL.Clear;
+    Rob.FormatarHabilidadesParaUI(puJogador, False, '', SL, TemDet, TemSec);
+    Txt := SL.Text;
+    AssertTrue(TemDet, 'Apresentacao marca detalhes de habilidades como censurados');
+    AssertTrue(Pos('Colecionador', Txt) > 0, 'Nome Colecionador visivel na apresentacao');
+    AssertTrue(Pos('Teia de Sangue', Txt) > 0, 'Nome Teia de Sangue visivel na apresentacao');
+    AssertTrue(Pos('Manipulação', Txt) > 0, 'Nome Manipulacao visivel na apresentacao');
+    AssertTrue(Pos('Conhecimento Oculto', Txt) > 0, 'Nome Conhecimento Oculto visivel na apresentacao');
+    AssertTrue(Pos('relíquias', Txt) = 0, 'Descricao de Colecionador NAO vaza antes de descobrir');
+    AssertTrue(Pos('trilhas', Txt) = 0, 'Descricao de Teia de Sangue NAO vaza antes de descobrir');
+
+    // Apos confirmar (ou no Mestre), lista completa e detalhes aparecem
+    SL.Clear;
+    Rob.FormatarPericiasParaUI(puJogador, True, SL, PerCens);
+    AssertTrue(SL.Count > 3, 'Ficha assumida exibe lista completa de pericias');
+    SL.Clear;
+    Rob.FormatarHabilidadesParaUI(puMestre, False, '', SL, TemDet, TemSec);
+    AssertTrue(not TemDet, 'Mestre ve habilidades sem censura');
+    AssertTrue(Pos('relíquias', SL.Text) > 0, 'Mestre ve descricao completa de Colecionador');
+
+    // 2. Talar: nomes proprios visiveis + habilidade secreta ???
+    Tal := Ger.BuscarTemplate('talar');
+    AssertTrue(Tal <> nil, 'Template talar encontrado');
+    SL.Clear;
+    Tal.FormatarHabilidadesParaUI(puJogador, False, '', SL, TemDet, TemSec);
+    Txt := SL.Text;
+    AssertTrue(TemDet and TemSec, 'Talar tem habilidades proprias (detalhe censurado) e secreta (???)');
+    AssertTrue(Pos('Força Hereditária', Txt) > 0, 'Talar mostra nome Forca Hereditaria na apresentacao');
+    AssertTrue(Pos('Acumula até 5 pontos', Txt) = 0, 'Descricao de Forca Hereditaria NAO vaza na apresentacao');
+    AssertTrue(Pos('■ ??? — [ CENSURADO ]', Txt) > 0, 'Habilidade secreta de Talar vira ??? integral');
+
+    // 3. Wilhem Brew: pericias ocultas e habilidades secretas sem vazar nenhum nome
+    Wil := Ger.BuscarTemplate('wilhem-brew');
+    AssertTrue(Wil <> nil, 'Template wilhem-brew encontrado');
+    SL.Clear;
+    Wil.FormatarPericiasParaUI(puJogador, False, SL, PerCens);
+    AssertTrue(PerCens, 'Wilhem mantem pericias censuradas no catalogo');
+    SL.Clear;
+    Wil.FormatarHabilidadesParaUI(puJogador, False, '', SL, TemDet, TemSec);
+    Txt := SL.Text;
+    AssertTrue((not TemDet) and TemSec, 'Wilhem so tem habilidades secretas no catalogo publico');
+    AssertTrue(Pos('Driver', Txt) = 0, 'Nome secreto Driver NAO vaza para jogador');
+    AssertTrue(Pos('Dado Viciado', Txt) = 0, 'Nome secreto Dado Viciado NAO vaza para jogador');
+
+    // 4. Tokens de Folha e Visor Osso derivados de Osso/Chapa
+    AssertEqInt(ColorToRGB(TokOsso), ColorToRGB(TokFolhaFundo), 'TokFolhaFundo usa token Osso');
+    AssertEqInt(ColorToRGB(TokOsso), ColorToRGB(TokVisorOssoFundo), 'TokVisorOssoFundo usa token Osso');
+    AssertEqInt(ColorToRGB(TokChapa), ColorToRGB(TokFolhaTexto), 'TokFolhaTexto usa token Chapa');
+    AssertEqInt(ColorToRGB(TokChapa), ColorToRGB(TokVisorOssoTexto), 'TokVisorOssoTexto usa token Chapa');
+  finally
+    SL.Free;
+    Ger.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1669,6 +1748,7 @@ begin
   TestTokensVisuaisEFontes;
   TestRealceSilhuetaMaleta;
   TestTarjaCensuraESlotsBloqueados;
+  TestApresentacaoCobaiaEFatia6;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then
