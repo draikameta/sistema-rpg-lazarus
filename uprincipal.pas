@@ -2274,34 +2274,30 @@ begin
   // Painel compacto de controle manual de durabilidade (visível SOMENTE no Modo Dev)
   FPnlDurabDev := TPanel.Create(gbDetalhesItem);
   FPnlDurabDev.Parent := gbDetalhesItem;
+  FPnlDurabDev.Caption := '';
   FPnlDurabDev.BevelOuter := bvNone;
   FPnlDurabDev.Color := RGBToColor(24, 21, 18);
   FPnlDurabDev.ParentBackground := False;
   FPnlDurabDev.ParentColor := False;
-  FPnlDurabDev.Height := 58;
+  FPnlDurabDev.Height := 64;
   FPnlDurabDev.Width := Max(220, gbDetalhesItem.ClientWidth - 28);
   FPnlDurabDev.Left := 14;
-  FPnlDurabDev.Top := btnUsarItem.Top - 66;
+  FPnlDurabDev.Top := btnUsarItem.Top - 72;
   FPnlDurabDev.Anchors := [akLeft, akRight, akBottom];
   FPnlDurabDev.Visible := False;
   FPnlDurabDev.OnPaint := @CardPanelPaint;
 
+  // O título é desenhado pela faixa de cabeçalho de CardPanelPaint (sem label sobreposto)
   FLbDurabDevTit := TLabel.Create(FPnlDurabDev);
   FLbDurabDevTit.Parent := FPnlDurabDev;
-  FLbDurabDevTit.Left := 8;
-  FLbDurabDevTit.Top := 4;
-  FLbDurabDevTit.Caption := '[DEV] DURABILIDADE (At/Mx):';
-  FLbDurabDevTit.Font.Name := FonteNome(fpTexto);
-  FLbDurabDevTit.Font.Height := -10;
-  FLbDurabDevTit.Font.Style := [fsBold];
-  FLbDurabDevTit.Font.Color := ColAmber;
+  FLbDurabDevTit.Visible := False;
 
   FSeItemDurAtual := TSpinEdit.Create(FPnlDurabDev);
   FSeItemDurAtual.Parent := FPnlDurabDev;
   FSeItemDurAtual.MinValue := 0;
   FSeItemDurAtual.MaxValue := 99;
   FSeItemDurAtual.Left := 8;
-  FSeItemDurAtual.Top := 24;
+  FSeItemDurAtual.Top := 33;
   FSeItemDurAtual.Width := 54;
   FSeItemDurAtual.Color := ColWell;
   FSeItemDurAtual.Font.Color := ColTxtPrimary;
@@ -2312,7 +2308,7 @@ begin
   FSeItemDurMax.MinValue := 0;
   FSeItemDurMax.MaxValue := 99;
   FSeItemDurMax.Left := 68;
-  FSeItemDurMax.Top := 24;
+  FSeItemDurMax.Top := 33;
   FSeItemDurMax.Width := 54;
   FSeItemDurMax.Color := ColWell;
   FSeItemDurMax.Font.Color := ColTxtPrimary;
@@ -2322,9 +2318,9 @@ begin
   FBtnDesgastarDev.Parent := FPnlDurabDev;
   FBtnDesgastarDev.Tag := 2;
   FBtnDesgastarDev.Left := 130;
-  FBtnDesgastarDev.Top := 24;
+  FBtnDesgastarDev.Top := 33;
   FBtnDesgastarDev.Width := 112;
-  FBtnDesgastarDev.Height := 26;
+  FBtnDesgastarDev.Height := 25;
   FBtnDesgastarDev.Caption := '-1 (d100=100)';
   FBtnDesgastarDev.Cursor := crHandPoint;
   FBtnDesgastarDev.Flat := True;
@@ -2338,9 +2334,9 @@ begin
   FBtnRevelarDurDev.Parent := FPnlDurabDev;
   FBtnRevelarDurDev.Tag := 1;
   FBtnRevelarDurDev.Left := 248;
-  FBtnRevelarDurDev.Top := 24;
+  FBtnRevelarDurDev.Top := 33;
   FBtnRevelarDurDev.Width := Max(80, FPnlDurabDev.ClientWidth - 256);
-  FBtnRevelarDurDev.Height := 26;
+  FBtnRevelarDurDev.Height := 25;
   FBtnRevelarDurDev.Anchors := [akTop, akLeft, akRight];
   FBtnRevelarDurDev.Caption := 'Oculta';
   FBtnRevelarDurDev.Cursor := crHandPoint;
@@ -2397,7 +2393,12 @@ begin
     else if Arg = '--demo-mestre' then
       DemoMestre := True
     else if Arg = '--demo-armadura' then
-      DemoArmadura := True;
+      DemoArmadura := True
+    else if Arg = '--demo-dev' then
+    begin
+      FModoDevAtivo := True;
+      AtualizarDetalhesItemUI;
+    end;
   end;
 
   if DemoMestre and Assigned(FPainelCloud) then
@@ -3300,25 +3301,11 @@ begin
       FillRect(DeslocamentoX - 2, MeioY - 2, DeslocamentoX + 2, MeioY + 2);
     end;
 
-    // HUD corner telemetry
+    // HUD corner telemetry (regiões disjuntas — nunca sobrepõe esquerda/direita)
     if (FPicEmblemaIcone <> nil) and (FPicEmblemaIcone.Graphic <> nil) and (not FPicEmblemaIcone.Graphic.Empty) then
       StretchDraw(Classes.Rect(8, 4, 22, 18), FPicEmblemaIcone.Graphic);
 
     Brush.Style := bsClear;
-    Font.Name := FonteNome(fpDado);
-    Font.Height := -10;
-    Font.Style := [fsBold];
-    if FModoDevAtivo then
-    begin
-      Font.Color := ColAmber;
-      TextOut(26, 5, 'VITAL // OVS [DEV]');
-    end
-    else
-    begin
-      Font.Color := ColTxtMuted;
-      TextOut(26, 5, 'VITAL // OVS');
-    end;
-
     if CobaiaPlayer <> nil then
     begin
       if EmObito then
@@ -3346,8 +3333,41 @@ begin
         StatusTxt := 'ESTÁVEL';
         Font.Color := ColGreen;
       end;
-      TelemetriaTxt := Format('%s  •  PV %d/%d', [StatusTxt, CobaiaPlayer.VidaAtual, CobaiaPlayer.VidaMax]);
-      TextOut(W - TextWidth(TelemetriaTxt) - 10, 6, TelemetriaTxt);
+
+      Font.Name := FonteNome(fpDado);
+      Font.Height := -10;
+      Font.Style := [fsBold];
+      TelemetriaTxt := Format('%s • PV %d/%d', [StatusTxt, CobaiaPlayer.VidaAtual, CobaiaPlayer.VidaMax]);
+      if TextWidth(TelemetriaTxt) > W - 110 then
+        TelemetriaTxt := Format('PV %d/%d', [CobaiaPlayer.VidaAtual, CobaiaPlayer.VidaMax]);
+      Distancia := W - TextWidth(TelemetriaTxt) - 8;
+      if Distancia < 96 then Distancia := 96;
+      TextOut(Distancia, 5, TelemetriaTxt);
+    end
+    else
+      Distancia := W - 8;
+
+    // Rótulo esquerdo em fonte Display (condensada) restrito à esquerda de Distancia
+    Font.Name := FonteNome(fpDisplay);
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    if FModoDevAtivo then
+    begin
+      Font.Color := ColAmber;
+      StatusTxt := 'VITAL // OVS [DEV]';
+      if 26 + TextWidth(StatusTxt) + 8 > Distancia then
+        StatusTxt := 'VITAL [DEV]';
+    end
+    else
+    begin
+      Font.Color := ColTxtMuted;
+      StatusTxt := 'VITAL // OVS';
+      if 26 + TextWidth(StatusTxt) + 8 > Distancia then
+        StatusTxt := 'VITAL';
+    end;
+    if Distancia > 34 then
+    begin
+      TextRect(Classes.Rect(26, 2, Distancia - 6, 20), 26, 4, StatusTxt);
     end;
 
     // Monitor frame border
@@ -3713,10 +3733,11 @@ end;
 procedure TForm1.CardPanelPaint(Sender: TObject);
 var
   P: TPanel;
-  W, H: Integer;
+  W, H, RightLimit: Integer;
   Titulo, RubTxt: string;
   Accent: TColor;
   BCON, BPER, BCOR, BFIS, BCRB: Integer;
+  TS: TTextStyle;
 begin
   if not (Sender is TPanel) then Exit;
   P := TPanel(Sender);
@@ -3744,6 +3765,11 @@ begin
   begin
     Titulo := 'EXAME DE EQUIPAMENTO';
     Accent := ColCrimson;
+  end
+  else if P = FPnlDurabDev then
+  begin
+    Titulo := '[DEV] DURABILIDADE (At/Mx)';
+    Accent := ColAmber;
   end
   else if P = gbAcoesMedicas then
   begin
@@ -3797,14 +3823,16 @@ begin
     Font.Name := FonteNome(fpDisplay);
     Font.Height := -11;
     Font.Style := [fsBold];
-    Font.Color := ColTxtPrimary;
-    TextOut(12, 7, Titulo);
 
+    RightLimit := W - 10;
     if (P = gbIdentidade) and (CobaiaPlayer <> nil) then
     begin
+      Font.Name := FonteNome(fpDado);
       RubTxt := Format('₽ %d', [CobaiaPlayer.Rublos]);
       Font.Color := ColAmber;
-      TextOut(W - TextWidth(RubTxt) - 10, 7, RubTxt);
+      RightLimit := W - TextWidth(RubTxt) - 10;
+      TextOut(RightLimit, 7, RubTxt);
+      Dec(RightLimit, 8);
     end
     else if (P = paArmadura) and (CobaiaPlayer <> nil) then
     begin
@@ -3813,9 +3841,26 @@ begin
       begin
         RubTxt := '+PEÇAS';
         Font.Color := ColGreen;
-        TextOut(W - TextWidth(RubTxt) - 10, 7, RubTxt);
+        RightLimit := W - TextWidth(RubTxt) - 10;
+        TextOut(RightLimit, 7, RubTxt);
+        Dec(RightLimit, 8);
       end;
     end;
+
+    Font.Name := FonteNome(fpDisplay);
+    Font.Height := -11;
+    Font.Style := [fsBold];
+    if P = FPnlDurabDev then
+      Font.Color := ColAmber
+    else
+      Font.Color := ColTxtPrimary;
+    TS := TextStyle;
+    TS.Alignment := taLeftJustify;
+    TS.Layout := tlCenter;
+    TS.SingleLine := True;
+    TS.EndEllipsis := True;
+    if RightLimit > 16 then
+      TextRect(Classes.Rect(12, 1, RightLimit, 28), 12, 1, Titulo, TS);
     Brush.Style := bsSolid;
   end;
 end;
@@ -4560,13 +4605,16 @@ begin
       Rectangle(FMaletaCaseRect.Left + 62, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Left + 106, FMaletaCaseRect.Top + 7);
       Rectangle(FMaletaCaseRect.Right - 106, FMaletaCaseRect.Top - 2, FMaletaCaseRect.Right - 62, FMaletaCaseRect.Top + 7);
 
-      // Case header stencil
+      // Case header stencil (compacto se a maleta for estreita)
       Brush.Style := bsClear;
       Font.Name := FonteNome(fpDisplay);
       Font.Height := -10;
       Font.Style := [fsBold];
       Font.Color := ColCrimsonText;
-      TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA DE CAMPO // EFÚGIO');
+      if FMaletaCellSize * GridCols < 310 then
+        TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA // EFÚGIO')
+      else
+        TextOut(FMaletaOriginX, FMaletaCaseRect.Top + 15, 'MALETA DE CAMPO // EFÚGIO');
 
       // Column letters A..L
       Font.Height := -9;
@@ -4640,7 +4688,10 @@ begin
     Font.Name := FonteNome(fpDado);
     Font.Height := -10;
     Font.Style := [fsBold];
-    Txt := Format('₽ %d   •   %d / %d SLOTS', [RublosVal, UsedSlots, GridCols * GridRows]);
+    if FMaletaCellSize * GridCols < 310 then
+      Txt := Format('₽%d • %d/%d', [RublosVal, UsedSlots, GridCols * GridRows])
+    else
+      Txt := Format('₽ %d • %d/%d SLOTS', [RublosVal, UsedSlots, GridCols * GridRows]);
     Font.Color := ColTxtMuted;
     TextOut(FMaletaOriginX + FMaletaCellSize * GridCols - TextWidth(Txt), FMaletaCaseRect.Top + 15, Txt);
     Brush.Style := bsSolid;

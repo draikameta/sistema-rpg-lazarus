@@ -2555,7 +2555,7 @@ begin
     C.Brush.Style := bsSolid;
 
     // Row 2: PV Bar
-    TrackL := R.Left + 68;
+    TrackL := R.Left + 74;
     TrackR := R.Right - 8;
     TrackW := Max(24, TrackR - TrackL);
     PvTxt := Format('PV %d/%d', [F.VidaAtual, F.VidaMax]);
