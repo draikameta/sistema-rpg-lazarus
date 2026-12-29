@@ -1253,6 +1253,7 @@ begin
   CobaiaPlayer.Nome := edNome.Text;
   AtualizarTituloJanela;
   pbTopNav.Invalidate;
+  if pnlAnotacoes <> nil then pnlAnotacoes.Invalidate;
 end;
 
 procedure TForm1.edJogadorChange(Sender: TObject);
@@ -1806,7 +1807,7 @@ begin
 
   AplicarTemaControle(Self);
 
-  if Label1 <> nil then Label1.Font.Color := ColCrimsonText;
+  if Label1 <> nil then Label1.Font.Color := TokVitalCritico;
   if Label3 <> nil then Label3.Font.Color := ColSanBlue;
   if laCRB <> nil then laCRB.Font.Color := ColSanBlue;
   if laDano <> nil then laDano.Font.Color := ColCrimsonText;
@@ -2271,6 +2272,16 @@ begin
     paArmadura.OnClick := @paArmaduraClick;
   end;
 
+  // Remove o bloco "Protocolo Médico" da UI (btnTorniqueteClick mantido no código)
+  if gbAcoesMedicas <> nil then
+  begin
+    gbAcoesMedicas.Visible := False;
+    if btnTorniquete <> nil then
+      btnTorniquete.Visible := False;
+    if (gbDetalhesItem <> nil) and (gbDetalhesItem.Parent <> nil) then
+      gbDetalhesItem.Height := Max(240, gbDetalhesItem.Parent.ClientHeight - gbDetalhesItem.Top - 10);
+  end;
+
   // Painel compacto de controle manual de durabilidade (visível SOMENTE no Modo Dev)
   FPnlDurabDev := TPanel.Create(gbDetalhesItem);
   FPnlDurabDev.Parent := gbDetalhesItem;
@@ -2398,6 +2409,14 @@ begin
     begin
       FModoDevAtivo := True;
       AtualizarDetalhesItemUI;
+    end
+    else if Arg = '--demo-critico' then
+    begin
+      if CobaiaPlayer <> nil then
+      begin
+        CobaiaPlayer.VidaAtual := 1;
+        SincronizarUIComCobaia;
+      end;
     end;
   end;
 
@@ -3221,12 +3240,10 @@ begin
 
   with Canv do
   begin
-    // Fundo e grade
+    // Fundo e grade (leitura clinica pura — nunca tingido pela cor do personagem)
     Brush.Style := bsSolid;
     Brush.Color := RGBToColor(7, 8, 10);
     FillRect(0, 0, W, H);
-    if Assigned(FAtmosfera) then
-      FAtmosfera.Desenhar(Canv, Classes.Rect(0, 0, W, H), 0.55);
 
     Pen.Color := RGBToColor(20, 22, 26);
     Pen.Width := 1;
@@ -3246,14 +3263,14 @@ begin
     if CobaiaPlayer <> nil then
     begin
       MeioY := H div 2 + 6;
-      Pen.Width := 4; // Glow fosco em Sangue Arterial (ou Chumbo escuro em obito)
+      Pen.Width := 4; // Glow clinico fixo (verde normal, vermelho critico, chumbo obito)
 
       if EmObito then
-        Pen.Color := RGBToColor(32, 34, 38)
+        Pen.Color := TokVitalMortoGlow
       else if Critico then
-        Pen.Color := TokSangue
+        Pen.Color := TokVitalCriticoGlow
       else
-        Pen.Color := TokCrimsonDark;
+        Pen.Color := TokVitalNormalGlow;
 
       if EmObito then
       begin
@@ -3276,9 +3293,11 @@ begin
 
       Pen.Width := 1;
       if EmObito then
-        Pen.Color := TokChumbo
+        Pen.Color := TokVitalMorto
+      else if Critico then
+        Pen.Color := TokVitalCritico
       else
-        Pen.Color := TokCrimsonBright;
+        Pen.Color := TokVitalNormal;
 
       MoveTo(Max(0, DeslocamentoX - 105), MeioY);
       if EmObito then
@@ -3313,27 +3332,27 @@ begin
       if EmObito then
       begin
         StatusTxt := 'ÓBITO';
-        Font.Color := ColCrimson;
+        Font.Color := TokVitalCritico;
       end
       else if Critico then
       begin
         StatusTxt := 'CRÍTICO';
-        Font.Color := ColCrimson;
+        Font.Color := TokVitalCritico;
       end
       else if CobaiaPlayer.TemCondicao(condEnlouquecido) or CobaiaPlayer.TemCondicao(condEnlouquecendo) then
       begin
         StatusTxt := 'COLAPSO PS';
-        Font.Color := ColSanBlue;
+        Font.Color := TokChumbo;
       end
       else if CobaiaPlayer.TemCondicao(condSangrando) then
       begin
         StatusTxt := 'HEMORRAGIA';
-        Font.Color := ColAmber;
+        Font.Color := TokAmber;
       end
       else
       begin
         StatusTxt := 'ESTÁVEL';
-        Font.Color := ColGreen;
+        Font.Color := TokVitalNormal;
       end;
 
       Font.Name := FonteNome(fpDado);
@@ -3428,8 +3447,8 @@ begin
     begin
       Atual := CobaiaPlayer.VidaAtual;
       MaxVal := Max(1, CobaiaPlayer.VidaMax);
-      CorFill := TokCrimsonBright;
-      CorDark := TokCrimsonDark;
+      CorFill := TokVitalCritico;
+      CorDark := TokVitalVidaDark;
     end
     else
     begin
@@ -3441,8 +3460,8 @@ begin
   end
   else
   begin
-    CorFill := TokCrimsonBright;
-    CorDark := TokCrimsonDark;
+    CorFill := TokVitalCritico;
+    CorDark := TokVitalVidaDark;
   end;
 
   Frac := EnsureRange(Atual / MaxVal, 0.0, 1.0);
@@ -3767,17 +3786,17 @@ begin
   end
   else if P = gbIdentidade then
   begin
-    Titulo := 'DOSSIÊ DA COBAIA';
+    Titulo := 'COBAIA';
     Accent := ColCrimson;
   end
   else if P = gbCombate then
   begin
-    Titulo := 'TRAUMA CLÍNICO — PV & PS';
+    Titulo := 'APLICAÇÃO DE DANOS';
     Accent := ColCrimsonBright;
   end
   else if P = gbDetalhesItem then
   begin
-    Titulo := 'EXAME DE EQUIPAMENTO';
+    Titulo := 'EQUIPAMENTOS';
     Accent := ColCrimson;
   end
   else if P = FPnlDurabDev then
@@ -3792,22 +3811,25 @@ begin
   end
   else if P = pnlDocsLista then
   begin
-    Titulo := 'ARQUIVOS DA INSTALAÇÃO';
+    Titulo := 'ARQUIVOS';
     Accent := ColBorderHi;
   end
   else if P = pnlAnotacoes then
   begin
-    Titulo := 'CADERNO DE CAMPO // MAR NEGRO';
+    if (CobaiaPlayer <> nil) and (Trim(CobaiaPlayer.Nome) <> '') then
+      Titulo := 'ANOTAÇÕES — ' + UTF8UpperCase(Trim(CobaiaPlayer.Nome))
+    else
+      Titulo := 'ANOTAÇÕES';
     Accent := ColCrimson;
   end
   else if P = gbCondicoes then
   begin
-    Titulo := 'QUADRO CLÍNICO & AFLIÇÕES';
+    Titulo := 'CONDIÇÕES E AFLIÇÕES';
     Accent := ColCrimsonBright;
   end
   else if P = gbHistorico then
   begin
-    Titulo := 'REGISTRO DO EXPERIMENTO';
+    Titulo := 'LOG DE AÇÕES';
     Accent := ColTxtMuted;
   end;
 
@@ -3841,7 +3863,8 @@ begin
     RightLimit := W - 10;
     if (P = gbIdentidade) and (CobaiaPlayer <> nil) then
     begin
-      Font.Name := FonteNome(fpDado);
+      // Usa fpTexto (Noto Sans / Segoe UI / DejaVu Sans) que possui o glifo U+20BD (₽)
+      Font.Name := FonteNome(fpTexto);
       RubTxt := Format('₽ %d', [CobaiaPlayer.Rublos]);
       Font.Color := ColAmber;
       RightLimit := W - TextWidth(RubTxt) - 10;
@@ -4105,7 +4128,7 @@ begin
       Font.Style := [fsBold];
       Font.Color := ColCrimsonText;
       TextRect(Classes.Rect(R.Left + 16, H div 2 - 40, R.Right - 16, H div 2 - 2), 0, 0,
-        'ARQUIVO CLASSIFICADO // MAR NEGRO', TS);
+        'EFÚGIO RPG', TS);
       Font.Height := -10;
       Font.Style := [];
       Font.Color := ColTxtDim;
@@ -4679,9 +4702,9 @@ begin
       FillRect(0, 0, W, H);
     end;
 
-    // Dynamic Rublos/slot counter
+    // Dynamic Rublos/slot counter (fpTexto garante o glifo U+20BD ₽ no Win32 e GTK2)
     Brush.Style := bsClear;
-    Font.Name := FonteNome(fpDado);
+    Font.Name := FonteNome(fpTexto);
     Font.Height := -10;
     Font.Style := [fsBold];
     if FMaletaCellSize * GridCols < 310 then

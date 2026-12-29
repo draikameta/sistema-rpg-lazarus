@@ -1467,11 +1467,17 @@ begin
   AssertTrue(TokSangue = RGBToColor($9C, $14, $1A), 'TokSangue hex #9C141A');
   AssertTrue(TokLatao = RGBToColor($8C, $75, $47), 'TokLatao hex #8C7547');
 
-  // Tingimento de tema deve preservar acento do tema e reset restaurar padrao
+  // Tingimento de tema deve preservar acento do tema e reset restaurar padrao,
+  // mas tokens clinicos do monitor vital NUNCA mudam com tema roxo do personagem
   Tema := ObterTemaPadraoEfugio;
-  Tema.CorAcento := RGBToColor(120, 40, 50);
+  Tema.CorAcento := RGBToColor(148, 52, 186);
+  Tema.CorAcentoVivo := RGBToColor(178, 72, 216);
+  Tema.CorAcentoEscuro := RGBToColor(54, 18, 72);
   AplicarPaletaTemaVisual(Tema);
-  AssertTrue(TokCrimson = RGBToColor(120, 40, 50), 'AplicarPaletaTemaVisual altera TokCrimson');
+  AssertTrue(TokCrimson = RGBToColor(148, 52, 186), 'AplicarPaletaTemaVisual altera TokCrimson');
+  AssertTrue(TokVitalNormal = RGBToColor(58, 178, 92), 'TokVitalNormal permanece verde hospitalar com tema roxo');
+  AssertTrue(TokVitalCritico = RGBToColor(186, 28, 34), 'TokVitalCritico permanece vermelho clinico com tema roxo');
+  AssertTrue(TokVitalVidaBar = RGBToColor(156, 20, 26), 'TokVitalVidaBar permanece Sangue Arterial com tema roxo');
   ResetarPaletaVisual;
   AssertTrue(TokCrimson = TokSangue, 'ResetarPaletaVisual restaura TokSangue');
 

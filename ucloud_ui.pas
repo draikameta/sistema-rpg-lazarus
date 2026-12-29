@@ -2651,6 +2651,7 @@ begin
     C.TextRect(Classes.Rect(R.Left + 9, R.Top + 68, R.Right - 88, R.Top + 86),
       R.Left + 9, R.Top + 68, CondTxt, TS);
 
+    C.Font.Name := FonteNome(fpTexto);
     C.Font.Style := [];
     C.Font.Color := ColTxtDimC;
     TS.Alignment := taRightJustify;

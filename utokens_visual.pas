@@ -58,6 +58,16 @@ function TokCrimsonDark: TColor; inline;
 function TokCrimsonText: TColor; inline;
 function TokLataoEscuro: TColor; inline;
 
+// Tokens clinicos fixos do monitor vital e barra de VIDA (NUNCA tingidos pela cor do personagem)
+function TokVitalNormal: TColor; inline;
+function TokVitalNormalGlow: TColor; inline;
+function TokVitalCritico: TColor; inline;
+function TokVitalCriticoGlow: TColor; inline;
+function TokVitalMorto: TColor; inline;
+function TokVitalMortoGlow: TColor; inline;
+function TokVitalVidaBar: TColor; inline;
+function TokVitalVidaDark: TColor; inline;
+
 // Cores de transicao (mantidas na Fatia 1 para compatibilidade;
 // serao substituidas pelo sistema sem semaforo na Fatia 3)
 function TokSanBlue: TColor; inline;
@@ -192,6 +202,15 @@ function TokCrimsonBright: TColor; inline; begin Result := GPalCrimsonBright; en
 function TokCrimsonDark: TColor; inline; begin Result := GPalCrimsonDark; end;
 function TokCrimsonText: TColor; inline; begin Result := GPalCrimsonText; end;
 function TokLataoEscuro: TColor; inline; begin Result := RGBToColor(68, 56, 34); end;
+
+function TokVitalNormal: TColor; inline; begin Result := RGBToColor(58, 178, 92); end;
+function TokVitalNormalGlow: TColor; inline; begin Result := RGBToColor(18, 62, 32); end;
+function TokVitalCritico: TColor; inline; begin Result := RGBToColor(186, 28, 34); end;
+function TokVitalCriticoGlow: TColor; inline; begin Result := RGBToColor(78, 14, 18); end;
+function TokVitalMorto: TColor; inline; begin Result := TokChumbo; end;
+function TokVitalMortoGlow: TColor; inline; begin Result := RGBToColor(32, 34, 38); end;
+function TokVitalVidaBar: TColor; inline; begin Result := RGBToColor(156, 20, 26); end;
+function TokVitalVidaDark: TColor; inline; begin Result := RGBToColor(64, 12, 16); end;
 
 function TokSanBlue: TColor; inline; begin Result := RGBToColor($8A, $8F, $98); end;
 function TokSanDark: TColor; inline; begin Result := RGBToColor($24, $27, $2C); end;

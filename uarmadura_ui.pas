@@ -246,8 +246,8 @@ begin
   FBtnVoltarMaleta.OnPaint := @BotaoPaint;
   FBtnVoltarMaleta.OnClick := @BtnVoltarMaletaClick;
 
-  FLbTituloTopo := CriarLabelFixo(FPnlTopo,
-    'SISTEMA DE ARMADURAS ANATÔMICAS // 6 ZONAS (OVS)', ColOsso, True, -11);
+  FLbTituloTopo := CriarLabelFixo(FPnlTopo, '', ColOsso, True, -11);
+  FLbTituloTopo.Visible := False;
 
   FLbLegendaTopo := CriarLabelFixo(FPnlTopo,
     'INTACTA 100%  •  DANIFICADA 50%  •  DESTRUÍDA 0%', ColTxtMut, True, -9);
@@ -881,12 +881,14 @@ begin
 
   if P.Tag = 1 then
   begin
-    Titulo := 'INSPEÇÃO DE ZONA // ' + UTF8UpperCase(ZonaArmaduraParaTexto(FZonaSel));
+    Titulo := UTF8UpperCase(Trim(ZonaArmaduraParaTexto(FZonaSel)));
+    if Titulo = '' then
+      Titulo := 'ZONA';
     Accent := ColCrim;
   end
   else
   begin
-    Titulo := 'PROTOCOLO DE ARMADURAS // OPÇÃO 2';
+    Titulo := 'REGRAS DE FUNCIONAMENTO';
     Accent := ColSanAzul;
   end;
 
@@ -1228,11 +1230,11 @@ begin
   TS.Alignment := taLeftJustify;
 
   C.Brush.Style := bsClear;
-  C.Font.Name := FonteNome(fpTexto);
-  C.Font.Height := -10;
+  C.Font.Name := FonteNome(fpDisplay);
+  C.Font.Height := -11;
   C.Font.Style := [fsBold];
   C.Font.Color := ColOsso;
-  C.TextOut(12, 7, 'ESQUEMA ANATÔMICO // 6 ZONAS DE PROTEÇÃO');
+  C.TextOut(12, 7, 'ESQUEMA ANATÔMICO');
   C.Brush.Style := bsSolid;
 
   BottomBarH := 82;
