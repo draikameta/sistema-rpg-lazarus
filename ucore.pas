@@ -2073,23 +2073,29 @@ type
 
   function TCobaia.EspacoLivre(Larg, Alt, X, Y: Integer; ItemIgnorado: TItem): Boolean;
   var
-    cx, cy: Integer;
-    ItemNoCaminho: TItem;
+    cx, cy, i: Integer;
+    Outro: TItem;
   begin
     Result := False;
 
-    if (X < 0) or (X + Larg > FMaletaColunas) or (Y < 0) or (Y + Alt > FMaletaLinhas) then Exit;
+    if (Larg < 1) or (Alt < 1) or
+       (X < 0) or (X + Larg > FMaletaColunas) or
+       (Y < 0) or (Y + Alt > FMaletaLinhas) then
+      Exit;
 
     for cx := X to X + Larg - 1 do
+      for cy := Y to Y + Alt - 1 do
+        if SlotEstaBloqueado(cx, cy) then
+          Exit;
+
+    // Verifica interseccao direta com TODOS os demais itens da maleta (independente da ordem na lista)
+    for i := 0 to FInventario.Count - 1 do
     begin
-        for cy := Y to Y + Alt - 1 do
-        begin
-          if SlotEstaBloqueado(cx, cy) then Exit;
-
-          ItemNoCaminho := ObterItemNaPosicao(cx, cy);
-
-          if (ItemNoCaminho <> nil) and (ItemNoCaminho <> ItemIgnorado) then Exit;
-        end;
+      Outro := TItem(FInventario[i]);
+      if (Outro = nil) or (Outro = ItemIgnorado) then Continue;
+      if (X < Outro.SlotX + Outro.Largura) and (X + Larg > Outro.SlotX) and
+         (Y < Outro.SlotY + Outro.Altura) and (Y + Alt > Outro.SlotY) then
+        Exit;
     end;
 
     Result := True;

@@ -436,6 +436,8 @@ type
     OrigemY: Integer;
     OrigemLarg, OrigemAlt: Integer;
     OrigemRot: Boolean;
+    FDragLarg, FDragAlt: Integer;
+    FDragRot: Boolean;
     ItemAlvoMenu: TItem;
     CaminhosDocs: TStringList;
     CacheImagensItens: TStringList;
@@ -541,13 +543,15 @@ type
     procedure ReposicionarTopoMaleta;
     procedure CalcularGeometriaMaleta;
     function PontoParaSlotMaleta(X, Y: Integer; out Col, Row: Integer): Boolean;
-    procedure ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
+    procedure ObterSlotDrop(HoverCol, HoverRow, Larg, Alt: Integer; out DropCol, DropRow: Integer);
     procedure DesenharSilhuetaItem(Canv: TCanvas; const R: TRect; const Nome: string; CorBase: TColor);
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
     procedure ObterDimensoesVisiveisItem(const CaminhoRelativo: string; Pic: TPicture;
       out CropW, CropH: Integer);
+    function ItemDeveRotacionar90Dim(Larg, Alt: Integer; RotFlag: Boolean;
+      const ImgArq: string; Pic: TPicture): Boolean;
     function ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
     function ObterSpriteRealceMaleta(const CaminhoRelativo: string;
       DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
@@ -1494,17 +1498,25 @@ begin
   FCacheDimAlfaItens.AddObject(CaminhoRelativo, TObject(Empacotado));
 end;
 
-function TForm1.ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
+function TForm1.ItemDeveRotacionar90Dim(Larg, Alt: Integer; RotFlag: Boolean;
+  const ImgArq: string; Pic: TPicture): Boolean;
 var
   VisW, VisH: Integer;
 begin
   Result := False;
-  if (Item = nil) or (Pic = nil) then Exit;
-  ObterDimensoesVisiveisItem(Item.ImagemArquivo, Pic, VisW, VisH);
-  if (Item.Largura <> Item.Altura) and (VisW <> VisH) then
-    Result := ((Item.Largura > Item.Altura) <> (VisW > VisH))
+  if Pic = nil then Exit;
+  ObterDimensoesVisiveisItem(ImgArq, Pic, VisW, VisH);
+  if (Larg <> Alt) and (VisW <> VisH) then
+    Result := ((Larg > Alt) <> (VisW > VisH))
   else
-    Result := Item.Rotacionado;
+    Result := RotFlag;
+end;
+
+function TForm1.ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
+begin
+  Result := False;
+  if (Item = nil) or (Pic = nil) then Exit;
+  Result := ItemDeveRotacionar90Dim(Item.Largura, Item.Altura, Item.Rotacionado, Item.ImagemArquivo, Pic);
 end;
 
 function TForm1.ObterSpriteRealceMaleta(const CaminhoRelativo: string;
@@ -3512,8 +3524,8 @@ begin
   begin
     if (ItemSegurado <> nil) and (CobaiaPlayer <> nil) then
     begin
-      NovaLarg := ItemSegurado.Altura;
-      NovaAlt := ItemSegurado.Largura;
+      NovaLarg := FDragAlt;
+      NovaAlt := FDragLarg;
 
       // Valida o footprint girado completo sem deslocar/empurrar sobre outros itens:
       // se o ponteiro ainda esta na celula de origem (ou fora da maleta), testa exatamente (OrigemX, OrigemY).
@@ -3531,9 +3543,9 @@ begin
 
       if CobaiaPlayer.EspacoLivre(NovaLarg, NovaAlt, CandC, CandR, ItemSegurado) then
       begin
-        ItemSegurado.Largura := NovaLarg;
-        ItemSegurado.Altura := NovaAlt;
-        ItemSegurado.Rotacionado := not ItemSegurado.Rotacionado;
+        FDragLarg := NovaLarg;
+        FDragAlt := NovaAlt;
+        FDragRot := not FDragRot;
       end
       else
         lbItemFeedback.Caption := Format('Não há espaço livre para girar %s nesta posição.', [ItemSegurado.Nome]);
@@ -3560,11 +3572,6 @@ begin
   end
   else if (Key = VK_ESCAPE) and (ItemSegurado <> nil) then
   begin
-    ItemSegurado.SlotX := OrigemX;
-    ItemSegurado.SlotY := OrigemY;
-    ItemSegurado.Largura := OrigemLarg;
-    ItemSegurado.Altura := OrigemAlt;
-    ItemSegurado.Rotacionado := OrigemRot;
     ItemSegurado := nil;
     AtualizarDetalhesItemUI;
     pbMaleta.Invalidate;
@@ -5414,11 +5421,11 @@ begin
   Result := (Col >= 0) and (Col < GridCols) and (Row >= 0) and (Row < GridRows);
 end;
 
-procedure TForm1.ObterSlotDrop(HoverCol, HoverRow: Integer; Item: TItem; out DropCol, DropRow: Integer);
+procedure TForm1.ObterSlotDrop(HoverCol, HoverRow, Larg, Alt: Integer; out DropCol, DropRow: Integer);
 var
   MaxCol, MaxRow, OffC, OffR, GridCols, GridRows: Integer;
 begin
-  if Item = nil then
+  if (Larg < 1) or (Alt < 1) then
   begin
     DropCol := HoverCol;
     DropRow := HoverRow;
@@ -5434,10 +5441,10 @@ begin
     GridCols := 5;
     GridRows := 10;
   end;
-  MaxCol := Max(0, GridCols - Item.Largura);
-  MaxRow := Max(0, GridRows - Item.Altura);
-  OffC := Min(FMaletaDragOffCol, Max(0, Item.Largura - 1));
-  OffR := Min(FMaletaDragOffRow, Max(0, Item.Altura - 1));
+  MaxCol := Max(0, GridCols - Larg);
+  MaxRow := Max(0, GridRows - Alt);
+  OffC := Min(FMaletaDragOffCol, Max(0, Larg - 1));
+  OffR := Min(FMaletaDragOffRow, Max(0, Alt - 1));
   DropCol := EnsureRange(HoverCol - OffC, 0, MaxCol);
   DropRow := EnsureRange(HoverRow - OffR, 0, MaxRow);
 end;
@@ -5965,11 +5972,11 @@ begin
       end;
     end;
 
-    // Live RE4 Drag Placement & Rotation Preview
+    // Live RE4 Drag Placement & Rotation Preview (usa dimensoes temporarias do drag sem mutar o item)
     if (CobaiaPlayer <> nil) and (ItemSegurado <> nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
     begin
-      ObterSlotDrop(FMaletaHoverCol, FMaletaHoverRow, ItemSegurado, DropC, DropR);
-      FreeOk := CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, DropC, DropR, ItemSegurado);
+      ObterSlotDrop(FMaletaHoverCol, FMaletaHoverRow, FDragLarg, FDragAlt, DropC, DropR);
+      FreeOk := CobaiaPlayer.EspacoLivre(FDragLarg, FDragAlt, DropC, DropR, ItemSegurado);
       if FreeOk then
       begin
         GhostCol := ColGreen;
@@ -5984,8 +5991,8 @@ begin
       GhostRect := Classes.Rect(
         FMaletaOriginX + DropC * FMaletaCellSize + 2,
         FMaletaOriginY + DropR * FMaletaCellSize + 2,
-        FMaletaOriginX + (DropC + ItemSegurado.Largura) * FMaletaCellSize - 2,
-        FMaletaOriginY + (DropR + ItemSegurado.Altura) * FMaletaCellSize - 2);
+        FMaletaOriginX + (DropC + FDragLarg) * FMaletaCellSize - 2,
+        FMaletaOriginY + (DropR + FDragAlt) * FMaletaCellSize - 2);
 
       Brush.Color := GhostFill;
       Pen.Color := GhostCol;
@@ -6004,7 +6011,7 @@ begin
         if (DispW > 0) and (DispH > 0) then
         begin
           ObterDimensoesVisiveisItem(ItemSegurado.ImagemArquivo, Pic, VisW, VisH);
-          Rot90 := ItemDeveRotacionar90(ItemSegurado, Pic);
+          Rot90 := ItemDeveRotacionar90Dim(FDragLarg, FDragAlt, FDragRot, ItemSegurado.ImagemArquivo, Pic);
           if Rot90 then
           begin
             ImgW := VisH;
@@ -6036,9 +6043,11 @@ begin
       Font.Color := clWhite;
       TS.Alignment := taCenter;
       TS.Layout := tlCenter;
+      TS.SingleLine := True;
+      TS.Clipping := True;
       TS.EndEllipsis := True;
       TextRect(GhostRect, GhostRect.Left + 4, GhostRect.Top,
-        Format('%s (%dx%d)', [ItemSegurado.Nome, ItemSegurado.Largura, ItemSegurado.Altura]), TS);
+        Format('%s (%dx%d)', [ItemSegurado.Nome, FDragLarg, FDragAlt]), TS);
       Brush.Style := bsSolid;
     end;
   end;
@@ -6055,6 +6064,10 @@ var
   Hit: TItem;
 begin
   if CobaiaPlayer = nil then Exit;
+  // Tira o foco de TEdit/TSpinEdit (ex.: seVidaAtual) ao interagir com a maleta para liberar a tecla R
+  if (ActiveControl <> nil) and (ActiveControl is TCustomEdit) then
+    ActiveControl := nil;
+
   if not PontoParaSlotMaleta(X, Y, ColunaClicada, LinhaClicada) then
   begin
     if Button = mbLeft then
@@ -6080,6 +6093,9 @@ begin
       OrigemLarg := ItemSegurado.Largura;
       OrigemAlt := ItemSegurado.Altura;
       OrigemRot := ItemSegurado.Rotacionado;
+      FDragLarg := OrigemLarg;
+      FDragAlt := OrigemAlt;
+      FDragRot := OrigemRot;
       FMaletaDragOffCol := ColunaClicada - OrigemX;
       FMaletaDragOffRow := LinhaClicada - OrigemY;
       FMaletaHoverCol := ColunaClicada;
@@ -6164,24 +6180,23 @@ begin
   Valido := PontoParaSlotMaleta(X, Y, ColunaSolta, LinhaSolta);
   if Valido then
   begin
-    ObterSlotDrop(ColunaSolta, LinhaSolta, ItemSegurado, DropC, DropR);
-    Valido := CobaiaPlayer.EspacoLivre(ItemSegurado.Largura, ItemSegurado.Altura, DropC, DropR, ItemSegurado);
+    ObterSlotDrop(ColunaSolta, LinhaSolta, FDragLarg, FDragAlt, DropC, DropR);
+    Valido := CobaiaPlayer.EspacoLivre(FDragLarg, FDragAlt, DropC, DropR, ItemSegurado);
   end;
 
   if Valido then
   begin
     ItemSegurado.SlotX := DropC;
     ItemSegurado.SlotY := DropR;
+    ItemSegurado.Largura := FDragLarg;
+    ItemSegurado.Altura := FDragAlt;
+    ItemSegurado.Rotacionado := FDragRot;
     lbItemFeedback.Caption := Format('%s posicionado em (%d, %d) [%dx%d].',
       [ItemSegurado.Nome, DropC + 1, DropR + 1, ItemSegurado.Largura, ItemSegurado.Altura]);
   end
   else
   begin
-    ItemSegurado.SlotX := OrigemX;
-    ItemSegurado.SlotY := OrigemY;
-    ItemSegurado.Altura := OrigemAlt;
-    ItemSegurado.Largura := OrigemLarg;
-    ItemSegurado.Rotacionado := OrigemRot;
+    // O item real nunca foi mutado durante o drag; mantem exatamente a posicao/orientacao anterior
     lbItemFeedback.Caption := 'Posição inválida ou ocupada — item retornou ao slot original.';
   end;
 

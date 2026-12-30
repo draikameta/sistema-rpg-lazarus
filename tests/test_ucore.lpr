@@ -1897,6 +1897,8 @@ begin
     RotAntes := Pistola.Rotacionado;
 
     AssertTrue(not C.MaletaTemSobreposicao, 'Estado inicial pistola/escopeta sem sobreposicao');
+    AssertTrue(not C.EspacoLivre(2, 1, 0, 0, Pistola),
+      'EspacoLivre detecta colisao com Escopeta em (1,0) independente da ordem na lista');
     AssertTrue(not C.TentarRotacionarItem(Pistola, Motivo),
       'Girar Pistola 1x2 colidindo com Escopeta 4x1 ao lado deve ser recusado');
     AssertEqInt(0, Pistola.SlotX, 'Pistola mantem SlotX = 0 apos recusa');
