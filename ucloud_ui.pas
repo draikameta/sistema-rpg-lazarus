@@ -2439,17 +2439,17 @@ begin
     FBufMonitor.SetSize(W, H);
 
   C := FBufMonitor.Canvas;
-  // Visor Osso plano clinico (exclusivo da visao do Mestre)
+  // Monitor clinico escuro exclusivo da visao do Mestre (diferenciado por faixa MESTRE + borda vermelha)
   C.Brush.Style := bsSolid;
-  C.Brush.Color := TokVisorOssoFundo;
+  C.Brush.Color := ColMestreWell;
   C.FillRect(0, 0, W, H);
 
-  // Faixa tecnica superior do visor Osso
-  C.Brush.Color := TokVisorOssoHdr;
+  // Faixa tecnica superior escura do monitor do Mestre
+  C.Brush.Color := ColMestreHdr;
   C.FillRect(1, 1, W - 1, HeaderVisorH);
   C.Brush.Color := TokSangue;
   C.FillRect(1, 1, 4, HeaderVisorH);
-  C.Pen.Color := TokVisorOssoBorda;
+  C.Pen.Color := TokSangue;
   C.MoveTo(1, HeaderVisorH);
   C.LineTo(W - 1, HeaderVisorH);
 
@@ -2459,25 +2459,38 @@ begin
   TS.EndEllipsis := True;
   TS.Layout := tlCenter;
 
+  // Tag "MESTRE" (fundo escuro com borda vermelha e texto Osso — sem fundo bege)
+  PillR := Classes.Rect(8, 3, 62, HeaderVisorH - 3);
+  C.Brush.Color := TokVitalVidaDark;
+  C.Pen.Color := TokSangue;
+  C.Rectangle(PillR);
   C.Brush.Style := bsClear;
+  C.Font.Name := FonteNome(fpDado);
+  C.Font.Height := -9;
+  C.Font.Style := [fsBold];
+  C.Font.Color := TokOsso;
+  TS.Alignment := taCenter;
+  C.TextRect(PillR, PillR.Left, PillR.Top, 'MESTRE', TS);
+
   C.Font.Name := FonteNome(fpDisplay);
   C.Font.Height := -10;
   C.Font.Style := [fsBold];
-  C.Font.Color := TokVisorOssoTexto;
+  C.Font.Color := TokOsso;
   TS.Alignment := taLeftJustify;
-  C.TextRect(Classes.Rect(10, 1, W - 84, HeaderVisorH), 10, 1,
-    'VISOR OSSO // MONITOR CLÍNICO [MESTRE]', TS);
+  C.TextRect(Classes.Rect(68, 1, W - 84, HeaderVisorH), 68, 1,
+    'MONITOR CLÍNICO DE COBAIAS // OVS', TS);
 
   C.Font.Name := FonteNome(fpDado);
   C.Font.Height := -9;
   C.Font.Style := [fsBold];
-  C.Font.Color := TokSangue;
+  C.Font.Color := TokVitalCritico;
   TS.Alignment := taRightJustify;
   C.TextRect(Classes.Rect(W - 84, 1, W - 8, HeaderVisorH), W - 84, 1,
     Format('%d COBAIAS', [Length(FFichasMesa)]), TS);
   C.Brush.Style := bsSolid;
 
-  C.Pen.Color := TokVisorOssoBorda;
+  // Borda externa vermelha diferenciando o monitor do Mestre
+  C.Pen.Color := TokSangue;
   C.Brush.Style := bsClear;
   C.Rectangle(0, 0, W, H);
   C.Brush.Style := bsSolid;
@@ -2489,7 +2502,7 @@ begin
     C.Font.Name := FonteNome(fpDado);
     C.Font.Height := -11;
     C.Font.Style := [fsBold];
-    C.Font.Color := TokVisorOssoTextoMut;
+    C.Font.Color := ColTxtDimC;
     TS.Alignment := taCenter;
     C.TextRect(Classes.Rect(10, HeaderVisorH, W - 10, H), 10, HeaderVisorH,
       'NENHUMA COBAIA DETECTADA NA MESA — AGUARDANDO SINCRONIZAÇÃO', TS);
@@ -2504,7 +2517,7 @@ begin
   CardW := (W - 2 * Pad - (Cols - 1) * Gap) div Cols;
   CardH := 94;
   SetLength(FCardRects, Length(FFichasMesa));
-  TrackBg := MixColorVis(TokVisorOssoFundo, TokChumbo, 0.28);
+  TrackBg := ColMestreWell;
 
   for i := 0 to High(FFichasMesa) do
   begin
@@ -2524,20 +2537,20 @@ begin
     EhSel := (i = FSelectedFichaIdx);
     EhHover := (i = FHoverFichaIdx);
 
-    // Cores clinicas fixas (verde normal, Sangue Arterial critico, Chumbo morto — nunca cor do personagem)
+    // Cores clinicas fixas sobre metal escuro (verde normal, Sangue Arterial critico, Chumbo obito — nunca cor do personagem)
     if EhMorto then
     begin
-      FillCol := MixColorVis(TokVisorOssoFundo, TokChumbo, 0.30);
+      FillCol := RGBToColor(15, 16, 18);
       StatusTxt := 'ÓBITO';
-      StatusCol := TokOsso;
-      StatusFill := TokChapa;
+      StatusCol := TokVitalMorto;
+      StatusFill := TokVitalMortoGlow;
       StatusBdr := TokVitalMorto;
       BarCol := TokVitalMorto;
       PvBarCol := TokVitalMorto;
     end
     else if EhCritico then
     begin
-      FillCol := MixColorVis(TokVisorOssoCard, TokSangue, 0.11);
+      FillCol := MixColorVis(ColMestreCard, TokVitalVidaDark, 0.45);
       StatusTxt := 'CRÍTICO';
       StatusCol := TokOsso;
       StatusFill := TokSangue;
@@ -2547,33 +2560,36 @@ begin
     end
     else if EhInsano then
     begin
-      FillCol := MixColorVis(TokVisorOssoCard, TokChumbo, 0.14);
+      FillCol := MixColorVis(ColMestreCard, TokVitalMortoGlow, 0.45);
       StatusTxt := 'INSANO';
       StatusCol := TokOsso;
-      StatusFill := TokChapa;
-      StatusBdr := TokSangue;
+      StatusFill := TokVitalVidaDark;
+      StatusBdr := TokVitalCritico;
       BarCol := TokChumbo;
       PvBarCol := TokVitalNormal;
     end
     else
     begin
-      FillCol := TokVisorOssoCard;
+      FillCol := ColMestreCard;
       StatusTxt := 'ATIVO';
-      StatusCol := TokVisorOssoVitalOk;
-      StatusFill := MixColorVis(TokVisorOssoCard, TokVitalNormal, 0.14);
-      StatusBdr := TokVisorOssoVitalOk;
+      StatusCol := TokVitalNormal;
+      StatusFill := TokVitalNormalGlow;
+      StatusBdr := TokVitalNormal;
       BarCol := TokVitalNormal;
       PvBarCol := TokVitalNormal;
     end;
 
     if EhSel then
-      BdrCol := TokSangue
+    begin
+      FillCol := MixColorVis(FillCol, TokVitalVidaDark, 0.28);
+      BdrCol := TokVitalCritico;
+    end
     else if EhHover then
-      BdrCol := TokChapa
+      BdrCol := TokSangue
     else if EhCritico then
       BdrCol := TokSangue
     else
-      BdrCol := TokVisorOssoBorda;
+      BdrCol := ColMestreAco;
 
     // Card surface + clinical left stripe + crisp flat border
     C.Brush.Color := FillCol;
@@ -2604,9 +2620,9 @@ begin
     C.Font.Height := -11;
     C.Font.Style := [fsBold];
     if EhMorto then
-      C.Font.Color := TokVisorOssoTextoMut
+      C.Font.Color := ColTxtMutC
     else
-      C.Font.Color := TokVisorOssoTexto;
+      C.Font.Color := TokOsso;
     TS.Alignment := taLeftJustify;
     C.TextRect(Classes.Rect(R.Left + 10, R.Top + 4, PillR.Left - 6, R.Top + 23),
       R.Left + 10, R.Top + 4, Format('%s (%s)', [F.Nome, F.Jogador]), TS);
@@ -2623,17 +2639,17 @@ begin
     C.Font.Height := -10;
     C.Font.Style := [fsBold];
     if EhCritico then
-      C.Font.Color := TokSangue
+      C.Font.Color := TokVitalCritico
     else if EhMorto then
-      C.Font.Color := TokVisorOssoTextoMut
+      C.Font.Color := TokVitalMorto
     else
-      C.Font.Color := TokVisorOssoTexto;
+      C.Font.Color := TokOsso;
     C.TextRect(Classes.Rect(R.Left + 10, R.Top + 26, TrackL - 4, R.Top + 41),
       R.Left + 10, R.Top + 26, PvTxt, TS);
     C.Brush.Style := bsSolid;
 
     C.Brush.Color := TrackBg;
-    C.Pen.Color := TokVisorOssoBorda;
+    C.Pen.Color := ColMestreAco;
     C.Rectangle(TrackL, R.Top + 29, TrackR, R.Top + 39);
     if F.VidaMax > 0 then
       Pct := EnsureRange(F.VidaAtual / F.VidaMax, 0.0, 1.0)
@@ -2655,15 +2671,15 @@ begin
       C.Font.Height := -10;
       C.Font.Style := [fsBold];
       if EhInsano then
-        C.Font.Color := TokSangue
+        C.Font.Color := TokVitalCritico
       else
-        C.Font.Color := TokVisorOssoTextoMut;
+        C.Font.Color := ColTxtMutC;
       C.TextRect(Classes.Rect(R.Left + 10, R.Top + 46, TrackL - 4, R.Top + 61),
         R.Left + 10, R.Top + 46, SanTxt, TS);
       C.Brush.Style := bsSolid;
 
       C.Brush.Color := TrackBg;
-      C.Pen.Color := TokVisorOssoBorda;
+      C.Pen.Color := ColMestreAco;
       C.Rectangle(TrackL, R.Top + 49, TrackR, R.Top + 59);
       if F.SanidadeMax > 0 then
         Pct := EnsureRange(F.SanidadeAtual / F.SanidadeMax, 0.0, 1.0)
@@ -2673,7 +2689,7 @@ begin
       if FillW > 0 then
       begin
         if EhInsano then
-          PsBarCol := TokSangue
+          PsBarCol := TokVitalCritico
         else
           PsBarCol := TokChumbo;
         C.Brush.Color := PsBarCol;
@@ -2682,14 +2698,14 @@ begin
     end
     else
     begin
-      C.Brush.Color := TokVisorOssoHdr;
-      C.Pen.Color := TokVisorOssoBorda;
+      C.Brush.Color := TokVitalVidaDark;
+      C.Pen.Color := TokSangue;
       C.Rectangle(R.Left + 10, R.Top + 47, TrackR, R.Top + 61);
       C.Brush.Style := bsClear;
       C.Font.Name := FonteNome(fpDado);
       C.Font.Height := -9;
       C.Font.Style := [fsBold];
-      C.Font.Color := TokSangue;
+      C.Font.Color := TokOsso;
       TS.Alignment := taCenter;
       C.TextRect(Classes.Rect(R.Left + 12, R.Top + 47, TrackR - 2, R.Top + 61),
         R.Left + 12, R.Top + 47, 'PS N/A // SEM SANIDADE', TS);
@@ -2707,15 +2723,17 @@ begin
     C.Font.Height := -9;
     C.Font.Style := [fsBold];
     if (Trim(F.Condicoes) <> '') or EhCritico then
-      C.Font.Color := TokSangue
+      C.Font.Color := TokVitalCritico
+    else if EhMorto then
+      C.Font.Color := TokVitalMorto
     else
-      C.Font.Color := TokVisorOssoTextoMut;
+      C.Font.Color := ColTxtDimC;
     C.TextRect(Classes.Rect(R.Left + 10, R.Top + 68, R.Right - 92, R.Top + 86),
       R.Left + 10, R.Top + 68, CondTxt, TS);
 
     C.Font.Name := FonteNome(fpTexto);
     C.Font.Style := [];
-    C.Font.Color := TokVisorOssoTextoMut;
+    C.Font.Color := ColTxtDimC;
     TS.Alignment := taRightJustify;
     C.TextRect(Classes.Rect(R.Right - 92, R.Top + 68, R.Right - 7, R.Top + 86),
       R.Right - 92, R.Top + 68, Format('Rev#%d • ₽%d', [F.RetratoRevisao, F.Rublos]), TS);

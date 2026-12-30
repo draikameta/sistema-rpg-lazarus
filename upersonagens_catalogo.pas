@@ -515,7 +515,7 @@ procedure TPersonagemTemplate.FormatarHabilidadesParaUI(Papel: TPapelUsuario; Co
   out TemDetalheCensurado, TemNomeSecreto: Boolean);
 var
   i: Integer;
-  PodeVerDetalhes, PodeVerSpoiler: Boolean;
+  PodeVerDetalhes, PodeVerSpoiler, JaEmitiuSecreta: Boolean;
   VarCam: TCaminhoVariante;
   TemCam: Boolean;
 
@@ -525,8 +525,12 @@ var
   begin
     if HabilidadeNomeEhSecreto(H) and (not PodeVerSpoiler) then
     begin
-      // Habilidade secreta sem nome revelado -> tarja integral "???" (nenhum nome/detalhe vaza)
-      Destino.Add('■ ??? — [ CENSURADO ]');
+      // Habilidade secreta sem nome revelado -> tarja integral "???" (sem vazar nome, detalhe nem quantidade)
+      if not JaEmitiuSecreta then
+      begin
+        Destino.Add('■ ??? — [ CENSURADO ]');
+        JaEmitiuSecreta := True;
+      end;
       TemNomeSecreto := True;
       Exit;
     end;
@@ -544,18 +548,27 @@ var
     end
     else
     begin
-      // Apresentacao da cobaia: nome visivel, detalhe/custo/efeito censurado sem vazar texto real
-      Destino.Add('• ' + Prefixo + H.Nome + ' — [ detalhe CENSURADO ]');
+      // Apresentacao da cobaia: somente o nome (sem descricao, custo, limite ou efeito)
+      Destino.Add('• ' + Prefixo + H.Nome);
       TemDetalheCensurado := True;
     end;
   end;
 begin
   TemDetalheCensurado := False;
   TemNomeSecreto := False;
+  JaEmitiuSecreta := False;
   if Destino = nil then Exit;
 
   PodeVerDetalhes := PodeVerDadoOculto(Papel, ConfirmadoParaJogador);
   PodeVerSpoiler := PodeVerSpoilerMestre(Papel);
+
+  // Personagens cujas habilidades sao integralmente ??? na apresentacao (ex.: Talar, Wilhem Brew)
+  if HabilidadesOcultasNoCatalogo and (not PodeVerDetalhes) then
+  begin
+    Destino.Add('■ ??? — [ CENSURADO ]');
+    TemNomeSecreto := True;
+    Exit;
+  end;
 
   TemCam := False;
   if ExigeEscolhaCaminho and (Trim(CaminhoSelecionado) <> '') then

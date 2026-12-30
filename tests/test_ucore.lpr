@@ -1651,7 +1651,7 @@ end;
 procedure TestApresentacaoCobaiaEFatia6;
 var
   Ger: TGerenciadorCatalogoMesa;
-  Rob, Tal, Wil: TPersonagemTemplate;
+  Rob, Tal, Wil, Bri, Jos: TPersonagemTemplate;
   SL: TStringList;
   TemDet, TemSec, PerCens: Boolean;
   Txt: string;
@@ -1661,9 +1661,10 @@ begin
   try
     PopularCatalogoEfugio(Ger);
 
-    // 1. Robert Nanini: melhores pericias + nomes das habilidades sem vazar descricao
+    // 1. Robert Nanini: descricao literal do Discord + melhores pericias + nomes das habilidades sem descricao
     Rob := Ger.BuscarTemplate('robert-nanini');
     AssertTrue(Rob <> nil, 'Template robert-nanini encontrado');
+    AssertTrue(Pos('1.60m/20 Anos/Austro-húngaro/Leal Bom', Rob.Conceito) = 1, 'Robert Nanini usa descricao literal do Discord');
     SL.Clear;
     Rob.FormatarPericiasParaUI(puJogador, False, SL, PerCens);
     AssertEqInt(1, SL.Count, 'Apresentacao exibe apenas 1 linha resumo de melhores pericias');
@@ -1692,20 +1693,39 @@ begin
     AssertTrue(not TemDet, 'Mestre ve habilidades sem censura');
     AssertTrue(Pos('relíquias', SL.Text) > 0, 'Mestre ve descricao completa de Colecionador');
 
-    // 2. Talar: nomes proprios visiveis + habilidade secreta ???
+    // 2. Talar: descricao literal do Discord + habilidades integralmente ??? na apresentacao
     Tal := Ger.BuscarTemplate('talar');
     AssertTrue(Tal <> nil, 'Template talar encontrado');
+    AssertTrue(Pos('1.77m/Idade desconhecida/Neutro Bom', Tal.Conceito) = 1, 'Talar usa descricao literal do Discord');
     SL.Clear;
     Tal.FormatarHabilidadesParaUI(puJogador, False, '', SL, TemDet, TemSec);
     Txt := SL.Text;
-    AssertTrue(TemDet and TemSec, 'Talar tem habilidades proprias (detalhe censurado) e secreta (???)');
-    AssertTrue(Pos('Força Hereditária', Txt) > 0, 'Talar mostra nome Forca Hereditaria na apresentacao');
-    AssertTrue(Pos('Acumula até 5 pontos', Txt) = 0, 'Descricao de Forca Hereditaria NAO vaza na apresentacao');
-    AssertTrue(Pos('■ ??? — [ CENSURADO ]', Txt) > 0, 'Habilidade secreta de Talar vira ??? integral');
+    AssertTrue((not TemDet) and TemSec, 'Talar tem habilidades integralmente ??? na apresentacao');
+    AssertEqInt(1, SL.Count, 'Talar exibe apenas 1 linha censurada sem vazar quantidade');
+    AssertTrue(Pos('Força Hereditária', Txt) = 0, 'Talar NAO vaza nome de habilidade oculta na apresentacao');
+    AssertTrue(Pos('■ ??? — [ CENSURADO ]', Txt) > 0, 'Talar exibe tarja integral ??? na apresentacao');
 
-    // 3. Wilhem Brew: pericias ocultas e habilidades secretas sem vazar nenhum nome
+    // 3. O Britanico: descricao literal do Discord sem espiao/assassino/lore + habilidades ???
+    Bri := Ger.BuscarTemplate('o-britanico');
+    AssertTrue(Bri <> nil, 'Template o-britanico encontrado');
+    AssertTrue(Pos('1.68m/25 Anos/Alemão/Caótico Neutro', Bri.Conceito) = 1, 'O Britanico usa descricao literal do Discord');
+    AssertTrue(Pos('Espião', Bri.Conceito) = 0, 'O Britanico NAO menciona Espiao');
+    AssertTrue(Pos('assassino', LowerCase(Bri.Conceito)) = 0, 'O Britanico NAO menciona assassino');
+    AssertTrue(Pos('matando', LowerCase(Bri.Conceito)) = 0, 'O Britanico NAO revela lore secreta');
+    SL.Clear;
+    Bri.FormatarHabilidadesParaUI(puJogador, False, '', SL, TemDet, TemSec);
+    AssertEqInt(1, SL.Count, 'O Britanico agrupa habilidades secretas em 1 linha ??? sem vazar contagem');
+    AssertTrue(Pos('Memória Muscular', SL.Text) = 0, 'O Britanico NAO vaza Memoria Muscular');
+
+    // 4. Joshua Prado: sem citacao inventada
+    Jos := Ger.BuscarTemplate('joshua-prado');
+    AssertTrue(Jos <> nil, 'Template joshua-prado encontrado');
+    AssertEqStr('', Jos.Citacao, 'Joshua Prado mantem citacao vazia (sem inventar)');
+
+    // 5. Wilhem Brew: descricao literal sem Driver + pericias e habilidades ocultas
     Wil := Ger.BuscarTemplate('wilhem-brew');
     AssertTrue(Wil <> nil, 'Template wilhem-brew encontrado');
+    AssertTrue(Pos('Driver', Wil.Conceito) = 0, 'Wilhem descricao literal NAO vaza Driver');
     SL.Clear;
     Wil.FormatarPericiasParaUI(puJogador, False, SL, PerCens);
     AssertTrue(PerCens, 'Wilhem mantem pericias censuradas no catalogo');
@@ -1715,12 +1735,6 @@ begin
     AssertTrue((not TemDet) and TemSec, 'Wilhem so tem habilidades secretas no catalogo publico');
     AssertTrue(Pos('Driver', Txt) = 0, 'Nome secreto Driver NAO vaza para jogador');
     AssertTrue(Pos('Dado Viciado', Txt) = 0, 'Nome secreto Dado Viciado NAO vaza para jogador');
-
-    // 4. Tokens de Folha e Visor Osso derivados de Osso/Chapa
-    AssertEqInt(ColorToRGB(TokOsso), ColorToRGB(TokFolhaFundo), 'TokFolhaFundo usa token Osso');
-    AssertEqInt(ColorToRGB(TokOsso), ColorToRGB(TokVisorOssoFundo), 'TokVisorOssoFundo usa token Osso');
-    AssertEqInt(ColorToRGB(TokChapa), ColorToRGB(TokFolhaTexto), 'TokFolhaTexto usa token Chapa');
-    AssertEqInt(ColorToRGB(TokChapa), ColorToRGB(TokVisorOssoTexto), 'TokVisorOssoTexto usa token Chapa');
   finally
     SL.Free;
     Ger.Free;

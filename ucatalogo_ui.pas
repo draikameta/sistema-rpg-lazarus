@@ -21,6 +21,7 @@ type
     FModoDev: Boolean;
     FFiltroCategoria: Integer; // 0 = Todos, 1 = Normais, 2 = Bônus
     FSelecionadoId: string;
+    FPersonagemAssumidoId: string;
     FHoverId: string;
     FCacheRetratos: TStringList;
     FListaVisivel: TList;
@@ -111,6 +112,7 @@ type
 
     procedure Configurar(AGerenciador: TGerenciadorCatalogoMesa; APapel: TPapelUsuario = puJogador);
     procedure DefinirPapel(APapel: TPapelUsuario);
+    procedure DefinirPersonagemAssumido(const AId: string);
     procedure SelecionarPrimeiroComHabilidadeOculta;
     procedure SelecionarPorId(const AId: string);
     procedure DefinirNomeJogadorPadrao(const NomeJog: string);
@@ -370,13 +372,10 @@ begin
   FPnlDossierWrap.Parent := FPnlDetalhe;
   FPnlDossierWrap.Align := alClient;
   FPnlDossierWrap.BevelOuter := bvNone;
-  FPnlDossierWrap.Color := TokFolhaFundo;
+  FPnlDossierWrap.Color := ColSidebar;
   FPnlDossierWrap.Caption := '';
   FPnlDossierWrap.BorderWidth := 8;
-  FPnlDossierWrap.BorderSpacing.Left := 9;
-  FPnlDossierWrap.BorderSpacing.Right := 8;
-  FPnlDossierWrap.BorderSpacing.Top := 6;
-  FPnlDossierWrap.BorderSpacing.Bottom := 6;
+  FPnlDossierWrap.BorderSpacing.Left := 1;
   FPnlDossierWrap.DoubleBuffered := True;
   FPnlDossierWrap.OnPaint := @PnlDossierWrapPaint;
 
@@ -394,10 +393,10 @@ begin
   FMmDossier.Align := alClient;
   FMmDossier.ReadOnly := True;
   FMmDossier.BorderStyle := bsNone;
-  FMmDossier.Color := TokFolhaFundo;
+  FMmDossier.Color := ColWell;
   FMmDossier.Font.Name := FonteNome(fpTexto);
   FMmDossier.Font.Height := -11;
-  FMmDossier.Font.Color := TokFolhaTexto;
+  FMmDossier.Font.Color := ColTxtPrimary;
   FMmDossier.ScrollBars := ssVertical;
   FMmDossier.WordWrap := True;
 
@@ -519,8 +518,7 @@ end;
 
 function TPanelCatalogoOVS.PersonagemConfirmadoParaJogador(const PersonagemId: string): Boolean;
 begin
-  if FGerenciador = nil then Exit(False);
-  Result := FGerenciador.StatusPersonagem(PersonagemId) <> emDisponivel;
+  Result := (Trim(FPersonagemAssumidoId) <> '') and SameText(Trim(FPersonagemAssumidoId), Trim(PersonagemId));
 end;
 
 function TPanelCatalogoOVS.RetratoAtivoDetalhe(T: TPersonagemTemplate): string;
@@ -807,7 +805,7 @@ end;
 procedure TPanelCatalogoOVS.AtualizarDossier;
 var
   T: TPersonagemTemplate;
-  Conf, TemCam, TemDetCens, TemNomeSec, PerCens: Boolean;
+  Conf, PodeVerFicha, TemCam, TemDetCens, TemNomeSec, PerCens: Boolean;
   VarCam: TCaminhoVariante;
   CamNome: string;
   i: Integer;
@@ -827,6 +825,7 @@ begin
   end;
 
   Conf := PersonagemConfirmadoParaJogador(T.Id);
+  PodeVerFicha := T.PodeVerDadoOculto(FPapel, Conf);
   TemCam := False;
   CamNome := '';
   if T.ExigeEscolhaCaminho and (FCbCaminho.ItemIndex >= 0) then
@@ -837,40 +836,47 @@ begin
 
   S := TStringList.Create;
   try
-    if T.Citacao <> '' then
+    if Trim(T.Citacao) <> '' then
     begin
       S.Add(T.Citacao);
       S.Add('');
     end;
 
-    S.Add('CONCEITO');
-    S.Add(T.Conceito);
-    if TemCam then
-      S.Add('Caminho selecionado (' + VarCam.Nome + '): ' + VarCam.Descricao);
-    S.Add('');
+    if Trim(T.Conceito) <> '' then
+    begin
+      S.Add('DESCRIÇÃO');
+      S.Add(T.Conceito);
+      if PodeVerFicha and TemCam then
+        S.Add('Caminho selecionado (' + VarCam.Nome + '): ' + VarCam.Descricao);
+      S.Add('');
+    end;
 
-    // Melhores Perícias (na apresentação) ou Perícias da Ficha (após assumir / visão do Mestre)
-    if T.PodeVerDadoOculto(FPapel, Conf) then
+    // Melhores Perícias (apresentação) ou Perícias da Ficha (após assumir / visão do Mestre)
+    if PodeVerFicha then
       S.Add('PERÍCIAS DA FICHA')
     else
       S.Add('MELHORES PERÍCIAS');
     T.FormatarPericiasParaUI(FPapel, Conf, S, PerCens);
     S.Add('');
 
-    // Habilidades (apresentação: nomes visíveis + detalhe censurado; secretas sem nome: "???")
+    // Habilidades (apresentação: somente nomes ou ???; ficha assumida/Mestre: detalhes completos)
     S.Add('HABILIDADES');
     T.FormatarHabilidadesParaUI(FPapel, Conf, CamNome, S, TemDetCens, TemNomeSec);
-    S.Add('');
 
-    S.Add('PERFIL');
-    S.Add('Línguas: ' + T.Linguas);
-    if T.SentidoAgucado <> '' then
-      S.Add('Sentido aguçado: ' + T.SentidoAgucado);
-    if T.DivergenciaNota <> '' then
-      S.Add('Nota de versão: ' + T.DivergenciaNota);
+    // Detalhes internos da ficha (PERFIL / notas) só após assumir a cobaia ou na visão do Mestre
+    if PodeVerFicha then
+    begin
+      S.Add('');
+      S.Add('PERFIL');
+      S.Add('Línguas: ' + T.Linguas);
+      if T.SentidoAgucado <> '' then
+        S.Add('Sentido aguçado: ' + T.SentidoAgucado);
+      if T.DivergenciaNota <> '' then
+        S.Add('Nota de versão: ' + T.DivergenciaNota);
 
-    for i := 0 to T.NotasPublicas.Count - 1 do
-      S.Add('• ' + T.NotasPublicas[i]);
+      for i := 0 to T.NotasPublicas.Count - 1 do
+        S.Add('• ' + T.NotasPublicas[i]);
+    end;
 
     // Spoilers exclusivos do Mestre (nunca renderiza quando puJogador)
     if T.PodeVerSpoilerMestre(FPapel) and (T.NotasSpoilerMestre.Count > 0) then
@@ -883,14 +889,14 @@ begin
 
     if Assigned(FPbTarjaHabilidades) then
     begin
-      if TemDetCens then
+      if (not PodeVerFicha) and (TemNomeSec or PerCens) and (not TemDetCens) then
       begin
-        FRotuloTarjaHabilidades := 'DETALHES DE HABILIDADES: [ CENSURADO ]';
+        FRotuloTarjaHabilidades := 'HABILIDADES / DADOS: ???  [ CENSURADO ]';
         FPbTarjaHabilidades.Visible := True;
       end
-      else if TemNomeSec or PerCens then
+      else if (not PodeVerFicha) and (TemDetCens or TemNomeSec) then
       begin
-        FRotuloTarjaHabilidades := 'CONTEÚDO SECRETO: ???  [ CENSURADO ]';
+        FRotuloTarjaHabilidades := 'DETALHES DE HABILIDADES: [ CENSURADO ]';
         FPbTarjaHabilidades.Visible := True;
       end
       else
@@ -1016,14 +1022,11 @@ begin
   with FPnlDossierWrap.Canvas do
   begin
     Brush.Style := bsSolid;
-    Brush.Color := TokFolhaFundo;
+    Brush.Color := ColSidebar;
     FillRect(0, 0, W, H);
-    // Filete superior Sangue Arterial + moldura limpa da Folha de dossiê
-    Brush.Color := TokSangue;
-    FillRect(0, 0, 3, H);
     Brush.Style := bsClear;
-    Pen.Color := TokFolhaBorda;
-    Rectangle(0, 0, W, H);
+    Pen.Color := ColBorder;
+    Rectangle(7, 7, W - 7, H - 7);
     Brush.Style := bsSolid;
   end;
 end;
@@ -1354,7 +1357,7 @@ begin
   with FPbTarjaHabilidades.Canvas do
   begin
     Brush.Style := bsSolid;
-    Brush.Color := TokFolhaFundo;
+    Brush.Color := ColSidebar;
     FillRect(0, 0, W, H);
 
     R := Classes.Rect(0, 0, W, H);
@@ -1813,6 +1816,14 @@ begin
     FBtnConfirmar.Invalidate;
 end;
 
+procedure TPanelCatalogoOVS.DefinirPersonagemAssumido(const AId: string);
+begin
+  if SameText(Trim(FPersonagemAssumidoId), Trim(AId)) then Exit;
+  FPersonagemAssumidoId := Trim(AId);
+  if FInicializado then
+    AtualizarDossier;
+end;
+
 procedure TPanelCatalogoOVS.SelecionarPrimeiroComHabilidadeOculta;
 var
   i: Integer;
@@ -1941,6 +1952,7 @@ begin
     Exit;
   end;
 
+  FPersonagemAssumidoId := T.Id;
   NovaFicha := FGerenciador.InstanciarFichaConfirmada(T.Id);
   AtualizarDados;
   if Assigned(FOnFichaInstanciada) and (NovaFicha <> nil) then

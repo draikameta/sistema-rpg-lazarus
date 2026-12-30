@@ -49,8 +49,8 @@ begin
     Nacionalidade := 'Brasileiro';
     Tendencia := 'Caótico Mau';
     Linguas := 'Português; Inglês e Francês';
-    Conceito := 'Um jovem extremamente habilidoso com química, que possui um grande entendimento sobre a mente humana.';
-    Citacao := '"Nunca subestime o poder de uma poção bem feita, pode ser a diferença entre a vida e a morte."';
+    Conceito := '1.74m/23 anos/Brasileiro/Caótico Mal/Paladar Aguçado/Um autêntico alquimista sabe tudo. Sempre bem informado, Alan usa as melhores estratégias possíveis, jogando sujo quando necessário';
+    Citacao := '"Por que acha que irei contribuir a essa loucura? Fique longe de mim!"';
     DivergenciaNota := 'OneNote (Vida 11, San 14, Arm 1/1/0/0/1, Mov 9m, PESADELO) diverge do Discord (Vida 9, San 15, Arm 3/2/1/0/4, Mov 12m, Difícil).';
 
     VidaMax := 11; SanidadeMax := 14;
@@ -130,7 +130,7 @@ begin
     Nacionalidade := 'Alemão';
     Tendencia := 'Leal Neutro';
     Linguas := 'Alemão; Inglês e Russo';
-    Conceito := 'Um homem agraciado com o perdão de seu salvador, dedicado a espalhar a palavra do Senhor e proteger inocentes.';
+    Conceito := '1.75m/36 Anos/Alemão/Leal Neutro/Um homem agraciado com o perdão de seu salvador, que se tornou padre para se redimir do seu passado.';
     Citacao := '"O Senhor concede redenção a todos, mas é cruel com os blasfemos."';
 
     VidaMax := 8; SanidadeMax := 25;
@@ -230,8 +230,8 @@ begin
     Nacionalidade := 'Brasileiro';
     Tendencia := 'Neutro Bom';
     Linguas := 'Português; Inglês e Espanhol';
-    Conceito := 'Um médico extremamente talentoso e dedicado, que busca salvar vidas a qualquer custo.';
-    Citacao := '"A vida é um presente precioso, e eu farei tudo o que estiver ao meu alcance para preservá-la."';
+    Conceito := '1.93m/35 anos/Leal Bom/Um médico russo de grande estatura, barbudo de cabelos encaracolados (muito simpático, como todo bom médico). Tripas e corpos dilacerados sempre fizeram parte de sua rotina como cirurgião, então poucas imagens são verdadeiramente chocantes.';
+    Citacao := '"O que está acontecendo? Quem são essas pessoas? Olá? Qual teu vulgo?"';
     DivergenciaNota := 'OneNote (Vida 13, San 18, Arm 2/1/0/0/1, Corpo 1, Mov 9m, PESADELO) diverge do Discord (Vida 14, San 40, Arm 0/0/1/3/2, Corpo 3, Mov 3m, Intermediário).';
 
     VidaMax := 13; SanidadeMax := 18;
@@ -308,8 +308,8 @@ begin
     Nacionalidade := '???';
     Tendencia := 'Neutro Mal';
     Linguas := 'Português; Nenhuma outra';
-    Conceito := 'Uma cobaia que fugiu de um laboratório, com habilidades sobrenaturais e uma mente perturbada.';
-    Citacao := '"Eu não sou um experimento, eu sou uma pessoa!"';
+    Conceito := '1.68m/24 Anos/Russa/Neutro mal/ Uma Moça muito inteligente e adepta; que gastou anos com a cara nos livros. Ela se recusa a fracassar, mesmo nas horas mais sombrias';
+    Citacao := '"Não aguento mais, eu preciso sair daqui."';
 
     VidaMax := 10; SanidadeMax := 16;
     ArmCON := 1; ArmPER := 1; ArmCOR := 2; ArmFIS := 1; ArmCRB := 2;
@@ -386,7 +386,7 @@ begin
     Nacionalidade := 'Colombiano';
     Tendencia := 'Caótico Mau';
     Linguas := 'Espanhol; Inglês';
-    Conceito := 'Traficante/criminoso imprevisível de uniforme laranja, acompanhado pelo corvo/pombo Orichá.';
+    Conceito := '1.82m/34 Anos/Colombiano/Caótico Mal/ Uniforme Laranja de prisioneiro, olhar insuportável, pouco amigável. Traficante, criminoso e delinquente. Ficou louco comendo bananada de macumba, depois disso nunca mais se tornou o mesmo. Seus comparsas começaram a duvidar dele, mas ele não ligava. Uma energia emanava, ele nunca entendeu o que era ou de onde vinha, mas talvez seja a única coisa da qual ele é leal, e completamente grato por isso. Desde aquele dia, ele segue caótico e livre para fazer quaisquer abominações que ele queira. Ele acabou se interessando menos nos seus comparsas, além do mais, ser alguém livre de responsabilidades mentais acabava afastando pessoas aos poucos. Ele tinha um corvo, que por algum motivo o seguia pra todos os lugares. Ele ganhou um animal de estimação depois de comer essa coisa estranha na rua. Esse pombo fala com ele a todo momento. Seu melhor amigo para bate papos. Eles se odeiam mas também se amam, vão ficar discutindo o tempo inteiro.';
     Citacao := '"EU TENHO UMA BOMBA!"';
 
     UsaSanidade := False;
@@ -474,7 +474,9 @@ begin
     Nacionalidade := 'Japonês';
     Tendencia := 'Leal Neutro';
     Linguas := 'Japonês; Inglês';
-    Conceito := 'Samurai da velha guarda aposentado. Escolhe entre o Caminho da Ira ou da Redenção.';
+    Conceito := 'Japonês/1.67m/63 Anos/Leal Neutro/Um Samurai da "Velha guarda", aposentado há tempos. Escolha qual caminho Daisuke tomou: O Caminho da Ira ou da Redenção.' + LineEnding +
+      '     Ira: Você permanece rancoroso desde que seu clã foi absolvido. Sua vila foi atacada por soldados, Você Protegeu a Vila antes de ser pego, com espada e quimono.' + LineEnding +
+      '     Redenção: Algo aconteceu no passado. Por algum motivo você nunca mais usará armas para combater e fará o possível para não tirar mais vidas. Você foi capturado nas mesmas circunstâncias, mas sem revidar. Usando uma roupa casual preta.';
     Citacao := '"..."';
 
     ArmaduraOcultaNoCatalogo := True;
@@ -586,8 +588,8 @@ begin
     Tendencia := 'Neutro';
     SentidoAgucado := 'Visão aguçada';
     Linguas := 'Português; Inglês';
-    Conceito := 'Fotógrafo investigativo do sobrenatural.';
-    Citacao := '"Uma imagem vale mais que mil palavras, especialmente quando captura o sobrenatural."';
+    Conceito := '1.76m/32 anos/Leal Neutro/Brasileiro/Visão aguçada/Jaspe, mais conhecido como "Jaspe do taekwondo", é um Professor de Taekwondo, Fotógrafo e jornalista. Planeja investigar e desmascarar uma organização secreta e levar a público';
+    Citacao := '"Eu tento não pensar muito nisso, as coisas nunca correm da forma que esperamos. O que me resta é lutar."';
 
     VidaMax := 11; SanidadeMax := 20;
     ArmCON := 1; ArmPER := 2; ArmCOR := 0; ArmFIS := 1; ArmCRB := 2;
@@ -662,8 +664,8 @@ begin
     Nacionalidade := 'Brasileiro';
     Tendencia := 'Leal Bom';
     Linguas := 'Português; Inglês';
-    Conceito := 'Ex-militar protetor dos inocentes, disciplinado e assombrado por uma fobia.';
-    Citacao := '"Proteger os inocentes é meu dever, não importa o custo."';
+    Conceito := '1.78m/27 anos/Neutro/Holandês/Cabelos e pele escura. Um mestre armeiro de armas do exército e assistente de engenharia';
+    Citacao := '';
 
     VidaMax := 12; SanidadeMax := 15;
     ArmCON := 2; ArmPER := 1; ArmCOR := 1; ArmFIS := 2; ArmCRB := 1;
@@ -740,8 +742,8 @@ begin
     Tendencia := 'Caótica Neutra';
     SentidoAgucado := 'Olfato aguçado';
     Linguas := 'Russo; Inglês';
-    Conceito := 'Caçadora e sobrevivente faminta buscando vingança pela família.';
-    Citacao := '"A natureza é minha aliada, e a vingança é meu objetivo."';
+    Conceito := '1.65m/Russa/Caótico Neutro/Oufato aguçado/Olhos escuros puxados, Pele branca acinzentada, cabelo escuro longo amarrado. veste um Casaco de Pele branco com colete e Calças de tecido simples. Uma sobrevivente faminta, caçadora e astuta';
+    Citacao := '"Você encontrou comida? Eu estou morrendo de fome."';
     DivergenciaNota := 'OneNote traz PESADELO e duas tabelas de Fome (A: 0/100 vs B: 50/100); Discord traz Fácil (Arremesso 85, Sobrevivência 80).';
 
     VidaMax := 12; SanidadeMax := 14;
@@ -823,7 +825,7 @@ begin
     Tendencia := 'Caótico Neutro';
     SentidoAgucado := 'Audição aguçada';
     Linguas := 'Inglês; Alemão';
-    Conceito := 'Espião/assassino evasivo que começa sem habilidades e as conquista matando de formas específicas.';
+    Conceito := '1.68m/25 Anos/Alemão/Caótico Neutro/Audição aguçada/Veste uma jaqueta escura e um cachecol acinzentado. É um Artista e idealista Urbano, talvez um charlatão; Capaz de escapar e se esconder facilmente. Com Suas vantagens pessoais e sua sorte, se torna adequado para completar seus objetivos e evasão rápida com ataques furtivos de sobra';
     Citacao := '"Teria sorte até demais pra sair daqui. Mas não é mais questão de sorte."';
 
     VidaMax := 10; SanidadeMax := 30;
@@ -916,8 +918,8 @@ begin
     Nacionalidade := 'Italiano';
     Tendencia := 'Neutro';
     Linguas := 'Italiano; Inglês e Latim';
-    Conceito := 'Colecionador de relíquias/artefatos manipulador em busca de poder e conhecimento.';
-    Citacao := '"Cada relíquia tem uma história, e cada história tem um preço."';
+    Conceito := '1.60m/20 Anos/Austro-húngaro/Leal Bom/Tato como sentido aguçado/Um Exímio Avaliador de antiguidades e relíquias misteriosas. Robert é um tanto frágil, mas sabe se virar bem rápido com o decorrer do tempo';
+    Citacao := '"A maioria das relíquias são muito frágeis. É um trabalho milimétrico, e uma gama de conhecimentos são adquiridos."';
     DivergenciaNota := 'Página com alterações conflitantes no OneNote: Versão A (Neutro, Ocultismo 70/Avaliação 80/Lábia 70) vs Versão B (Neutro Mau, 80/85/75, Pacto Sombrio). Ficha usa Versão A.';
 
     VidaMax := 11; SanidadeMax := 22;
@@ -995,8 +997,8 @@ begin
     Nacionalidade := 'Americano';
     Tendencia := 'Caótico Bom';
     Linguas := 'Inglês; Espanhol';
-    Conceito := 'Lutador de rua e ex-boxeador protetor dos fracos.';
-    Citacao := '"Meus punhos são minha arma, e a justiça é meu objetivo."';
+    Conceito := '1.90m/42 Anos/Leal Mau/Alemão. Um General do exército Alemão, pertencente a um grupo de mercenários de alto escalão. Não entende sarcasmo, leva tudo ao pé da letra e é muito rigoroso';
+    Citacao := '"Não deixe as cicatrizes te pararem, filho! Ordens são ordens!"';
 
     VidaMax := 14; SanidadeMax := 12;
     ArmCON := 3; ArmPER := 2; ArmCOR := 1; ArmFIS := 3; ArmCRB := 1;
@@ -1071,8 +1073,8 @@ begin
     Nacionalidade := 'Brasileiro';
     Tendencia := 'Neutro';
     Linguas := 'Português; Inglês e Tupi';
-    Conceito := 'Caçador e rastreador protetor da natureza.';
-    Citacao := '"A selva é minha casa, e eu sou seu guardião."';
+    Conceito := '1.86m/39 Anos/Caótico Bom/Ruivo com a barba a fazer. Um Ex-Militar cansado de tanta guerra. Mesmo sendo um veterano, Parece que sua má sorte o leva para outras zonas caóticas (em todas Saulo está do lado perdedor)';
+    Citacao := '"Vivi a minha vida inteira correndo riscos, isso não é nada perto do que já passei."';
 
     VidaMax := 12; SanidadeMax := 16;
     ArmCON := 2; ArmPER := 2; ArmCOR := 1; ArmFIS := 2; ArmCRB := 2;
@@ -1148,8 +1150,8 @@ begin
     Nacionalidade := 'Nórdico';
     Tendencia := 'Leal Neutro';
     Linguas := 'Nórdico Antigo; Inglês';
-    Conceito := 'Guerreiro nórdico com força hereditária ancestral.';
-    Citacao := '"Pela honra dos meus ancestrais, eu lutarei até o fim!"';
+    Conceito := '1.77m/Idade desconhecida/Neutro Bom/Blusa azul acinzentada rasgada, calça jeans cinza rasgada, cabelo liso raspado a crescer, olhos castanhos escuros';
+    Citacao := '"Saiba que estamos no mesmo barco, e farei o possível para não ver um motim em minha tripulação."';
     DivergenciaNota := 'Ficha usa BAL (3) em vez de PER na armadura (mapeado para PER na ficha atual).';
 
     HabilidadesOcultasNoCatalogo := True;
@@ -1227,7 +1229,7 @@ begin
     Tendencia := 'Neutro';
     SentidoAgucado := 'Todos os sentidos exceto visão (cego)';
     Linguas := 'Inglês; Nenhuma outra';
-    Conceito := 'Tábula rasa equipada com Driver experimental implantado no lobo temporal.';
+    Conceito := '1.72m/21 Anos/Americano. Cabelo curto, raspado dos lados';
     Citacao := '"Não existem milagres. Mas existem possibilidades, não é?"';
 
     PericiasOcultasNoCatalogo := True;

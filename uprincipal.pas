@@ -1102,8 +1102,12 @@ begin
     seVidaAtual.Value := CobaiaPlayer.VidaAtual;
     seSanMax.Value := CobaiaPlayer.SanidadeMax;
     seSanAtual.Value := CobaiaPlayer.SanidadeAtual;
-    if Assigned(FPainelCatalogo) and (Trim(CobaiaPlayer.Jogador) <> '') then
-      FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
+    if Assigned(FPainelCatalogo) then
+    begin
+      if Trim(CobaiaPlayer.Jogador) <> '' then
+        FPainelCatalogo.DefinirNomeJogadorPadrao(CobaiaPlayer.Jogador);
+      FPainelCatalogo.DefinirPersonagemAssumido(CobaiaPlayer.PersonagemId);
+    end;
     AtualizarRetratoCobaiaUI;
     AtualizarBarras;
     gbIdentidade.Invalidate;
@@ -1637,19 +1641,19 @@ begin
   with LB.Canvas do
   begin
     Brush.Style := bsSolid;
-    Brush.Color := TokFolhaFundo;
+    Brush.Color := ColWell;
     FillRect(ARect);
 
     ItemR := Classes.Rect(ARect.Left + 2, ARect.Top + 1, ARect.Right - 2, ARect.Bottom - 1);
 
     if Bloq and (not EhMestre) then
     begin
-      // Tarja de censura sobre Folha (texto real nunca renderizado)
+      // Tarja de censura sobre documento bloqueado (texto real nunca renderizado)
       DesenharTarjaCensura(LB.Canvas, ItemR, '???  //  CENSURADO', True, False);
       if IsSel then
       begin
         Brush.Style := bsClear;
-        Pen.Color := TokSangue;
+        Pen.Color := ColCrimsonBright;
         Rectangle(ItemR);
         Brush.Style := bsSolid;
       end;
@@ -1658,13 +1662,13 @@ begin
 
     if IsSel then
     begin
-      Brush.Color := TokFolhaSelecao;
-      Pen.Color := TokSangue;
+      Brush.Color := MixColorVis(ColCard, ColCrimson, 0.22);
+      Pen.Color := ColCrimsonBright;
     end
     else
     begin
-      Brush.Color := TokFolhaFundo;
-      Pen.Color := TokFolhaBorda;
+      Brush.Color := ColWell;
+      Pen.Color := ColWell;
     end;
     Rectangle(ItemR);
 
@@ -1685,10 +1689,10 @@ begin
       TagW := TextWidth(TagTxt) + 10;
       TagR := Classes.Rect(ItemR.Right - TagW - 6, ItemR.Top + 3, ItemR.Right - 6, ItemR.Bottom - 3);
       Brush.Color := TokTarjaFundo;
-      Pen.Color := TokSangue;
+      Pen.Color := TokAmber;
       Rectangle(TagR);
       Brush.Style := bsClear;
-      Font.Color := TokOsso;
+      Font.Color := TokAmber;
       TS.Alignment := taCenter;
       TextRect(TagR, TagR.Left, TagR.Top, TagTxt, TS);
       TxtR.Right := TagR.Left - 6;
@@ -1699,7 +1703,7 @@ begin
     Font.Name := FonteNome(fpTexto);
     Font.Height := -11;
     if IsSel then Font.Style := [fsBold] else Font.Style := [];
-    Font.Color := TokFolhaTexto;
+    Font.Color := ColTxtPrimary;
     TS.Alignment := taLeftJustify;
     TextRect(TxtR, TxtR.Left, TxtR.Top, Txt, TS);
     Brush.Style := bsSolid;
@@ -2037,35 +2041,18 @@ begin
   end
   else if (Ctrl is TMemo) then
   begin
-    if (Ctrl = mmAnotacoes) or (Ctrl = mmDiario) or SameText(Ctrl.Name, 'FMmDossier') then
-    begin
-      TMemo(Ctrl).Color := TokFolhaFundo;
-      TMemo(Ctrl).Font.Color := TokFolhaTexto;
-      TMemo(Ctrl).Font.Name := FonteNome(fpTexto);
-    end
+    TMemo(Ctrl).Color := TokPoco;
+    TMemo(Ctrl).Font.Color := TokOsso;
+    if Ctrl = mmHistorico then
+      TMemo(Ctrl).Font.Name := FonteNome(fpDado)
     else
-    begin
-      TMemo(Ctrl).Color := TokPoco;
-      TMemo(Ctrl).Font.Color := TokOsso;
-      if Ctrl = mmHistorico then
-        TMemo(Ctrl).Font.Name := FonteNome(fpDado)
-      else
-        TMemo(Ctrl).Font.Name := FonteNome(fpTexto);
-    end;
+      TMemo(Ctrl).Font.Name := FonteNome(fpTexto);
     TMemo(Ctrl).ParentFont := False;
   end
   else if (Ctrl is TListBox) then
   begin
-    if Ctrl = lbDocumentos then
-    begin
-      TListBox(Ctrl).Color := TokFolhaFundo;
-      TListBox(Ctrl).Font.Color := TokFolhaTexto;
-    end
-    else
-    begin
-      TListBox(Ctrl).Color := TokPoco;
-      TListBox(Ctrl).Font.Color := TokOsso;
-    end;
+    TListBox(Ctrl).Color := TokPoco;
+    TListBox(Ctrl).Font.Color := TokOsso;
     TListBox(Ctrl).Font.Name := FonteNome(fpTexto);
     TListBox(Ctrl).ParentFont := False;
   end
@@ -2116,32 +2103,31 @@ begin
   pnlDocsRoot.Color := ColDarkBg;
   pnlDocViewer.Color := ColDarkBg;
   if pnlDocsBtnBar <> nil then
-    pnlDocsBtnBar.Color := TokFolhaFundo;
+    pnlDocsBtnBar.Color := ColCard;
   if pnlAnotacoes <> nil then
-    pnlAnotacoes.Color := TokFolhaFundo;
+    pnlAnotacoes.Color := ColCard;
   if pnlDocsLista <> nil then
-    pnlDocsLista.Color := TokFolhaFundo;
+    pnlDocsLista.Color := ColCard;
   pnlEstadoRoot.Color := ColDarkBg;
 
   if lbDocumentos <> nil then
   begin
     lbDocumentos.Style := lbOwnerDrawFixed;
     lbDocumentos.ItemHeight := 26;
-    lbDocumentos.Color := TokFolhaFundo;
-    lbDocumentos.Font.Color := TokFolhaTexto;
+    lbDocumentos.Color := TokPoco;
+    lbDocumentos.Font.Color := TokOsso;
     lbDocumentos.OnDrawItem := @lbDocumentosDrawItem;
   end;
 
   AplicarTemaControle(Self);
 
-  // Rótulos sobre Folha na aba 03 Documentos (contraste escuro legível)
   if laAnotacoes <> nil then
   begin
     laAnotacoes.Transparent := True;
     laAnotacoes.Font.Name := FonteNome(fpDisplay);
     laAnotacoes.Font.Height := -11;
     laAnotacoes.Font.Style := [fsBold];
-    laAnotacoes.Font.Color := TokFolhaTextoMut;
+    laAnotacoes.Font.Color := ColTxtMuted;
     laAnotacoes.ParentFont := False;
   end;
   if laDiario <> nil then
@@ -2150,7 +2136,7 @@ begin
     laDiario.Font.Name := FonteNome(fpDisplay);
     laDiario.Font.Height := -11;
     laDiario.Font.Style := [fsBold];
-    laDiario.Font.Color := TokFolhaTextoMut;
+    laDiario.Font.Color := ColTxtMuted;
     laDiario.ParentFont := False;
   end;
 
@@ -4213,9 +4199,8 @@ var
   P: TPanel;
   W, H, RightLimit: Integer;
   Titulo, RubTxt: string;
-  Accent, BodyCol, HdrCol, BdrCol, TitleCol: TColor;
+  Accent: TColor;
   BCON, BPER, BCOR, BFIS, BCRB: Integer;
-  EhFolha: Boolean;
   TS: TTextStyle;
 begin
   if not (Sender is TPanel) then Exit;
@@ -4225,7 +4210,6 @@ begin
 
   Titulo := 'PAINEL';
   Accent := ColCrimson;
-  EhFolha := (P = pnlDocsLista) or (P = pnlAnotacoes);
   if P = paArmadura then
   begin
     Titulo := 'RESISTÊNCIAS DE ARMADURA';
@@ -4259,7 +4243,7 @@ begin
   else if P = pnlDocsLista then
   begin
     Titulo := 'ARQUIVOS';
-    Accent := TokSangue;
+    Accent := ColBorderHi;
   end
   else if P = pnlAnotacoes then
   begin
@@ -4267,7 +4251,7 @@ begin
       Titulo := 'ANOTAÇÕES — ' + UTF8UpperCase(Trim(CobaiaPlayer.Nome))
     else
       Titulo := 'ANOTAÇÕES';
-    Accent := TokSangue;
+    Accent := ColCrimson;
   end
   else if P = gbCondicoes then
   begin
@@ -4280,50 +4264,32 @@ begin
     Accent := ColTxtMuted;
   end;
 
-  if EhFolha then
-  begin
-    BodyCol := TokFolhaFundo;
-    HdrCol := TokFolhaHdr;
-    BdrCol := TokFolhaBorda;
-    TitleCol := TokFolhaTexto;
-  end
-  else
-  begin
-    BodyCol := ColCard;
-    HdrCol := ColCardHdr;
-    BdrCol := ColBorder;
-    TitleCol := ColTxtPrimary;
-  end;
-
   with P.Canvas do
   begin
-    Brush.Color := BodyCol;
+    Brush.Color := ColCard;
     FillRect(0, 0, W, H);
 
     // Header band
-    Brush.Color := HdrCol;
+    Brush.Color := ColCardHdr;
     FillRect(1, 1, W - 1, 28);
 
     // Filete superior de contraste para reforcar hierarquia de secao
-    if not EhFolha then
-    begin
-      Pen.Color := MixColor(ColBorder, ColBorderHi, 0.35);
-      MoveTo(1, 1);
-      LineTo(W - 1, 1);
-    end;
+    Pen.Color := MixColor(ColBorder, ColBorderHi, 0.35);
+    MoveTo(1, 1);
+    LineTo(W - 1, 1);
 
     // Accent bar on left of header
     Brush.Color := Accent;
     FillRect(1, 1, 4, 28);
 
     // Header bottom rule
-    Pen.Color := BdrCol;
+    Pen.Color := ColBorder;
     MoveTo(1, 28);
     LineTo(W - 1, 28);
 
     // Outer frame
     Brush.Style := bsClear;
-    Pen.Color := BdrCol;
+    Pen.Color := ColBorder;
     Rectangle(0, 0, W, H);
 
     Font.Name := FonteNome(fpDisplay);
@@ -4362,7 +4328,7 @@ begin
     if P = FPnlDurabDev then
       Font.Color := ColAmber
     else
-      Font.Color := TitleCol;
+      Font.Color := ColTxtPrimary;
     TS := TextStyle;
     TS.Alignment := taLeftJustify;
     TS.Layout := tlCenter;
@@ -4601,12 +4567,12 @@ begin
     FillRect(0, 0, W, H);
 
     R := Classes.Rect(Pad, Pad, W - Pad, H - Pad);
-    Brush.Color := TokFolhaFundo;
-    Pen.Color := TokFolhaBorda;
+    Brush.Color := RGBToColor(10, 11, 13);
+    Pen.Color := ColBorder;
     Rectangle(R);
 
     // Corner viewfinder reticles
-    Pen.Color := TokSangue;
+    Pen.Color := ColCrimson;
     MoveTo(R.Left + 8, R.Top + 24); LineTo(R.Left + 8, R.Top + 8); LineTo(R.Left + 24, R.Top + 8);
     MoveTo(R.Right - 24, R.Top + 8); LineTo(R.Right - 8, R.Top + 8); LineTo(R.Right - 8, R.Top + 24);
     MoveTo(R.Left + 8, R.Bottom - 24); LineTo(R.Left + 8, R.Bottom - 8); LineTo(R.Left + 24, R.Bottom - 8);
@@ -4625,14 +4591,25 @@ begin
       TS.SingleLine := True;
       Font.Name := FonteNome(fpTexto);
       Font.Height := -10;
-      Font.Style := [fsBold];
-      Font.Color := TokFolhaTextoMut;
+      Font.Style := [];
+      Font.Color := ColTxtDim;
       TextRect(Classes.Rect(R.Left + 16, R.Bottom - 36, R.Right - 16, R.Bottom - 10), 0, 0,
         'Conteúdo bloqueado — disponível após descoberta em sessão.', TS);
       Brush.Style := bsSolid;
     end
     else if (imgDocumento.Picture = nil) or (imgDocumento.Picture.Graphic = nil) or imgDocumento.Picture.Graphic.Empty then
     begin
+      if (FPicEmblemaWatermark <> nil) and (FPicEmblemaWatermark.Graphic <> nil) and (not FPicEmblemaWatermark.Graphic.Empty) then
+      begin
+        MarcaSize := Min(220, Min(R.Right - R.Left - 40, R.Bottom - R.Top - 40));
+        if MarcaSize > 24 then
+        begin
+          MarcaX := R.Left + ((R.Right - R.Left) - MarcaSize) div 2;
+          MarcaY := R.Top + ((R.Bottom - R.Top) - MarcaSize) div 2;
+          StretchDraw(Classes.Rect(MarcaX, MarcaY, MarcaX + MarcaSize, MarcaY + MarcaSize), FPicEmblemaWatermark.Graphic);
+        end;
+      end;
+
       Brush.Style := bsClear;
       TS := TextStyle;
       TS.Alignment := taCenter;
@@ -4640,15 +4617,15 @@ begin
       TS.Wordbreak := True;
       TS.SingleLine := False;
       Font.Name := FonteNome(fpDisplay);
-      Font.Height := -14;
+      Font.Height := -12;
       Font.Style := [fsBold];
-      Font.Color := TokSangue;
-      TextRect(Classes.Rect(R.Left + 16, H div 2 - 42, R.Right - 16, H div 2 - 2), 0, 0,
+      Font.Color := ColCrimsonText;
+      TextRect(Classes.Rect(R.Left + 16, H div 2 - 40, R.Right - 16, H div 2 - 2), 0, 0,
         'EFÚGIO RPG', TS);
       Font.Name := FonteNome(fpTexto);
-      Font.Height := -11;
+      Font.Height := -10;
       Font.Style := [];
-      Font.Color := TokFolhaTextoMut;
+      Font.Color := ColTxtDim;
       TextRect(Classes.Rect(R.Left + 16, H div 2 + 2, R.Right - 16, H div 2 + 44), 0, 0,
         'Selecione um documento na lista ou use "+ Carregar Documento"', TS);
       Brush.Style := bsSolid;
