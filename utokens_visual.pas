@@ -130,7 +130,13 @@ function RealceSilhuetaEspessura: Integer; inline;
 procedure DefinirConfigRealceSilhueta(Cor: TColor; Espessura: Integer);
 procedure ResetarConfigRealceSilhueta;
 
+// Calcula o bounding box do conteudo nao-transparente (Alpha >= $2000) de um PNG/TRasterImage.
+// Retorna True se o PNG possui canal alfa util e CropR contem a regiao recortada;
+// para imagens opacas ou sem alfa util, retorna False e CropR = Rect(0, 0, Width, Height).
+function ObterBoundingBoxAlfa(Origem: TPicture; out CropR: TRect): Boolean;
+
 // Gera um PNG 32bpp pre-escalado para DrawWxDrawH com contorno de silhueta dilatado atras do item.
+// Se RecortarAlfa=True, recorta o padding transparente (bounding box do alfa) antes do downscale.
 // Se Rotacionar90=True, rotaciona a imagem 90 graus horario antes do downscale e o realce acompanha.
 // Se o PNG nao tiver canal alfa util (fundo opaco), GerouRealce=False e retorna o sprite escalado puro.
 function GerarSpriteComRealceSilhueta(
@@ -140,7 +146,8 @@ function GerarSpriteComRealceSilhueta(
   Espessura: Integer;
   out GerouRealce: Boolean;
   out PaddingUsado: Integer;
-  Rotacionar90: Boolean = False
+  Rotacionar90: Boolean = False;
+  RecortarAlfa: Boolean = True
 ): TPortableNetworkGraphic;
 
 implementation
@@ -721,6 +728,70 @@ begin
   GRealceEspessura := TOK_REALCE_SILHUETA_ESP_PADRAO;
 end;
 
+function CalcularBoundingBoxAlfaIntf(SrcIntf: TLazIntfImage; out CropR: TRect): Boolean;
+var
+  SrcW, SrcH, x, y, MinX, MaxX, MinY, MaxY, TranspCount: Integer;
+begin
+  Result := False;
+  if (SrcIntf = nil) or (SrcIntf.Width <= 0) or (SrcIntf.Height <= 0) then
+  begin
+    CropR := Classes.Rect(0, 0, 0, 0);
+    Exit;
+  end;
+
+  SrcW := SrcIntf.Width;
+  SrcH := SrcIntf.Height;
+  MinX := SrcW;
+  MinY := SrcH;
+  MaxX := -1;
+  MaxY := -1;
+  TranspCount := 0;
+
+  for y := 0 to SrcH - 1 do
+    for x := 0 to SrcW - 1 do
+    begin
+      if SrcIntf.Colors[x, y].Alpha < $2000 then
+        Inc(TranspCount)
+      else
+      begin
+        if x < MinX then MinX := x;
+        if x > MaxX then MaxX := x;
+        if y < MinY then MinY := y;
+        if y > MaxY then MaxY := y;
+      end;
+    end;
+
+  // Exige >= 2% de pixels transparentes e pelo menos 1 pixel opaco para considerar alfa util
+  if (MaxX >= MinX) and (MaxY >= MinY) and ((TranspCount * 50) >= (SrcW * SrcH)) then
+  begin
+    CropR := Classes.Rect(MinX, MinY, MaxX + 1, MaxY + 1);
+    Result := True;
+  end
+  else
+  begin
+    CropR := Classes.Rect(0, 0, SrcW, SrcH);
+    Result := False;
+  end;
+end;
+
+function ObterBoundingBoxAlfa(Origem: TPicture; out CropR: TRect): Boolean;
+var
+  SrcIntf: TLazIntfImage;
+begin
+  Result := False;
+  CropR := Classes.Rect(0, 0, 0, 0);
+  if (Origem = nil) or (Origem.Graphic = nil) or Origem.Graphic.Empty then Exit;
+  CropR := Classes.Rect(0, 0, Origem.Width, Origem.Height);
+  if not (Origem.Graphic is TRasterImage) then Exit;
+
+  SrcIntf := TRasterImage(Origem.Graphic).CreateIntfImage;
+  try
+    Result := CalcularBoundingBoxAlfaIntf(SrcIntf, CropR);
+  finally
+    SrcIntf.Free;
+  end;
+end;
+
 function GerarSpriteComRealceSilhueta(
   Origem: TPicture;
   DrawW, DrawH: Integer;
@@ -728,7 +799,8 @@ function GerarSpriteComRealceSilhueta(
   Espessura: Integer;
   out GerouRealce: Boolean;
   out PaddingUsado: Integer;
-  Rotacionar90: Boolean = False
+  Rotacionar90: Boolean = False;
+  RecortarAlfa: Boolean = True
 ): TPortableNetworkGraphic;
 type
   TOffsetPt = record
@@ -737,7 +809,8 @@ type
 var
   SrcIntf, OutIntf: TLazIntfImage;
   RawDesc: TRawImageDescription;
-  SrcW, SrcH, EffSrcW, EffSrcH, OutW, OutH, Esp, Esp2: Integer;
+  CropR: TRect;
+  SrcW, SrcH, CropW, CropH, EffSrcW, EffSrcH, OutW, OutH, Esp, Esp2: Integer;
   x, y, sx0, sy0, sx1, sy1, ox, oy, nx, ny, k, NumOff, MinD2: Integer;
   fx, fy, srcX, srcY, tx, ty, w00, w10, w01, w11: Double;
   c00, c10, c01, c11, Sc, BgC, OutC: TFPColor;
@@ -745,7 +818,7 @@ var
   Mask: array of Byte;
   Offsets: array of TOffsetPt;
   TranspCount: Integer;
-  TemAlfaUtil: Boolean;
+  AlfaNaOrigem, TemAlfaUtil: Boolean;
   CR, CG, CB: Byte;
   HaloR, HaloG, HaloB, HaloA: Word;
   Sa, Ha, InvSa, OutA: Double;
@@ -767,18 +840,35 @@ begin
     SrcH := SrcIntf.Height;
     if (SrcW <= 0) or (SrcH <= 0) then Exit;
 
+    if RecortarAlfa then
+      AlfaNaOrigem := CalcularBoundingBoxAlfaIntf(SrcIntf, CropR)
+    else
+    begin
+      AlfaNaOrigem := False;
+      CropR := Classes.Rect(0, 0, SrcW, SrcH);
+    end;
+
+    CropW := CropR.Right - CropR.Left;
+    CropH := CropR.Bottom - CropR.Top;
+    if (CropW <= 0) or (CropH <= 0) then
+    begin
+      CropR := Classes.Rect(0, 0, SrcW, SrcH);
+      CropW := SrcW;
+      CropH := SrcH;
+    end;
+
     if Rotacionar90 then
     begin
-      EffSrcW := SrcH;
-      EffSrcH := SrcW;
+      EffSrcW := CropH;
+      EffSrcH := CropW;
     end
     else
     begin
-      EffSrcW := SrcW;
-      EffSrcH := SrcH;
+      EffSrcW := CropW;
+      EffSrcH := CropH;
     end;
 
-    // 1. Downscale bilinear para DrawW x DrawH preservando canal alfa (com rotacao 90° horario opcional)
+    // 1. Downscale bilinear sobre a regiao recortada (CropR) para DrawW x DrawH preservando canal alfa
     SetLength(Scaled, DrawW * DrawH);
     TranspCount := 0;
     for y := 0 to DrawH - 1 do
@@ -801,26 +891,26 @@ begin
 
         if Rotacionar90 then
         begin
-          // Rotacao 90° horario: (fx, fy) no destino -> (fy, SrcH - 1 - fx) na origem
-          srcX := fy;
-          srcY := (SrcH - 1) - fx;
+          // Rotacao 90° horario dentro do bounding box recortado
+          srcX := CropR.Left + fy;
+          srcY := CropR.Top + (CropH - 1) - fx;
         end
         else
         begin
-          srcX := fx;
-          srcY := fy;
+          srcX := CropR.Left + fx;
+          srcY := CropR.Top + fy;
         end;
 
-        if srcX < 0 then srcX := 0;
-        if srcX > SrcW - 1 then srcX := SrcW - 1;
-        if srcY < 0 then srcY := 0;
-        if srcY > SrcH - 1 then srcY := SrcH - 1;
+        if srcX < CropR.Left then srcX := CropR.Left;
+        if srcX > CropR.Right - 1 then srcX := CropR.Right - 1;
+        if srcY < CropR.Top then srcY := CropR.Top;
+        if srcY > CropR.Bottom - 1 then srcY := CropR.Bottom - 1;
 
         sx0 := Trunc(srcX);
-        sx1 := Min(SrcW - 1, sx0 + 1);
+        sx1 := Min(CropR.Right - 1, sx0 + 1);
         tx := srcX - sx0;
         sy0 := Trunc(srcY);
-        sy1 := Min(SrcH - 1, sy0 + 1);
+        sy1 := Min(CropR.Bottom - 1, sy0 + 1);
         ty := srcY - sy0;
 
         c00 := SrcIntf.Colors[sx0, sy0];
@@ -844,8 +934,8 @@ begin
       end;
     end;
 
-    // 2. Checa se o PNG possui canal alfa util (>= 2% de pixels transparentes)
-    TemAlfaUtil := (Espessura > 0) and ((TranspCount * 50) >= (DrawW * DrawH));
+    // 2. Checa se o PNG possui canal alfa util (na origem antes do recorte ou no sprite escalado)
+    TemAlfaUtil := (Espessura > 0) and (AlfaNaOrigem or ((TranspCount * 50) >= (DrawW * DrawH)));
 
     if not TemAlfaUtil then
     begin

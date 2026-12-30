@@ -1741,6 +1741,142 @@ begin
   end;
 end;
 
+procedure TestParte1MaletaCropAlfa;
+var
+  PicLong, PicOpaco, PicEsp: TPicture;
+  Intf, ResIntf: TLazIntfImage;
+  Desc: TRawImageDescription;
+  PngTmp, Res: TPortableNetworkGraphic;
+  CropR: TRect;
+  x, y, Pad: Integer;
+  Gerou, TemAlfa: Boolean;
+  C, PxIn, PxHalo: TFPColor;
+  CaminhoEsp: string;
+begin
+  PicLong := TPicture.Create;
+  PicOpaco := TPicture.Create;
+  PicEsp := TPicture.Create;
+  try
+    // 1. PNG 64x32 com barra horizontal opaca 60x8 (muito padding vertical transparente, como arma longa)
+    Desc.Init_BPP32_B8G8R8A8_BIO_TTB(64, 32);
+    Intf := TLazIntfImage.Create(64, 32);
+    try
+      Intf.DataDescription := Desc;
+      for y := 0 to 31 do
+        for x := 0 to 63 do
+        begin
+          if (x >= 2) and (x <= 61) and (y >= 12) and (y <= 19) then
+          begin
+            C.Red := $9000; C.Green := $9000; C.Blue := $9000; C.Alpha := $FFFF;
+          end
+          else
+          begin
+            C.Red := 0; C.Green := 0; C.Blue := 0; C.Alpha := 0;
+          end;
+          Intf.Colors[x, y] := C;
+        end;
+      PngTmp := TPortableNetworkGraphic.Create;
+      try
+        PngTmp.LoadFromIntfImage(Intf);
+        PicLong.Assign(PngTmp);
+      finally
+        PngTmp.Free;
+      end;
+    finally
+      Intf.Free;
+    end;
+
+    TemAlfa := ObterBoundingBoxAlfa(PicLong, CropR);
+    AssertTrue(TemAlfa, 'ObterBoundingBoxAlfa detecta alfa util em item longo com padding');
+    AssertEqInt(2, CropR.Left, 'CropR.Left = 2');
+    AssertEqInt(12, CropR.Top, 'CropR.Top = 12');
+    AssertEqInt(62, CropR.Right, 'CropR.Right = 62');
+    AssertEqInt(20, CropR.Bottom, 'CropR.Bottom = 20');
+
+    // 2. Realce com crop alfa: conteudo preenche ponta a ponta e contorno vermelho envolve as bordas
+    Res := GerarSpriteComRealceSilhueta(PicLong, 60, 8, TokSangue, 2, Gerou, Pad, False, True);
+    try
+      AssertTrue(Res <> nil, 'Sprite recortado gera PNG valido');
+      AssertTrue(Gerou, 'Sprite recortado mantem realce de silhueta');
+      AssertEqInt(2, Pad, 'Padding do contorno = 2px');
+      AssertEqInt(64, Res.Width, 'Largura com contorno = 60 + 4');
+      AssertEqInt(12, Res.Height, 'Altura com contorno = 8 + 4');
+      ResIntf := Res.CreateIntfImage;
+      try
+        PxIn := ResIntf.Colors[Pad, Pad];
+        PxHalo := ResIntf.Colors[0, Pad];
+        AssertTrue(PxIn.Alpha >= $E000, 'Conteudo recortado encosta na borda (ponta a ponta)');
+        AssertTrue((PxHalo.Alpha > 0) and (PxHalo.Red > PxHalo.Blue), 'Contorno vermelho envolve a ponta recortada');
+      finally
+        ResIntf.Free;
+      end;
+    finally
+      Res.Free;
+    end;
+
+    // 3. Mesmo item longo rotacionado 90° horario: ocupa 8x60 + contorno 2px
+    Res := GerarSpriteComRealceSilhueta(PicLong, 8, 60, TokSangue, 2, Gerou, Pad, True, True);
+    try
+      AssertTrue(Res <> nil, 'Sprite longo rotacionado gera PNG valido');
+      AssertTrue(Gerou, 'Sprite longo rotacionado mantem realce');
+      AssertEqInt(12, Res.Width, 'Largura rotacionada = 8 + 4');
+      AssertEqInt(64, Res.Height, 'Altura rotacionada = 60 + 4');
+      ResIntf := Res.CreateIntfImage;
+      try
+        PxIn := ResIntf.Colors[Pad, Pad];
+        PxHalo := ResIntf.Colors[Pad, 0];
+        AssertTrue(PxIn.Alpha >= $E000, 'Sprite rotacionado preenche ponta superior');
+        AssertTrue((PxHalo.Alpha > 0) and (PxHalo.Red > PxHalo.Blue), 'Contorno vermelho acompanha rotacao 90');
+      finally
+        ResIntf.Free;
+      end;
+    finally
+      Res.Free;
+    end;
+
+    // 4. PNG totalmente opaco nao recorta nem gera realce
+    Desc.Init_BPP32_B8G8R8A8_BIO_TTB(24, 24);
+    Intf := TLazIntfImage.Create(24, 24);
+    try
+      Intf.DataDescription := Desc;
+      C.Red := $7000; C.Green := $7000; C.Blue := $7000; C.Alpha := $FFFF;
+      for y := 0 to 23 do
+        for x := 0 to 23 do
+          Intf.Colors[x, y] := C;
+      PngTmp := TPortableNetworkGraphic.Create;
+      try
+        PngTmp.LoadFromIntfImage(Intf);
+        PicOpaco.Assign(PngTmp);
+      finally
+        PngTmp.Free;
+      end;
+    finally
+      Intf.Free;
+    end;
+    TemAlfa := ObterBoundingBoxAlfa(PicOpaco, CropR);
+    AssertTrue(not TemAlfa, 'PNG opaco retorna False em ObterBoundingBoxAlfa');
+    AssertEqInt(24, CropR.Right - CropR.Left, 'PNG opaco mantem largura inteira');
+    AssertEqInt(24, CropR.Bottom - CropR.Top, 'PNG opaco mantem altura inteira');
+
+    // 5. Asset real da escopeta (se disponivel): recorta padding vertical significativo
+    CaminhoEsp := 'assets/itens/armas-de-fogo/espingarda.png';
+    if not FileExists(CaminhoEsp) then
+      CaminhoEsp := '../assets/itens/armas-de-fogo/espingarda.png';
+    if FileExists(CaminhoEsp) then
+    begin
+      PicEsp.LoadFromFile(CaminhoEsp);
+      TemAlfa := ObterBoundingBoxAlfa(PicEsp, CropR);
+      AssertTrue(TemAlfa, 'espingarda.png possui canal alfa util');
+      AssertTrue((CropR.Bottom - CropR.Top) < (PicEsp.Height div 2),
+        'espingarda.png reduz altura transparente em mais de 50% apos crop alfa');
+    end;
+  finally
+    PicEsp.Free;
+    PicOpaco.Free;
+    PicLong.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1763,6 +1899,7 @@ begin
   TestRealceSilhuetaMaleta;
   TestTarjaCensuraESlotsBloqueados;
   TestApresentacaoCobaiaEFatia6;
+  TestParte1MaletaCropAlfa;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

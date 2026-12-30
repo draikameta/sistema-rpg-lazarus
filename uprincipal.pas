@@ -483,6 +483,7 @@ type
     FBufMaletaFundo: TBitmap;
     FMaletaFundoKey: string;
     FCacheRealceItens: TStringList;
+    FCacheDimAlfaItens: TStringList;
     FBtnSalvarBaseDev: TSpeedButton;
     FPainelArmadura: TPanelArmaduraOVS;
     FBtnAbrirArmaduras: TSpeedButton;
@@ -539,6 +540,8 @@ type
     function ObterSpinEditPorLabel(Lbl: TLabel): TSpinEdit;
     function ObterImagemCache(const CaminhoRelativo: string): TPicture;
     procedure LimparCacheImagens;
+    procedure ObterDimensoesVisiveisItem(const CaminhoRelativo: string; Pic: TPicture;
+      out CropW, CropH: Integer);
     function ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
     function ObterSpriteRealceMaleta(const CaminhoRelativo: string;
       DrawW, DrawH: Integer; CorRealce: TColor; Espessura: Integer;
@@ -1429,6 +1432,8 @@ var
   i: Integer;
 begin
   LimparCacheRealceItens;
+  if FCacheDimAlfaItens <> nil then
+    FCacheDimAlfaItens.Clear;
   if CacheImagensItens = nil then Exit;
   for i := 0 to CacheImagensItens.Count - 1 do
     if CacheImagensItens.Objects[i] <> nil then
@@ -1436,12 +1441,59 @@ begin
   CacheImagensItens.Clear;
 end;
 
+procedure TForm1.ObterDimensoesVisiveisItem(const CaminhoRelativo: string; Pic: TPicture;
+  out CropW, CropH: Integer);
+var
+  Idx: Integer;
+  Empacotado: PtrInt;
+  CropR: TRect;
+begin
+  CropW := 0;
+  CropH := 0;
+  if (Pic = nil) or (Pic.Width <= 0) or (Pic.Height <= 0) then Exit;
+  CropW := Pic.Width;
+  CropH := Pic.Height;
+  if Trim(CaminhoRelativo) = '' then Exit;
+
+  if FCacheDimAlfaItens = nil then
+  begin
+    FCacheDimAlfaItens := TStringList.Create;
+    FCacheDimAlfaItens.Sorted := True;
+    FCacheDimAlfaItens.Duplicates := dupIgnore;
+  end;
+
+  Idx := FCacheDimAlfaItens.IndexOf(CaminhoRelativo);
+  if Idx >= 0 then
+  begin
+    Empacotado := PtrInt(FCacheDimAlfaItens.Objects[Idx]);
+    CropW := (Empacotado shr 16) and $FFFF;
+    CropH := Empacotado and $FFFF;
+    if (CropW <= 0) or (CropH <= 0) then
+    begin
+      CropW := Pic.Width;
+      CropH := Pic.Height;
+    end;
+    Exit;
+  end;
+
+  if ObterBoundingBoxAlfa(Pic, CropR) then
+  begin
+    CropW := Max(1, CropR.Right - CropR.Left);
+    CropH := Max(1, CropR.Bottom - CropR.Top);
+  end;
+  Empacotado := (PtrInt(CropW and $FFFF) shl 16) or PtrInt(CropH and $FFFF);
+  FCacheDimAlfaItens.AddObject(CaminhoRelativo, TObject(Empacotado));
+end;
+
 function TForm1.ItemDeveRotacionar90(Item: TItem; Pic: TPicture): Boolean;
+var
+  VisW, VisH: Integer;
 begin
   Result := False;
   if (Item = nil) or (Pic = nil) then Exit;
-  if (Item.Largura <> Item.Altura) and (Pic.Width <> Pic.Height) then
-    Result := ((Item.Largura > Item.Altura) <> (Pic.Width > Pic.Height))
+  ObterDimensoesVisiveisItem(Item.ImagemArquivo, Pic, VisW, VisH);
+  if (Item.Largura <> Item.Altura) and (VisW <> VisH) then
+    Result := ((Item.Largura > Item.Altura) <> (VisW > VisH))
   else
     Result := Item.Rotacionado;
 end;
@@ -3003,6 +3055,7 @@ begin
   LimparCacheImagens;
   CacheImagensItens.Free;
   if Assigned(FCacheRealceItens) then FCacheRealceItens.Free;
+  if Assigned(FCacheDimAlfaItens) then FCacheDimAlfaItens.Free;
   if Assigned(FPicRetratoAtual) then FPicRetratoAtual.Free;
   if Assigned(FPicEmblemaIcone) then FPicEmblemaIcone.Free;
   if Assigned(FPicEmblemaDark) then FPicEmblemaDark.Free;
@@ -5016,7 +5069,8 @@ var
   Item, ItemHover: TItem;
   Pic: TPicture;
   RealcePng: TPortableNetworkGraphic;
-  ImgW, ImgH, DispW, DispH, DrawW, DrawH, Pad, EspUsada, PadRealce: Integer;
+  ImgW, ImgH, VisW, VisH, DispW, DispH, DrawW, DrawH, Pad, EspUsada, PadRealce: Integer;
+  BoxH, AreaTop, AreaH: Integer;
   Scale: Double;
   TileCol, BdrCol, GhostCol, GhostFill: TColor;
   Txt, SzTag, FundoKey: string;
@@ -5308,28 +5362,38 @@ begin
           Brush.Style := bsSolid;
         end;
 
-        // PNG Sprite com realce de silhueta alfa cacheado (somente na maleta) + rotacao 90°
+        // PNG Sprite com recorte do bounding box alfa + realce de silhueta cacheado (somente na maleta) + rotacao 90°
         Pic := ObterImagemCache(Item.ImagemArquivo);
         if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
         begin
           EspUsada := RealceSilhuetaEspessura;
           if Item = ItemSelecionado then
             EspUsada := Min(TOK_REALCE_SILHUETA_ESP_MAX, EspUsada + 1);
-          Pad := 5 + EspUsada;
+          // Margem justa para o contorno caber dentro da caixa sem encolher itens longos
+          Pad := 2 + EspUsada;
+          BoxH := ItemRect.Bottom - ItemRect.Top;
+          AreaTop := ItemRect.Top + Pad;
+          // Em caixas altas (>= 2 celulas), preserva a faixa do nome no rodape;
+          // em caixas de 1 linha (ex.: 4x1), aproveita toda a altura para preencher de ponta a ponta.
+          if BoxH >= 96 then
+            AreaH := (ItemRect.Bottom - 18) - AreaTop - 2
+          else
+            AreaH := BoxH - Pad * 2;
           DispW := (ItemRect.Right - ItemRect.Left) - Pad * 2;
-          DispH := (ItemRect.Bottom - ItemRect.Top) - Pad * 2;
+          DispH := AreaH;
           if (DispW > 0) and (DispH > 0) then
           begin
+            ObterDimensoesVisiveisItem(Item.ImagemArquivo, Pic, VisW, VisH);
             Rot90 := ItemDeveRotacionar90(Item, Pic);
             if Rot90 then
             begin
-              ImgW := Pic.Height;
-              ImgH := Pic.Width;
+              ImgW := VisH;
+              ImgH := VisW;
             end
             else
             begin
-              ImgW := Pic.Width;
-              ImgH := Pic.Height;
+              ImgW := VisW;
+              ImgH := VisH;
             end;
             Scale := DispW / ImgW;
             if (DispH / ImgH) < Scale then
@@ -5337,7 +5401,12 @@ begin
             DrawW := Max(1, Round(ImgW * Scale));
             DrawH := Max(1, Round(ImgH * Scale));
             DestRect.Left := ItemRect.Left + ((ItemRect.Right - ItemRect.Left) - DrawW) div 2;
-            DestRect.Top := ItemRect.Top + ((ItemRect.Bottom - ItemRect.Top) - DrawH) div 2;
+            if BoxH >= 96 then
+              DestRect.Top := AreaTop + Max(0, (DispH - DrawH) div 2)
+            else if (BoxH >= 32) and (DrawH <= (BoxH - 18 - Pad)) then
+              DestRect.Top := ItemRect.Top + Pad + Max(0, ((BoxH - 18 - Pad) - DrawH) div 2)
+            else
+              DestRect.Top := ItemRect.Top + Pad + Max(0, (DispH - DrawH) div 2);
             DestRect.Right := DestRect.Left + DrawW;
             DestRect.Bottom := DestRect.Top + DrawH;
             RealcePng := ObterSpriteRealceMaleta(Item.ImagemArquivo, DrawW, DrawH,
@@ -5492,26 +5561,27 @@ begin
       Rectangle(GhostRect);
       Pen.Width := 1;
 
-      // Desenha o sprite rotacionado + realce no preview/ghost durante o arrastar
+      // Desenha o sprite recortado + rotacionado + realce no preview/ghost durante o arrastar
       Pic := ObterImagemCache(ItemSegurado.ImagemArquivo);
       if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
       begin
         EspUsada := RealceSilhuetaEspessura;
-        Pad := 5 + EspUsada;
+        Pad := 2 + EspUsada;
         DispW := (GhostRect.Right - GhostRect.Left) - Pad * 2;
         DispH := (GhostRect.Bottom - GhostRect.Top) - Pad * 2;
         if (DispW > 0) and (DispH > 0) then
         begin
+          ObterDimensoesVisiveisItem(ItemSegurado.ImagemArquivo, Pic, VisW, VisH);
           Rot90 := ItemDeveRotacionar90(ItemSegurado, Pic);
           if Rot90 then
           begin
-            ImgW := Pic.Height;
-            ImgH := Pic.Width;
+            ImgW := VisH;
+            ImgH := VisW;
           end
           else
           begin
-            ImgW := Pic.Width;
-            ImgH := Pic.Height;
+            ImgW := VisW;
+            ImgH := VisH;
           end;
           Scale := DispW / ImgW;
           if (DispH / ImgH) < Scale then
