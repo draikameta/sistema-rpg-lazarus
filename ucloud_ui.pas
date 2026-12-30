@@ -19,6 +19,7 @@ type
     FCobaia: TCobaia;
     FCatalogo: TGerenciadorCatalogoMesa;
     FGerenciadorTestes: TGerenciadorTestesMesa;
+    FGerenciadorIniciativa: TGerenciadorIniciativaMesa;
     FTema: TTemaPersonagemOVS;
     FAutoSync: Boolean;
     FLoginEmAndamento: Boolean;
@@ -39,6 +40,10 @@ type
     FLogExibidoMestre: TEntradaLogMestreArray;
     FPedidosPendMestre: TSolicitacaoMestreArray;
     FSelectedLogId: string;
+    FSelectedIniIdx: Integer;
+    FDragIniFromIdx: Integer;
+    FDragIniTargetIdx: Integer;
+    FDraggingIni: Boolean;
     FFiltroFeed: Integer;
     FScrollFeedIdx: Integer;
     FSelectedFichaIdx: Integer;
@@ -50,6 +55,7 @@ type
     FAtmosfera: TAtmosferaPersonagem;
     FBufMonitor: TBitmap;
     FBufFeed: TBitmap;
+    FBufIniciativa: TBitmap;
 
     FOnCobaiaAtualizada: TNotifyEvent;
     FOnConexaoMudou: TNotifyEvent;
@@ -155,6 +161,30 @@ type
     FBtnCancelarPedido: TSpeedButton;
     FLbTesteStatus: TLabel;
 
+    // Direita (Mestre): Iniciativa Única Automatizada (Combate)
+    FPnlMestreIniciativa: TPanel;
+    FLbIniPart: TLabel;
+    FCbIniAdicionar: TComboBox;
+    FChkIniOculto: TCheckBox;
+    FBtnIniAdicionar: TSpeedButton;
+    FLbIniNpcNome: TLabel;
+    FPnlWrapIniNpcNome: TPanel;
+    FEdIniNpcNome: TEdit;
+    FLbIniNpcMov: TLabel;
+    FSeIniNpcMov: TSpinEdit;
+    FLbIniNpcDes: TLabel;
+    FSeIniNpcDes: TSpinEdit;
+    FBtnIniRolar: TSpeedButton;
+    FBtnIniRolarPend: TSpeedButton;
+    FBtnIniFechar: TSpeedButton;
+    FBtnIniRecalcular: TSpeedButton;
+    FBtnIniProximo: TSpeedButton;
+    FBtnIniOcultar: TSpeedButton;
+    FBtnIniRemover: TSpeedButton;
+    FBtnIniEncerrar: TSpeedButton;
+    FPbIniciativaMestre: TPaintBox;
+    FLbIniStatus: TLabel;
+
     FPnlMestreCodigo: TPanel;
     FLbItemCat: TLabel;
     FCbItemCat: TComboBox;
@@ -216,6 +246,9 @@ type
     procedure PopularAlvosTesteUI;
     procedure AtualizarPedidosPendentesUI;
     procedure AtualizarConsequenciaSelecionadaUI;
+    procedure PopularAlvosIniciativaUI;
+    procedure PublicarIniciativaPublicaSeConectado;
+    function HitTestIniciativaRow(Y: Integer): Integer;
     procedure NotificarFluxoMesaAlterado;
     function ContarRolagensFiltradas: Integer;
     function RolagemPassaFiltro(const R: TEntradaLogMestre): Boolean;
@@ -231,6 +264,7 @@ type
     procedure MestreBannerPaint(Sender: TObject);
     procedure PbMonitorCobaiasPaint(Sender: TObject);
     procedure PbFeedRolagensPaint(Sender: TObject);
+    procedure PbIniciativaMestrePaint(Sender: TObject);
     procedure PbItemPreviewPaint(Sender: TObject);
     procedure PbDocPreviewPaint(Sender: TObject);
     procedure ComboDarkDrawItem(Control: TWinControl; Index: Integer;
@@ -244,6 +278,11 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure PbFeedMouseWheel(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+    procedure PbIniciativaMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure PbIniciativaMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure PbIniciativaMouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
 
     procedure BtnGoogleClick(Sender: TObject);
     procedure BtnConectarClick(Sender: TObject);
@@ -263,6 +302,16 @@ type
     procedure BtnCancelarPedidoClick(Sender: TObject);
     procedure BtnSalvarConseqClick(Sender: TObject);
     procedure BtnPublicarConseqClick(Sender: TObject);
+    procedure CbIniAdicionarChange(Sender: TObject);
+    procedure BtnIniAdicionarClick(Sender: TObject);
+    procedure BtnIniRolarClick(Sender: TObject);
+    procedure BtnIniRolarPendClick(Sender: TObject);
+    procedure BtnIniFecharClick(Sender: TObject);
+    procedure BtnIniRecalcularClick(Sender: TObject);
+    procedure BtnIniProximoClick(Sender: TObject);
+    procedure BtnIniOcultarClick(Sender: TObject);
+    procedure BtnIniRemoverClick(Sender: TObject);
+    procedure BtnIniEncerrarClick(Sender: TObject);
     procedure CbItemCatChange(Sender: TObject);
     procedure CbItemPresetChange(Sender: TObject);
     procedure CbItemImgChange(Sender: TObject);
@@ -283,7 +332,9 @@ type
     procedure Configurar(ACliente: TCloudClienteOVS; ACobaia: TCobaia;
       ACatalogo: TGerenciadorCatalogoMesa);
     procedure DefinirGerenciadorTestes(AGer: TGerenciadorTestesMesa);
+    procedure DefinirGerenciadorIniciativa(AGer: TGerenciadorIniciativaMesa);
     procedure AtualizarFluxoTestesUI;
+    procedure AtualizarFluxoIniciativaUI;
     procedure DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
     procedure TickAtmosfera;
     procedure AtualizarReferenciaCobaia(ACobaia: TCobaia);
@@ -291,6 +342,8 @@ type
     procedure DefinirModoDev(Ativo: Boolean);
     procedure CarregarDemoMestre;
     procedure CarregarExemploLogDev;
+    procedure CarregarExemploIniciativaDev;
+    procedure RolarParaIniciativa;
     function ModoMestreAtivo: Boolean;
     procedure ProcessarTickLogin;
     procedure ExecutarSincronizacaoCompleta(Silencioso: Boolean = True);
@@ -552,6 +605,7 @@ begin
   FItemCorSelecionada := RGBToColor(110, 48, 52);
   FBufMonitor := TBitmap.Create;
   FBufFeed := TBitmap.Create;
+  FBufIniciativa := TBitmap.Create;
   FAutoSync := False;
   FLoginEmAndamento := False;
   FUltimoSyncTxt := '--';
@@ -562,6 +616,10 @@ begin
   FScrollFeedIdx := 0;
   FSelectedFichaIdx := -1;
   FHoverFichaIdx := -1;
+  FSelectedIniIdx := -1;
+  FDragIniFromIdx := -1;
+  FDragIniTargetIdx := -1;
+  FDraggingIni := False;
 
   // Barra superior Cloud
   FPnlTopo := TPanel.Create(Self);
@@ -910,6 +968,141 @@ begin
   FLbTesteStatus := CriarLabelFixo(FPnlMestreTestes,
     'Escolha um jogador para enviar pedido à fila ou selecione NPC/Criatura para rolar direto.', ColTxtDimC, False, -10);
 
+  // --- Mestre: Iniciativa Única Automatizada (Teste de Destreza -> MOV -> DES) ---
+  FPnlMestreIniciativa := CriarCard(FPnlMestreCard, 'MESTRE // INICIATIVA (COMBATE)', 5);
+  FLbIniPart := CriarLabelFixo(FPnlMestreIniciativa, 'Particip.:', ColTxtMutC, True, -10);
+  FCbIniAdicionar := TComboBox.Create(Self);
+  FCbIniAdicionar.Parent := FPnlMestreIniciativa;
+  FCbIniAdicionar.Style := csOwnerDrawFixed;
+  FCbIniAdicionar.Color := ColMestreWell;
+  FCbIniAdicionar.Font.Name := FonteNome(fpTexto);
+  FCbIniAdicionar.Font.Height := -11;
+  FCbIniAdicionar.Font.Color := ColMestreOsso;
+  FCbIniAdicionar.ItemHeight := 20;
+  FCbIniAdicionar.OnDrawItem := @ComboDarkDrawItem;
+  FCbIniAdicionar.OnChange := @CbIniAdicionarChange;
+
+  FChkIniOculto := TCheckBox.Create(Self);
+  FChkIniOculto.Parent := FPnlMestreIniciativa;
+  FChkIniOculto.Caption := 'Oculto (???)';
+  FChkIniOculto.Checked := False;
+  FChkIniOculto.Font.Name := FonteNome(fpTexto);
+  FChkIniOculto.Font.Height := -10;
+  FChkIniOculto.Font.Color := ColTxtMutC;
+
+  FBtnIniAdicionar := TSpeedButton.Create(Self);
+  FBtnIniAdicionar.Parent := FPnlMestreIniciativa;
+  FBtnIniAdicionar.Tag := 0;
+  FBtnIniAdicionar.Caption := '+ ADICIONAR';
+  FBtnIniAdicionar.Cursor := crHandPoint;
+  FBtnIniAdicionar.Flat := True;
+  FBtnIniAdicionar.OnPaint := @BotaoPaint;
+  FBtnIniAdicionar.OnClick := @BtnIniAdicionarClick;
+
+  FLbIniNpcNome := CriarLabelFixo(FPnlMestreIniciativa, 'NPC/Criat.:', ColTxtMutC, True, -10);
+  FPnlWrapIniNpcNome := CriarWrapperEdit(FPnlMestreIniciativa, FEdIniNpcNome, 'Ex.: Criatura do Corredor');
+  FLbIniNpcMov := CriarLabelFixo(FPnlMestreIniciativa, 'MOV:', ColTxtMutC, True, -10);
+  FSeIniNpcMov := TSpinEdit.Create(Self);
+  FSeIniNpcMov.Parent := FPnlMestreIniciativa;
+  FSeIniNpcMov.MinValue := 0;
+  FSeIniNpcMov.MaxValue := 99;
+  FSeIniNpcMov.Value := 9;
+  FSeIniNpcMov.Color := ColMestreWell;
+  FSeIniNpcMov.Font.Color := ColMestreOsso;
+
+  FLbIniNpcDes := CriarLabelFixo(FPnlMestreIniciativa, 'DES:', ColTxtMutC, True, -10);
+  FSeIniNpcDes := TSpinEdit.Create(Self);
+  FSeIniNpcDes.Parent := FPnlMestreIniciativa;
+  FSeIniNpcDes.MinValue := 1;
+  FSeIniNpcDes.MaxValue := 100;
+  FSeIniNpcDes.Value := 50;
+  FSeIniNpcDes.Color := ColMestreWell;
+  FSeIniNpcDes.Font.Color := ColMestreOsso;
+
+  FBtnIniRolar := TSpeedButton.Create(Self);
+  FBtnIniRolar.Parent := FPnlMestreIniciativa;
+  FBtnIniRolar.Tag := 5;
+  FBtnIniRolar.Caption := 'ROLAR INICIATIVA';
+  FBtnIniRolar.Cursor := crHandPoint;
+  FBtnIniRolar.Flat := True;
+  FBtnIniRolar.OnPaint := @BotaoPaint;
+  FBtnIniRolar.OnClick := @BtnIniRolarClick;
+
+  FBtnIniRolarPend := TSpeedButton.Create(Self);
+  FBtnIniRolarPend.Parent := FPnlMestreIniciativa;
+  FBtnIniRolarPend.Tag := 0;
+  FBtnIniRolarPend.Caption := 'ROLAR PENDENTE';
+  FBtnIniRolarPend.Cursor := crHandPoint;
+  FBtnIniRolarPend.Flat := True;
+  FBtnIniRolarPend.OnPaint := @BotaoPaint;
+  FBtnIniRolarPend.OnClick := @BtnIniRolarPendClick;
+
+  FBtnIniFechar := TSpeedButton.Create(Self);
+  FBtnIniFechar.Parent := FPnlMestreIniciativa;
+  FBtnIniFechar.Tag := 0;
+  FBtnIniFechar.Caption := 'ORDENAR / FECHAR';
+  FBtnIniFechar.Cursor := crHandPoint;
+  FBtnIniFechar.Flat := True;
+  FBtnIniFechar.OnPaint := @BotaoPaint;
+  FBtnIniFechar.OnClick := @BtnIniFecharClick;
+
+  FBtnIniRecalcular := TSpeedButton.Create(Self);
+  FBtnIniRecalcular.Parent := FPnlMestreIniciativa;
+  FBtnIniRecalcular.Tag := 0;
+  FBtnIniRecalcular.Caption := 'RECALCULAR';
+  FBtnIniRecalcular.Cursor := crHandPoint;
+  FBtnIniRecalcular.Flat := True;
+  FBtnIniRecalcular.OnPaint := @BotaoPaint;
+  FBtnIniRecalcular.OnClick := @BtnIniRecalcularClick;
+
+  FBtnIniProximo := TSpeedButton.Create(Self);
+  FBtnIniProximo.Parent := FPnlMestreIniciativa;
+  FBtnIniProximo.Tag := 5;
+  FBtnIniProximo.Caption := 'PRÓXIMO TURNO';
+  FBtnIniProximo.Cursor := crHandPoint;
+  FBtnIniProximo.Flat := True;
+  FBtnIniProximo.OnPaint := @BotaoPaint;
+  FBtnIniProximo.OnClick := @BtnIniProximoClick;
+
+  FBtnIniOcultar := TSpeedButton.Create(Self);
+  FBtnIniOcultar.Parent := FPnlMestreIniciativa;
+  FBtnIniOcultar.Tag := 0;
+  FBtnIniOcultar.Caption := 'OCULTAR / REVELAR';
+  FBtnIniOcultar.Cursor := crHandPoint;
+  FBtnIniOcultar.Flat := True;
+  FBtnIniOcultar.OnPaint := @BotaoPaint;
+  FBtnIniOcultar.OnClick := @BtnIniOcultarClick;
+
+  FBtnIniRemover := TSpeedButton.Create(Self);
+  FBtnIniRemover.Parent := FPnlMestreIniciativa;
+  FBtnIniRemover.Tag := 0;
+  FBtnIniRemover.Caption := 'REMOVER';
+  FBtnIniRemover.Cursor := crHandPoint;
+  FBtnIniRemover.Flat := True;
+  FBtnIniRemover.OnPaint := @BotaoPaint;
+  FBtnIniRemover.OnClick := @BtnIniRemoverClick;
+
+  FBtnIniEncerrar := TSpeedButton.Create(Self);
+  FBtnIniEncerrar.Parent := FPnlMestreIniciativa;
+  FBtnIniEncerrar.Tag := 0;
+  FBtnIniEncerrar.Caption := 'ENCERRAR COMBATE';
+  FBtnIniEncerrar.Cursor := crHandPoint;
+  FBtnIniEncerrar.Flat := True;
+  FBtnIniEncerrar.OnPaint := @BotaoPaint;
+  FBtnIniEncerrar.OnClick := @BtnIniEncerrarClick;
+
+  FPbIniciativaMestre := TPaintBox.Create(Self);
+  FPbIniciativaMestre.Parent := FPnlMestreIniciativa;
+  FPbIniciativaMestre.Cursor := crHandPoint;
+  FPbIniciativaMestre.OnPaint := @PbIniciativaMestrePaint;
+  FPbIniciativaMestre.OnMouseDown := @PbIniciativaMouseDown;
+  FPbIniciativaMestre.OnMouseMove := @PbIniciativaMouseMove;
+  FPbIniciativaMestre.OnMouseUp := @PbIniciativaMouseUp;
+
+  FLbIniStatus := CriarLabelFixo(FPnlMestreIniciativa,
+    'Ordem: Teste de Destreza -> MOV efetivo -> Destreza. Arraste linhas para ajuste manual.',
+    ColTxtDimC, False, -10);
+
   // --- Mestre: Log de Rolagens (EXCLUSIVO DO MESTRE) + Consequência Manual ---
   FPnlCardFeed := CriarCard(FPnlMestreCard, 'MESTRE // LOG DE ROLAGENS DA MESA', 5);
   FBtnFeedTodos := TSpeedButton.Create(Self);
@@ -1131,6 +1324,7 @@ begin
   end;
   FSelectedLogId := '';
   PopularAlvosTesteUI;
+  PopularAlvosIniciativaUI;
   FInicializado := True;
   AtualizarEstadosBotoes;
   AtualizarLayout;
@@ -1141,6 +1335,7 @@ begin
   FPicDocPreview.Free;
   FPicItemPreview.Free;
   FCaminhosDocsMestre.Free;
+  FBufIniciativa.Free;
   FBufFeed.Free;
   FBufMonitor.Free;
   FHistoricoCodigos.Free;
@@ -1493,6 +1688,8 @@ begin
   FPnlMestreConvite.Invalidate;
   FPnlMestreCobaias.Invalidate;
   FPnlMestreTestes.Invalidate;
+  FPnlMestreIniciativa.Invalidate;
+  FPbIniciativaMestre.Invalidate;
   FPbMonitorCobaias.Invalidate;
   FPnlMestreCodigo.Invalidate;
   FPnlMestreDoc.Invalidate;
@@ -1504,6 +1701,116 @@ procedure TPanelCloudOVS.DefinirGerenciadorTestes(AGer: TGerenciadorTestesMesa);
 begin
   FGerenciadorTestes := AGer;
   AtualizarFluxoTestesUI;
+end;
+
+procedure TPanelCloudOVS.DefinirGerenciadorIniciativa(AGer: TGerenciadorIniciativaMesa);
+begin
+  FGerenciadorIniciativa := AGer;
+  AtualizarFluxoIniciativaUI;
+end;
+
+procedure TPanelCloudOVS.PopularAlvosIniciativaUI;
+var
+  i, PrevIdx: Integer;
+begin
+  if FCbIniAdicionar = nil then Exit;
+  PrevIdx := FCbIniAdicionar.ItemIndex;
+  FCbIniAdicionar.Items.BeginUpdate;
+  try
+    FCbIniAdicionar.Items.Clear;
+    for i := 0 to High(FFichasMesa) do
+    begin
+      if Trim(FFichasMesa[i].Jogador) <> '' then
+        FCbIniAdicionar.Items.Add(Format('%s (%s) • MOV %s / DES %d',
+          [FFichasMesa[i].Nome, FFichasMesa[i].Jogador,
+           FormatarMovimentoCurto(FFichasMesa[i].MovimentoEfetivo), FFichasMesa[i].Destreza]))
+      else
+        FCbIniAdicionar.Items.Add(Format('%s • MOV %s / DES %d',
+          [FFichasMesa[i].Nome, FormatarMovimentoCurto(FFichasMesa[i].MovimentoEfetivo),
+           FFichasMesa[i].Destreza]));
+    end;
+    if (Length(FFichasMesa) = 0) and (FCobaia <> nil) then
+      FCbIniAdicionar.Items.Add(Format('%s (Local) • MOV %d / DES %d',
+        [FCobaia.Nome, FCobaia.Movimento, FCobaia.Fis.Destreza]));
+    FCbIniAdicionar.Items.Add('[+ NPC / Criatura manual]');
+    if (PrevIdx >= 0) and (PrevIdx < FCbIniAdicionar.Items.Count) then
+      FCbIniAdicionar.ItemIndex := PrevIdx
+    else
+      FCbIniAdicionar.ItemIndex := 0;
+  finally
+    FCbIniAdicionar.Items.EndUpdate;
+  end;
+  CbIniAdicionarChange(nil);
+end;
+
+procedure TPanelCloudOVS.PublicarIniciativaPublicaSeConectado;
+var
+  Fila: TFilaPublicaIniciativa;
+  MsgErr: string;
+begin
+  if (FGerenciadorIniciativa = nil) or (FCliente = nil) then Exit;
+  if not (FCliente.ConectadoNaMesa and FCliente.EhMestre) then Exit;
+  Fila := FGerenciadorIniciativa.ObterFilaPublicaParaJogador('');
+  FCliente.PublicarIniciativaPublicaNuvem(FCliente.MesaAtualId, Fila, MsgErr);
+end;
+
+procedure TPanelCloudOVS.AtualizarFluxoIniciativaUI;
+var
+  Est: TEstadoIniciativaMestre;
+  TemPart, TemSel: Boolean;
+begin
+  if FGerenciadorIniciativa = nil then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(ModoMestreAtivo);
+  TemPart := Length(Est.Participantes) > 0;
+  if not TemPart then
+    FSelectedIniIdx := -1
+  else if (FSelectedIniIdx < 0) or (FSelectedIniIdx > High(Est.Participantes)) then
+    FSelectedIniIdx := 0;
+  TemSel := (FSelectedIniIdx >= 0) and (FSelectedIniIdx <= High(Est.Participantes));
+
+  if FBtnIniRolar <> nil then
+  begin
+    FBtnIniRolar.Enabled := ModoMestreAtivo and TemPart;
+    FBtnIniRolar.Invalidate;
+  end;
+  if FBtnIniRolarPend <> nil then
+  begin
+    FBtnIniRolarPend.Enabled := ModoMestreAtivo and TemPart and (FGerenciadorIniciativa.ContarPendentes > 0);
+    FBtnIniRolarPend.Invalidate;
+  end;
+  if FBtnIniFechar <> nil then
+  begin
+    FBtnIniFechar.Enabled := ModoMestreAtivo and TemPart;
+    FBtnIniFechar.Invalidate;
+  end;
+  if FBtnIniRecalcular <> nil then
+  begin
+    FBtnIniRecalcular.Enabled := ModoMestreAtivo and TemPart;
+    FBtnIniRecalcular.Invalidate;
+  end;
+  if FBtnIniProximo <> nil then
+  begin
+    FBtnIniProximo.Enabled := ModoMestreAtivo and Est.FilaPublicaAtiva and TemPart;
+    FBtnIniProximo.Invalidate;
+  end;
+  if FBtnIniOcultar <> nil then
+  begin
+    FBtnIniOcultar.Enabled := ModoMestreAtivo and TemSel;
+    FBtnIniOcultar.Invalidate;
+  end;
+  if FBtnIniRemover <> nil then
+  begin
+    FBtnIniRemover.Enabled := ModoMestreAtivo and TemSel;
+    FBtnIniRemover.Invalidate;
+  end;
+  if FBtnIniEncerrar <> nil then
+  begin
+    FBtnIniEncerrar.Enabled := ModoMestreAtivo and (Est.CombateAtivo or Est.FilaPublicaAtiva);
+    FBtnIniEncerrar.Invalidate;
+  end;
+
+  if FPbIniciativaMestre <> nil then
+    FPbIniciativaMestre.Invalidate;
 end;
 
 procedure TPanelCloudOVS.NotificarFluxoMesaAlterado;
@@ -1663,6 +1970,7 @@ begin
     FModoDemoMestre := False;
   AtualizarEstadosBotoes;
   AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
   AtualizarLayout;
 end;
 
@@ -1695,6 +2003,9 @@ begin
   FFichasMesa[0].RetratoRevisao := 2;
   FFichasMesa[0].ResumoArmaduras := 'Tronco: Colete Leve (OK)';
   FFichasMesa[0].ResumoArmasDurab := 'Faca Tática [1/2 • EQP]';
+  FFichasMesa[0].MovimentoBase := 9;
+  FFichasMesa[0].MovimentoEfetivo := 9.0;
+  FFichasMesa[0].Destreza := 55;
 
   FFichasMesa[1].DocId := 'demo-katya';
   FFichasMesa[1].OwnerId := 'uid-demo-katya';
@@ -1712,6 +2023,9 @@ begin
   FFichasMesa[1].RetratoRevisao := 4;
   FFichasMesa[1].ResumoArmaduras := 'Tronco: Jaqueta Reforçada (DAN 50%) • Braço Esq: Braçadeira (DESTR)';
   FFichasMesa[1].ResumoArmasDurab := 'Cano [0/1 • QUEBRADA]';
+  FFichasMesa[1].MovimentoBase := 10;
+  FFichasMesa[1].MovimentoEfetivo := 10.0;
+  FFichasMesa[1].Destreza := 65;
 
   FFichasMesa[2].DocId := 'demo-colombiano';
   FFichasMesa[2].OwnerId := 'uid-demo-col';
@@ -1729,6 +2043,9 @@ begin
   FFichasMesa[2].RetratoRevisao := 1;
   FFichasMesa[2].ResumoArmaduras := '';
   FFichasMesa[2].ResumoArmasDurab := 'Facão [2/2 • EQP]';
+  FFichasMesa[2].MovimentoBase := 9;
+  FFichasMesa[2].MovimentoEfetivo := 9.0;
+  FFichasMesa[2].Destreza := 50;
 
   FFichasMesa[3].DocId := 'demo-aiden';
   FFichasMesa[3].OwnerId := 'uid-demo-aiden';
@@ -1746,6 +2063,9 @@ begin
   FFichasMesa[3].RetratoRevisao := 3;
   FFichasMesa[3].ResumoArmaduras := 'Cabeça: Máscara de Gás (DESTR)';
   FFichasMesa[3].ResumoArmasDurab := '';
+  FFichasMesa[3].MovimentoBase := 8;
+  FFichasMesa[3].MovimentoEfetivo := 8.0;
+  FFichasMesa[3].Destreza := 45;
 
   // Sem entradas filler no log do Mestre: comeca limpo ate haver rolagens reais
   SetLength(FRolagensMesa, 0);
@@ -1763,9 +2083,11 @@ begin
   FLbPortraitMestreStatus.Caption := 'PRÉVIA [DEV] — ações abaixo afetam apenas esta simulação.';
 
   PopularAlvosTesteUI;
+  PopularAlvosIniciativaUI;
   AtualizarLabelAlvoSelecionado;
   AtualizarEstadosBotoes;
   AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
   if FCbItemPreset.Items.Count > 1 then
   begin
     FCbItemPreset.ItemIndex := 0;
@@ -1781,6 +2103,7 @@ begin
   FPnlMestreBanner.Invalidate;
   FPbMonitorCobaias.Invalidate;
   FPbFeedRolagens.Invalidate;
+  FPbIniciativaMestre.Invalidate;
   FPbItemPreview.Invalidate;
   FPbDocPreview.Invalidate;
 end;
@@ -1807,6 +2130,50 @@ begin
   FSelectedLogId := Ent1.Id;
   AtualizarFluxoTestesUI;
   NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.CarregarExemploIniciativaDev;
+var
+  P1, P2, P3, P4: TParticipanteIniciativaMestre;
+  EntLog: TEntradaLogMestre;
+begin
+  // Exclusivo para validacao visual [DEV] (acionado somente por flag --demo-iniciativa-mestre)
+  if (FGerenciadorIniciativa = nil) or (FGerenciadorTestes = nil) then Exit;
+  if not FModoDemoMestre then
+    CarregarDemoMestre;
+
+  FGerenciadorTestes.LimparTudo;
+  FGerenciadorIniciativa.LimparTudo;
+
+  P1 := FGerenciadorIniciativa.AdicionarParticipante('local-player', 'Cobaia #07', '', False, False, 9.0, 65);
+  P2 := FGerenciadorIniciativa.AdicionarParticipante('uid-demo-katya', 'Cobaia #12', '', False, False, 10.0, 55);
+  P3 := FGerenciadorIniciativa.AdicionarParticipante('', 'Guarda do Corredor', '', True, False, 8.0, 50);
+  P4 := FGerenciadorIniciativa.AdicionarParticipante('', 'Presença Oculta', '', True, True, 11.0, 70);
+
+  FGerenciadorIniciativa.IniciarRolagemIniciativa(FGerenciadorTestes, False);
+  // 1) P1: Bom (28 vs 65), MOV 9, DES 65
+  FGerenciadorIniciativa.RolarParticipantePeloMestre(P1.Id, FGerenciadorTestes, EntLog, 28);
+  // 2) P2: Bom (22 vs 55), MOV 10, DES 55 -> vence desempate por MOV 10 > 9!
+  FGerenciadorIniciativa.RolarParticipantePeloMestre(P2.Id, FGerenciadorTestes, EntLog, 22);
+  // 3) P4 (Oculto -> ???): Extremo (08 vs 70) -> 1o lugar
+  FGerenciadorIniciativa.RolarParticipantePeloMestre(P4.Id, FGerenciadorTestes, EntLog, 8);
+  // 4) P3: Fracasso (81 vs 50) -> ultimo lugar
+  FGerenciadorIniciativa.RolarParticipantePeloMestre(P3.Id, FGerenciadorTestes, EntLog, 81);
+
+  FSelectedIniIdx := 0;
+  AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
+  AtualizarLayout;
+  if FSbBody <> nil then
+    FSbBody.VertScrollBar.Position := Max(0, FPnlMestreIniciativa.Top - 16);
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.RolarParaIniciativa;
+begin
+  AtualizarLayout;
+  if (FSbBody <> nil) and (FPnlMestreIniciativa <> nil) then
+    FSbBody.VertScrollBar.Position := Max(0, FPnlMestreIniciativa.Top - 12);
 end;
 
 procedure TPanelCloudOVS.AtualizarEstadosBotoes;
@@ -1875,17 +2242,22 @@ end;
 
 procedure TPanelCloudOVS.ExecutarSincronizacaoCompleta(Silencioso: Boolean = True);
 var
-  AtualizouPortrait: Boolean;
+  AtualizouPortrait, MudouIniciativa: Boolean;
   MsgErr: string;
   Rolagens: TCloudRolagemArray;
   Fichas: TCloudFichaArray;
   Solicitacoes: TSolicitacaoMestreArray;
-  i: Integer;
+  FilaPub: TFilaPublicaIniciativa;
+  RegIni: TRolagemRegistro;
+  MovAtual: Double;
+  DesAtual, i, j: Integer;
   Ent: TEntradaLogMestre;
 begin
   if (FCliente = nil) or (not FCliente.ConectadoNaMesa) then Exit;
 
   AtualizouPortrait := False;
+  MudouIniciativa := False;
+  SetLength(Solicitacoes, 0);
   if FCobaia <> nil then
   begin
     if not FCliente.SincronizarFichaParaNuvem(FCliente.MesaAtualId, FCobaia, AtualizouPortrait, '', MsgErr) then
@@ -1952,11 +2324,42 @@ begin
       else if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
         FSelectedFichaIdx := 0;
       PopularAlvosTesteUI;
+      PopularAlvosIniciativaUI;
       AtualizarLabelAlvoSelecionado;
       AtualizarEstadosBotoes;
       AtualizarLayout;
       FPbMonitorCobaias.Invalidate;
       FPnlMestreBanner.Invalidate;
+    end;
+
+    // Alimenta automaticamente o motor de iniciativa quando jogadores resolvem pedidos de Destreza
+    if FGerenciadorIniciativa <> nil then
+    begin
+      for i := 0 to High(Solicitacoes) do
+      begin
+        if (Solicitacoes[i].Origem = osIniciativa) and (Solicitacoes[i].Status = stResolvido) then
+        begin
+          FillChar(RegIni, SizeOf(RegIni), 0);
+          RegIni.NomePericia := Solicitacoes[i].Pericia;
+          RegIni.ValorAlvo := Solicitacoes[i].ValorAlvo;
+          RegIni.DadoEscolhido := Solicitacoes[i].RolagemFinal;
+          RegIni.Resultado := Solicitacoes[i].Resultado;
+          MovAtual := -1.0;
+          DesAtual := -1;
+          for j := 0 to High(FFichasMesa) do
+            if SameText(FFichasMesa[j].OwnerId, Solicitacoes[i].TargetUid) then
+            begin
+              MovAtual := FFichasMesa[j].MovimentoEfetivo;
+              DesAtual := FFichasMesa[j].Destreza;
+              Break;
+            end;
+          if FGerenciadorIniciativa.RegistrarResultadoSolicitacao(
+            Solicitacoes[i].Id, RegIni, MovAtual, DesAtual) then
+            MudouIniciativa := True;
+        end;
+      end;
+      if MudouIniciativa then
+        PublicarIniciativaPublicaSeConectado;
     end;
   end
   else
@@ -1965,9 +2368,14 @@ begin
     SetLength(FRolagensMesa, 0);
     if FGerenciadorTestes <> nil then
       FGerenciadorTestes.LimparLogMestre;
+    // Jogador sincroniza SOMENTE a fila publica de iniciativa (sem valores de desempate)
+    if (FGerenciadorIniciativa <> nil) and
+       FCliente.ObterIniciativaPublicaNuvem(FCliente.MesaAtualId, FCliente.Sessao.Uid, FilaPub, MsgErr) then
+      FGerenciadorIniciativa.AplicarFilaPublicaRemota(FilaPub);
   end;
 
   AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
   NotificarFluxoMesaAlterado;
 
   FUltimoSyncTxt := FormatDateTime('hh:nn:ss', Now);
@@ -2176,6 +2584,375 @@ begin
     AtualizarFluxoTestesUI;
     NotificarFluxoMesaAlterado;
   end;
+end;
+
+procedure TPanelCloudOVS.CbIniAdicionarChange(Sender: TObject);
+var
+  SelTxt: string;
+  EhNpc: Boolean;
+begin
+  if FCbIniAdicionar = nil then Exit;
+  SelTxt := '';
+  if (FCbIniAdicionar.ItemIndex >= 0) and (FCbIniAdicionar.ItemIndex < FCbIniAdicionar.Items.Count) then
+    SelTxt := FCbIniAdicionar.Items[FCbIniAdicionar.ItemIndex];
+  EhNpc := Pos('[+ NPC / Criatura', SelTxt) = 1;
+  if FLbIniNpcNome <> nil then FLbIniNpcNome.Enabled := EhNpc;
+  if FEdIniNpcNome <> nil then FEdIniNpcNome.Enabled := EhNpc;
+  if FLbIniNpcMov <> nil then FLbIniNpcMov.Enabled := EhNpc;
+  if FSeIniNpcMov <> nil then FSeIniNpcMov.Enabled := EhNpc;
+  if FLbIniNpcDes <> nil then FLbIniNpcDes.Enabled := EhNpc;
+  if FSeIniNpcDes <> nil then FSeIniNpcDes.Enabled := EhNpc;
+end;
+
+procedure TPanelCloudOVS.BtnIniAdicionarClick(Sender: TObject);
+var
+  SelTxt, NomePart, UidPart, RetPart: string;
+  EhNpc, MovMod: Boolean;
+  Idx, DesVal: Integer;
+  MovVal: Double;
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  SelTxt := '';
+  if (FCbIniAdicionar.ItemIndex >= 0) and (FCbIniAdicionar.ItemIndex < FCbIniAdicionar.Items.Count) then
+    SelTxt := FCbIniAdicionar.Items[FCbIniAdicionar.ItemIndex];
+  EhNpc := Pos('[+ NPC / Criatura', SelTxt) = 1;
+
+  if EhNpc then
+  begin
+    NomePart := Trim(FEdIniNpcNome.Text);
+    if NomePart = '' then NomePart := 'NPC / Criatura';
+    MovVal := FSeIniNpcMov.Value;
+    DesVal := FSeIniNpcDes.Value;
+    FGerenciadorIniciativa.AdicionarParticipante('', NomePart, '', True,
+      FChkIniOculto.Checked, MovVal, DesVal);
+    FEdIniNpcNome.Text := '';
+  end
+  else
+  begin
+    Idx := FCbIniAdicionar.ItemIndex;
+    if (Idx >= 0) and (Idx <= High(FFichasMesa)) then
+    begin
+      UidPart := FFichasMesa[Idx].OwnerId;
+      NomePart := FFichasMesa[Idx].Nome;
+      RetPart := FFichasMesa[Idx].RetratoAsset;
+      MovVal := FFichasMesa[Idx].MovimentoEfetivo;
+      DesVal := FFichasMesa[Idx].Destreza;
+    end
+    else
+    begin
+      if (FCliente <> nil) and (FCliente.Sessao.Uid <> '') then
+        UidPart := FCliente.Sessao.Uid
+      else
+        UidPart := 'local-player';
+      if FCobaia <> nil then
+      begin
+        NomePart := FCobaia.Nome;
+        RetPart := FCobaia.RetratoArquivo;
+        MovVal := FCobaia.MovimentoEfetivo(MovMod);
+        DesVal := FCobaia.Fis.Destreza;
+      end
+      else
+      begin
+        NomePart := 'Cobaia';
+        RetPart := '';
+        MovVal := 9.0;
+        DesVal := 50;
+      end;
+    end;
+    FGerenciadorIniciativa.AdicionarParticipante(UidPart, NomePart, RetPart, False,
+      FChkIniOculto.Checked, MovVal, DesVal);
+  end;
+
+  FSelectedIniIdx := FGerenciadorIniciativa.QuantidadeParticipantes - 1;
+  FLbIniStatus.Font.Color := ColGreenC;
+  FLbIniStatus.Caption := Format('Participante "%s" adicionado à iniciativa.', [NomePart]);
+  PublicarIniciativaPublicaSeConectado;
+  AtualizarFluxoIniciativaUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.BtnIniRolarClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+  S: TSolicitacaoTesteMestre;
+  Logs: TEntradaLogMestreArray;
+  i: Integer;
+  MsgErr: string;
+begin
+  if (FGerenciadorIniciativa = nil) or (FGerenciadorTestes = nil) or (not ModoMestreAtivo) then Exit;
+  if FGerenciadorIniciativa.QuantidadeParticipantes = 0 then Exit;
+
+  FGerenciadorIniciativa.IniciarRolagemIniciativa(FGerenciadorTestes, True);
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+
+  // Envia pedidos de teste de Destreza aos jogadores na nuvem (mesmo card da Parte B)
+  if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+  begin
+    for i := 0 to High(Est.Participantes) do
+    begin
+      if (not Est.Participantes[i].EhNPC) and (Est.Participantes[i].SolicitacaoId <> '') then
+      begin
+        if FGerenciadorTestes.ObterSolicitacaoMestrePorId(Est.Participantes[i].SolicitacaoId, S) then
+          FCliente.CriarSolicitacaoTesteNuvem(FCliente.MesaAtualId, S, MsgErr);
+      end;
+    end;
+    // Publica rolagens dos NPCs rolados agora no log exclusivo do Mestre
+    Logs := FGerenciadorTestes.ObterLogMestre(True);
+    for i := 0 to Min(High(Logs), High(Est.Participantes)) do
+      if Logs[i].EhNPC and (Logs[i].Origem = osIniciativa) then
+        FCliente.PublicarRolagemNPC(FCliente.MesaAtualId, Logs[i], MsgErr);
+    PublicarIniciativaPublicaSeConectado;
+  end;
+
+  if Est.FilaPublicaAtiva then
+  begin
+    FLbIniStatus.Font.Color := ColGreenC;
+    FLbIniStatus.Caption := Format('Iniciativa fechada — Rodada %d pronta.', [Est.Rodada]);
+  end
+  else
+  begin
+    FLbIniStatus.Font.Color := ColAmberC;
+    FLbIniStatus.Caption := Format('Pedidos de Destreza enviados (%d rolado(s), %d pendente(s)).',
+      [FGerenciadorIniciativa.ContarRolados, FGerenciadorIniciativa.ContarPendentes]);
+  end;
+
+  AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.BtnIniRolarPendClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+  AlvoIdx, i: Integer;
+  OldSolicId, MsgErr: string;
+  EntLog: TEntradaLogMestre;
+begin
+  if (FGerenciadorIniciativa = nil) or (FGerenciadorTestes = nil) or (not ModoMestreAtivo) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  if Length(Est.Participantes) = 0 then Exit;
+
+  AlvoIdx := -1;
+  if (FSelectedIniIdx >= 0) and (FSelectedIniIdx <= High(Est.Participantes)) and
+     (not Est.Participantes[FSelectedIniIdx].Rolou) then
+    AlvoIdx := FSelectedIniIdx
+  else
+  begin
+    for i := 0 to High(Est.Participantes) do
+      if not Est.Participantes[i].Rolou then
+      begin
+        AlvoIdx := i;
+        Break;
+      end;
+  end;
+  if AlvoIdx < 0 then Exit;
+
+  OldSolicId := Est.Participantes[AlvoIdx].SolicitacaoId;
+  if FGerenciadorIniciativa.RolarParticipantePeloMestre(Est.Participantes[AlvoIdx].Id,
+     FGerenciadorTestes, EntLog) then
+  begin
+    if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+    begin
+      if OldSolicId <> '' then
+        FCliente.CancelarSolicitacaoTesteNuvem(FCliente.MesaAtualId, OldSolicId, MsgErr);
+      if EntLog.Id <> '' then
+        FCliente.PublicarRolagemNPC(FCliente.MesaAtualId, EntLog, MsgErr);
+      PublicarIniciativaPublicaSeConectado;
+    end;
+    FLbIniStatus.Font.Color := ColGreenC;
+    FLbIniStatus.Caption := Format('Mestre rolou iniciativa de %s: %d (%s).',
+      [Est.Participantes[AlvoIdx].Nome, EntLog.RolagemFinal, EntLog.ResultadoTexto]);
+    AtualizarFluxoTestesUI;
+    AtualizarFluxoIniciativaUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnIniFecharClick(Sender: TObject);
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  FGerenciadorIniciativa.FecharEOrdenarComDisponiveis;
+  PublicarIniciativaPublicaSeConectado;
+  FLbIniStatus.Font.Color := ColGreenC;
+  FLbIniStatus.Caption := 'Iniciativa fechada e publicada aos jogadores com os resultados disponíveis.';
+  AtualizarFluxoIniciativaUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.BtnIniRecalcularClick(Sender: TObject);
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  FGerenciadorIniciativa.RecalcularOrdem;
+  PublicarIniciativaPublicaSeConectado;
+  FLbIniStatus.Font.Color := ColAmberC;
+  FLbIniStatus.Caption := 'Ordem recalculada automaticamente (Grau -> MOV efetivo -> Destreza).';
+  AtualizarFluxoIniciativaUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.BtnIniProximoClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  if FGerenciadorIniciativa.ProximoTurno then
+  begin
+    Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+    PublicarIniciativaPublicaSeConectado;
+    FLbIniStatus.Font.Color := ColGreenC;
+    if (Est.IndiceTurnoAtual >= 0) and (Est.IndiceTurnoAtual <= High(Est.Participantes)) then
+      FLbIniStatus.Caption := Format('Rodada %d — vez de %s.',
+        [Est.Rodada, Est.Participantes[Est.IndiceTurnoAtual].Nome]);
+    AtualizarFluxoIniciativaUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnIniOcultarClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+  NovoOculto: Boolean;
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  if (FSelectedIniIdx < 0) or (FSelectedIniIdx > High(Est.Participantes)) then Exit;
+  NovoOculto := not Est.Participantes[FSelectedIniIdx].Oculto;
+  if FGerenciadorIniciativa.DefinirOculto(Est.Participantes[FSelectedIniIdx].Id, NovoOculto) then
+  begin
+    PublicarIniciativaPublicaSeConectado;
+    FLbIniStatus.Font.Color := ColAmberC;
+    if NovoOculto then
+      FLbIniStatus.Caption := Format('"%s" ocultado como ??? na fila pública.', [Est.Participantes[FSelectedIniIdx].Nome])
+    else
+      FLbIniStatus.Caption := Format('"%s" revelado na fila pública.', [Est.Participantes[FSelectedIniIdx].Nome]);
+    AtualizarFluxoIniciativaUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnIniRemoverClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+  OldSolicId, NomeRem, MsgErr: string;
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  if (FSelectedIniIdx < 0) or (FSelectedIniIdx > High(Est.Participantes)) then Exit;
+  OldSolicId := Est.Participantes[FSelectedIniIdx].SolicitacaoId;
+  NomeRem := Est.Participantes[FSelectedIniIdx].Nome;
+  if FGerenciadorIniciativa.RemoverParticipante(Est.Participantes[FSelectedIniIdx].Id, FGerenciadorTestes) then
+  begin
+    if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+    begin
+      if OldSolicId <> '' then
+        FCliente.CancelarSolicitacaoTesteNuvem(FCliente.MesaAtualId, OldSolicId, MsgErr);
+      PublicarIniciativaPublicaSeConectado;
+    end;
+    FLbIniStatus.Font.Color := ColTxtMutC;
+    FLbIniStatus.Caption := Format('Participante "%s" removido da iniciativa.', [NomeRem]);
+    AtualizarFluxoTestesUI;
+    AtualizarFluxoIniciativaUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnIniEncerrarClick(Sender: TObject);
+var
+  Est: TEstadoIniciativaMestre;
+  i: Integer;
+  MsgErr: string;
+begin
+  if (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+  begin
+    for i := 0 to High(Est.Participantes) do
+      if Est.Participantes[i].SolicitacaoId <> '' then
+        FCliente.CancelarSolicitacaoTesteNuvem(FCliente.MesaAtualId, Est.Participantes[i].SolicitacaoId, MsgErr);
+  end;
+  FGerenciadorIniciativa.EncerrarCombate(FGerenciadorTestes);
+  PublicarIniciativaPublicaSeConectado;
+  FLbIniStatus.Font.Color := ColAmberC;
+  FLbIniStatus.Caption := 'Combate encerrado — fila pública limpa (log do Mestre preservado).';
+  AtualizarFluxoTestesUI;
+  AtualizarFluxoIniciativaUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+function TPanelCloudOVS.HitTestIniciativaRow(Y: Integer): Integer;
+const
+  HdrH = 26;
+  RowH = 34;
+begin
+  if Y < HdrH then Exit(-1);
+  Result := (Y - HdrH) div RowH;
+end;
+
+procedure TPanelCloudOVS.PbIniciativaMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  Est: TEstadoIniciativaMestre;
+  Idx: Integer;
+begin
+  if (Button <> mbLeft) or (FGerenciadorIniciativa = nil) or (not ModoMestreAtivo) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  Idx := HitTestIniciativaRow(Y);
+  if (Idx >= 0) and (Idx <= High(Est.Participantes)) then
+  begin
+    FSelectedIniIdx := Idx;
+    FDraggingIni := True;
+    FDragIniFromIdx := Idx;
+    FDragIniTargetIdx := Idx;
+    AtualizarFluxoIniciativaUI;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbIniciativaMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+var
+  Est: TEstadoIniciativaMestre;
+  Idx: Integer;
+begin
+  if (not FDraggingIni) or (FGerenciadorIniciativa = nil) then Exit;
+  Est := FGerenciadorIniciativa.ObterEstadoMestre(True);
+  if Length(Est.Participantes) = 0 then Exit;
+  Idx := HitTestIniciativaRow(Y);
+  if Idx < 0 then Idx := 0;
+  if Idx > High(Est.Participantes) then Idx := High(Est.Participantes);
+  if Idx <> FDragIniTargetIdx then
+  begin
+    FDragIniTargetIdx := Idx;
+    if FPbIniciativaMestre <> nil then
+      FPbIniciativaMestre.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbIniciativaMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  DeIdx, ParaIdx: Integer;
+begin
+  if not FDraggingIni then Exit;
+  DeIdx := FDragIniFromIdx;
+  ParaIdx := FDragIniTargetIdx;
+  FDraggingIni := False;
+  FDragIniFromIdx := -1;
+  FDragIniTargetIdx := -1;
+
+  if (FGerenciadorIniciativa <> nil) and ModoMestreAtivo and (DeIdx >= 0) and (ParaIdx >= 0) and (DeIdx <> ParaIdx) then
+  begin
+    if FGerenciadorIniciativa.MoverParticipanteManual(DeIdx, ParaIdx) then
+    begin
+      FSelectedIniIdx := ParaIdx;
+      PublicarIniciativaPublicaSeConectado;
+      FLbIniStatus.Font.Color := ColAmberC;
+      FLbIniStatus.Caption := 'Ordem ajustada manualmente (prevalece até nova rolagem ou Recalcular).';
+      AtualizarFluxoIniciativaUI;
+      NotificarFluxoMesaAlterado;
+      Exit;
+    end;
+  end;
+  if FPbIniciativaMestre <> nil then
+    FPbIniciativaMestre.Invalidate;
 end;
 
 procedure TPanelCloudOVS.BtnGoogleClick(Sender: TObject);
@@ -2675,8 +3452,8 @@ procedure TPanelCloudOVS.AtualizarLayout;
 var
   Compacto: Boolean;
   AvailW, ColW, ColEsqH, ColDirH, BodyH, Gap: Integer;
-  CardW, MonitorCols, MonitorRows, MonitorH, CobaiasH, BtnW3, FilterW: Integer;
-  TestesTop, TestesH, FeedTop, FeedH, YCur, CodTop, CodH, DocTop, DocH: Integer;
+  CardW, MonitorCols, MonitorRows, MonitorH, CobaiasH, BtnW3, BtnW4, FilterW: Integer;
+  TestesTop, TestesH, IniTop, IniH, FeedTop, FeedH, YCur, CodTop, CodH, DocTop, DocH: Integer;
   PrevItemSz, PrevDocSz, LeftItemW, LeftDocW, HalfW: Integer;
 begin
   if (not FInicializado) or FAtualizandoLayout then Exit;
@@ -2808,8 +3585,39 @@ begin
 
     FLbTesteStatus.SetBounds(12, 222, CardW - 24, 20);
 
+    // Mestre: Iniciativa Única Automatizada (Teste de Destreza -> MOV efetivo -> DES)
+    IniTop := TestesTop + TestesH + 12;
+    IniH := 384;
+    FPnlMestreIniciativa.SetBounds(0, IniTop, CardW, IniH);
+    FLbIniPart.SetBounds(12, 37, 52, 18);
+    FCbIniAdicionar.SetBounds(68, 35, Max(90, CardW - 260), FCbIniAdicionar.Height);
+    FChkIniOculto.Left := CardW - 186;
+    FChkIniOculto.Top := 38;
+    FBtnIniAdicionar.SetBounds(CardW - 96, 34, 84, 26);
+
+    FLbIniNpcNome.SetBounds(12, 67, 62, 18);
+    FPnlWrapIniNpcNome.SetBounds(78, 65, Max(80, CardW - 280), 24);
+    FLbIniNpcMov.SetBounds(CardW - 196, 67, 32, 18);
+    FSeIniNpcMov.SetBounds(CardW - 162, 64, 52, FSeIniNpcMov.Height);
+    FLbIniNpcDes.SetBounds(CardW - 104, 67, 30, 18);
+    FSeIniNpcDes.SetBounds(CardW - 72, 64, 60, FSeIniNpcDes.Height);
+
+    BtnW4 := (CardW - 24 - 18) div 4;
+    FBtnIniRolar.SetBounds(12, 96, BtnW4, 26);
+    FBtnIniRolarPend.SetBounds(12 + (BtnW4 + 6), 96, BtnW4, 26);
+    FBtnIniFechar.SetBounds(12 + (BtnW4 + 6) * 2, 96, BtnW4, 26);
+    FBtnIniRecalcular.SetBounds(12 + (BtnW4 + 6) * 3, 96, CardW - 12 - (12 + (BtnW4 + 6) * 3), 26);
+
+    FBtnIniProximo.SetBounds(12, 126, BtnW4, 26);
+    FBtnIniOcultar.SetBounds(12 + (BtnW4 + 6), 126, BtnW4, 26);
+    FBtnIniRemover.SetBounds(12 + (BtnW4 + 6) * 2, 126, BtnW4, 26);
+    FBtnIniEncerrar.SetBounds(12 + (BtnW4 + 6) * 3, 126, CardW - 12 - (12 + (BtnW4 + 6) * 3), 26);
+
+    FPbIniciativaMestre.SetBounds(10, 158, CardW - 20, 198);
+    FLbIniStatus.SetBounds(12, 360, CardW - 24, 18);
+
     // Mestre: Log de Rolagens (exclusivo do Mestre) + Consequência Manual
-    FeedTop := TestesTop + TestesH + 12;
+    FeedTop := IniTop + IniH + 12;
     FeedH := 366;
     FPnlCardFeed.SetBounds(0, FeedTop, CardW, FeedH);
     FilterW := (CardW - 20 - 18) div 4;
@@ -3644,6 +4452,212 @@ begin
   end;
 
   FPbFeedRolagens.Canvas.Draw(0, 0, FBufFeed);
+end;
+
+procedure TPanelCloudOVS.PbIniciativaMestrePaint(Sender: TObject);
+const
+  HdrH = 26;
+  RowH = 34;
+var
+  W, H, i, Y, MaxRows: Integer;
+  C: TCanvas;
+  Est: TEstadoIniciativaMestre;
+  P: TParticipanteIniciativaMestre;
+  R: TRect;
+  TS: TTextStyle;
+  HdrTxt, NomeTxt, StatusTxt, DesempTxt: string;
+  StatusCol: TColor;
+  EhTurno, EhSel: Boolean;
+begin
+  W := FPbIniciativaMestre.Width;
+  H := FPbIniciativaMestre.Height;
+  if (W <= 10) or (H <= 10) then Exit;
+
+  if (FBufIniciativa.Width <> W) or (FBufIniciativa.Height <> H) then
+    FBufIniciativa.SetSize(W, H);
+
+  C := FBufIniciativa.Canvas;
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := ColMestreWell;
+  C.FillRect(0, 0, W, H);
+  C.Pen.Color := ColBorderC;
+  C.Rectangle(0, 0, W, H);
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  TS.Layout := tlCenter;
+
+  FillChar(Est, SizeOf(Est), 0);
+  if FGerenciadorIniciativa <> nil then
+    Est := FGerenciadorIniciativa.ObterEstadoMestre(ModoMestreAtivo);
+
+  // Cabeçalho interno da lista de iniciativa
+  C.Brush.Color := ColMestreHdr;
+  C.FillRect(1, 1, W - 1, HdrH);
+  C.Pen.Color := ColBorderC;
+  C.MoveTo(1, HdrH);
+  C.LineTo(W - 1, HdrH);
+
+  if Length(Est.Participantes) = 0 then
+    HdrTxt := 'INICIATIVA • ADICIONE PARTICIPANTES ACIMA'
+  else if Est.FilaPublicaAtiva then
+  begin
+    if (Est.IndiceTurnoAtual >= 0) and (Est.IndiceTurnoAtual <= High(Est.Participantes)) then
+      HdrTxt := Format('COMBATE ATIVO • RODADA %d • VEZ: %s',
+        [Est.Rodada, Est.Participantes[Est.IndiceTurnoAtual].Nome])
+    else
+      HdrTxt := Format('COMBATE ATIVO • RODADA %d', [Est.Rodada]);
+  end
+  else if Est.AguardandoRolagens then
+    HdrTxt := Format('AGUARDANDO DESTREZA • %d ROLADO(S) / %d PENDENTE(S)',
+      [FGerenciadorIniciativa.ContarRolados, FGerenciadorIniciativa.ContarPendentes])
+  else
+    HdrTxt := Format('LISTA PREPARADA • %d PARTICIPANTE(S)', [Length(Est.Participantes)]);
+
+  C.Brush.Style := bsClear;
+  C.Font.Name := FonteNome(fpDisplay);
+  C.Font.Height := -11;
+  C.Font.Style := [fsBold];
+  C.Font.Color := ColMestreOsso;
+  TS.Alignment := taLeftJustify;
+  C.TextRect(Classes.Rect(8, 1, W - 114, HdrH), 8, 1, HdrTxt, TS);
+
+  if Est.OrdemManualAtiva then
+  begin
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := -9;
+    C.Font.Color := ColAmberC;
+    TS.Alignment := taRightJustify;
+    C.TextRect(Classes.Rect(W - 112, 1, W - 8, HdrH), W - 112, 1, '[ORDEM MANUAL]', TS);
+  end;
+  C.Brush.Style := bsSolid;
+
+  if Length(Est.Participantes) = 0 then
+  begin
+    C.Brush.Style := bsClear;
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -10;
+    C.Font.Style := [];
+    C.Font.Color := ColTxtDimC;
+    TS.Alignment := taCenter;
+    C.TextRect(Classes.Rect(10, HdrH + 8, W - 10, H - 8), 10, HdrH + 8,
+      'Nenhum participante na iniciativa. Adicione jogadores ou NPCs/criaturas.', TS);
+    C.Brush.Style := bsSolid;
+    FPbIniciativaMestre.Canvas.Draw(0, 0, FBufIniciativa);
+    Exit;
+  end;
+
+  MaxRows := Max(1, (H - HdrH - 4) div RowH);
+  Y := HdrH + 2;
+  for i := 0 to Min(High(Est.Participantes), MaxRows - 1) do
+  begin
+    P := Est.Participantes[i];
+    R := Classes.Rect(4, Y, W - 4, Y + RowH - 3);
+    EhTurno := Est.FilaPublicaAtiva and (i = Est.IndiceTurnoAtual);
+    EhSel := (i = FSelectedIniIdx);
+
+    if EhTurno then
+      C.Brush.Color := RGBToColor(32, 22, 24)
+    else if EhSel then
+      C.Brush.Color := RGBToColor(28, 30, 34)
+    else
+      C.Brush.Color := ColMestreCard;
+    C.FillRect(R);
+
+    if EhTurno then
+      C.Pen.Color := ColMestreCrimsonVivo
+    else if EhSel then
+      C.Pen.Color := ColAmberC
+    else
+      C.Pen.Color := ColBorderC;
+    C.Rectangle(R);
+
+    if EhTurno then
+    begin
+      C.Brush.Color := ColMestreCrimsonVivo;
+      C.FillRect(R.Left + 1, R.Top + 1, R.Left + 5, R.Bottom - 1);
+    end
+    else if P.Oculto then
+    begin
+      C.Brush.Color := ColAmberC;
+      C.FillRect(R.Left + 1, R.Top + 1, R.Left + 4, R.Bottom - 1);
+    end;
+
+    NomeTxt := Format('≡ #%d  %s', [i + 1, P.Nome]);
+    if EhTurno then NomeTxt := '▸ ' + NomeTxt;
+    if P.EhNPC then NomeTxt := NomeTxt + ' [NPC]';
+    if P.Oculto then NomeTxt := NomeTxt + ' [OCULTO → ???]';
+
+    if P.Rolou then
+    begin
+      case P.Resultado of
+        rtExtremo: begin StatusTxt := Format('EXTREMO • %0.2d', [P.RolagemFinal]); StatusCol := ColAmberC; end;
+        rtBom:     begin StatusTxt := Format('BOM • %0.2d', [P.RolagemFinal]);     StatusCol := ColGreenC; end;
+        rtNormal:  begin StatusTxt := Format('NORMAL • %0.2d', [P.RolagemFinal]);  StatusCol := ColMestreOsso; end;
+      else
+        begin StatusTxt := Format('FALHA • %0.2d', [P.RolagemFinal]); StatusCol := ColMestreCrimsonVivo; end;
+      end;
+    end
+    else
+    begin
+      StatusTxt := 'PENDENTE';
+      StatusCol := ColAmberC;
+    end;
+
+    DesempTxt := Format('MOV %s • DES %d', [FormatarMovimentoCurto(P.MovimentoEfetivo), P.DestrezaBase]);
+
+    C.Brush.Style := bsClear;
+    // Nome à esquerda
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -10;
+    if EhTurno then C.Font.Style := [fsBold] else C.Font.Style := [];
+    C.Font.Color := ColMestreOsso;
+    TS.Alignment := taLeftJustify;
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 2, Max(R.Left + 60, R.Right - 226), R.Bottom - 2),
+      R.Left + 10, R.Top + 2, NomeTxt, TS);
+
+    // Grau / status do teste de Destreza
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := -9;
+    C.Font.Style := [fsBold];
+    C.Font.Color := StatusCol;
+    TS.Alignment := taRightJustify;
+    C.TextRect(Classes.Rect(R.Right - 224, R.Top + 2, R.Right - 118, R.Bottom - 2),
+      R.Right - 224, R.Top + 2, StatusTxt, TS);
+
+    // Desempate (exclusivo do Mestre): MOV efetivo e Destreza
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := -9;
+    C.Font.Style := [];
+    C.Font.Color := ColTxtMutC;
+    C.TextRect(Classes.Rect(R.Right - 116, R.Top + 2, R.Right - 8, R.Bottom - 2),
+      R.Right - 116, R.Top + 2, DesempTxt, TS);
+    C.Brush.Style := bsSolid;
+
+    // Indicador visual de drop ao arrastar
+    if FDraggingIni and (i = FDragIniTargetIdx) and (FDragIniTargetIdx <> FDragIniFromIdx) then
+    begin
+      C.Pen.Color := ColMestreCrimsonVivo;
+      C.Pen.Width := 2;
+      if FDragIniTargetIdx < FDragIniFromIdx then
+      begin
+        C.MoveTo(R.Left, R.Top);
+        C.LineTo(R.Right, R.Top);
+      end
+      else
+      begin
+        C.MoveTo(R.Left, R.Bottom);
+        C.LineTo(R.Right, R.Bottom);
+      end;
+      C.Pen.Width := 1;
+    end;
+
+    Inc(Y, RowH);
+  end;
+
+  FPbIniciativaMestre.Canvas.Draw(0, 0, FBufIniciativa);
 end;
 
 procedure DesenharPreviewWell(C: TCanvas; W, H: Integer; APic: TPicture;

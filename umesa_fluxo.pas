@@ -157,6 +157,134 @@ type
     procedure UpsertLogRemoto(const E: TEntradaLogMestre);
   end;
 
+  { Parte C: Iniciativa unica automatizada (teste de Destreza -> MOV efetivo -> Destreza). }
+
+  { Dados completos de um participante — exclusivos do painel do Mestre. }
+  TParticipanteIniciativaMestre = record
+    Id: string;
+    TargetUid: string;
+    Nome: string;
+    RetratoAsset: string;
+    EhNPC: Boolean;
+    Oculto: Boolean;
+    MovimentoEfetivo: Double;
+    DestrezaBase: Integer;
+    SolicitacaoId: string;
+    Rolou: Boolean;
+    RolagemFinal: Integer;
+    Resultado: TResultadoTeste;
+    OrdemBase: Integer;
+  end;
+
+  TParticipanteIniciativaMestreArray = array of TParticipanteIniciativaMestre;
+
+  { Item estritamente publico exibido ao jogador: somente nome/retrato (ou ???),
+    indicacao de turno atual e destaque do proprio personagem.
+    ZERO vida, sanidade, condicao, pericia, movimento, destreza ou resultado. }
+  TItemFilaPublicaIniciativa = record
+    Id: string;
+    TargetUidPublico: string;
+    NomeExibido: string;
+    RetratoAsset: string;
+    EhProprioJogador: Boolean;
+    TurnoAtual: Boolean;
+    Oculto: Boolean;
+  end;
+
+  TItemFilaPublicaIniciativaArray = array of TItemFilaPublicaIniciativa;
+
+  TFilaPublicaIniciativa = record
+    Ativa: Boolean;
+    Rodada: Integer;
+    IndiceTurnoAtual: Integer;
+    Itens: TItemFilaPublicaIniciativaArray;
+  end;
+
+  TEstadoIniciativaMestre = record
+    CombateAtivo: Boolean;
+    FilaPublicaAtiva: Boolean;
+    AguardandoRolagens: Boolean;
+    OrdemManualAtiva: Boolean;
+    Rodada: Integer;
+    IndiceTurnoAtual: Integer;
+    Participantes: TParticipanteIniciativaMestreArray;
+  end;
+
+  { TGerenciadorIniciativaMesa }
+
+  TGerenciadorIniciativaMesa = class
+  private
+    FParticipantes: array of TParticipanteIniciativaMestre;
+    FCombateAtivo: Boolean;
+    FFilaPublicaAtiva: Boolean;
+    FAguardandoRolagens: Boolean;
+    FOrdemManualAtiva: Boolean;
+    FRodada: Integer;
+    FIndiceTurnoAtual: Integer;
+    FSeqId: Integer;
+    FFilaRemotaJogador: TFilaPublicaIniciativa;
+    FUsandoFilaRemota: Boolean;
+    function ProximoId: string;
+    function IndicePorId(const ParticipanteId: string): Integer;
+    function IndicePorSolicitacao(const SolicitacaoId: string): Integer;
+    function TodosRolaram: Boolean;
+    procedure OrdenarInterno;
+  public
+    constructor Create;
+    procedure LimparTudo;
+
+    function AdicionarParticipante(const TargetUid, Nome, RetratoAsset: string;
+      EhNPC, Oculto: Boolean; MovimentoEfetivo: Double; DestrezaBase: Integer;
+      const IdForcado: string = ''): TParticipanteIniciativaMestre;
+    function RemoverParticipante(const ParticipanteId: string;
+      GerTestes: TGerenciadorTestesMesa = nil): Boolean;
+    function DefinirOculto(const ParticipanteId: string; Oculto: Boolean): Boolean;
+    function AtualizarDesempate(const ParticipanteId: string;
+      MovimentoEfetivo: Double; DestrezaBase: Integer): Boolean;
+
+    { Inicia rolagem de iniciativa unica (teste de Destreza):
+      - Jogadores recebem solicitacao de teste Destreza (osIniciativa) pelo card da Parte B
+      - NPCs/criaturas sao rolados imediatamente se RolarNPCsAutomatico = True }
+    function IniciarRolagemIniciativa(GerTestes: TGerenciadorTestesMesa;
+      RolarNPCsAutomatico: Boolean = True): Integer;
+
+    { Registra resultado vindo de um jogador que resolveu sua solicitacao de Destreza. }
+    function RegistrarResultadoSolicitacao(const SolicitacaoId: string;
+      const Reg: TRolagemRegistro; MovimentoEfetivoAtual: Double = -1.0;
+      DestrezaAtual: Integer = -1): Boolean;
+
+    { Mestre rola diretamente por um NPC/criatura ou por um jogador pendente (sem travar mesa). }
+    function RolarParticipantePeloMestre(const ParticipanteId: string;
+      GerTestes: TGerenciadorTestesMesa; out EntradaLog: TEntradaLogMestre;
+      DadoForcado: Integer = 0): Boolean;
+
+    { Fecha e ordena com os resultados disponiveis (sem precisar esperar todos se o Mestre quiser). }
+    procedure FecharEOrdenarComDisponiveis;
+    { Descarta ajuste manual e recalcula ordem automatica. }
+    procedure RecalcularOrdem;
+    { Ajuste manual do Mestre por arrastar — prevalece ate nova rolagem ou RecalcularOrdem. }
+    function MoverParticipanteManual(OrigemIdx, DestinoIdx: Integer): Boolean;
+
+    { Avanca para o proximo turno; ao voltar ao indice 0, incrementa a rodada. }
+    function ProximoTurno: Boolean;
+    { Encerra o combate e limpa a fila publica SEM apagar o log do Mestre. }
+    procedure EncerrarCombate(GerTestes: TGerenciadorTestesMesa = nil);
+
+    function ContarRolados: Integer;
+    function ContarPendentes: Integer;
+    function QuantidadeParticipantes: Integer;
+
+    { Acesso estritamente separado:
+      - ObterFilaPublicaParaJogador: somente dados publicos (sem desempate/ficha).
+      - ObterEstadoMestre(False): retorna estado vazio (jogador nunca acessa desempates). }
+    function ObterFilaPublicaParaJogador(const UidJogador: string): TFilaPublicaIniciativa;
+    function ObterEstadoMestre(EhMestre: Boolean): TEstadoIniciativaMestre;
+
+    { Sincronizacao da fila publica no cliente do jogador (vinda da nuvem). }
+    procedure AplicarFilaPublicaRemota(const Fila: TFilaPublicaIniciativa);
+    procedure LimparFilaPublicaRemota;
+  end;
+
 function ListarNomesPericiasEAtributosEfugio: TStringArray;
 function ObterValorPericiaOuAtributoCobaia(Cobaia: TCobaia; const Nome: string; out EhAtributo: Boolean): Integer;
 function StatusSolicitacaoParaTexto(St: TStatusSolicitacaoTeste): string;
@@ -165,6 +293,7 @@ function OrigemSolicitacaoParaTexto(O: TOrigemSolicitacaoTeste): string;
 function TextoParaOrigemSolicitacao(const S: string): TOrigemSolicitacaoTeste;
 function TextoParaResultadoTeste(const S: string): TResultadoTeste;
 function GrauResultadoParaOrdem(R: TResultadoTeste): Integer;
+function FormatarMovimentoCurto(V: Double): string;
 
 implementation
 
@@ -859,6 +988,595 @@ begin
     SetLength(FLogMestre, N + 1);
     FLogMestre[N] := E;
   end;
+end;
+
+function FormatarMovimentoCurto(V: Double): string;
+var
+  IntPart: Integer;
+  FS: TFormatSettings;
+begin
+  IntPart := Round(V);
+  if Abs(V - IntPart) < 0.001 then
+    Result := IntToStr(IntPart)
+  else
+  begin
+    FS := DefaultFormatSettings;
+    FS.DecimalSeparator := ',';
+    Result := FormatFloat('0.#', V, FS);
+  end;
+end;
+
+{ TGerenciadorIniciativaMesa }
+
+constructor TGerenciadorIniciativaMesa.Create;
+begin
+  inherited Create;
+  FSeqId := 0;
+  LimparTudo;
+end;
+
+procedure TGerenciadorIniciativaMesa.LimparTudo;
+begin
+  SetLength(FParticipantes, 0);
+  FCombateAtivo := False;
+  FFilaPublicaAtiva := False;
+  FAguardandoRolagens := False;
+  FOrdemManualAtiva := False;
+  FRodada := 0;
+  FIndiceTurnoAtual := 0;
+  FillChar(FFilaRemotaJogador, SizeOf(FFilaRemotaJogador), 0);
+  SetLength(FFilaRemotaJogador.Itens, 0);
+  FUsandoFilaRemota := False;
+end;
+
+function TGerenciadorIniciativaMesa.ProximoId: string;
+begin
+  Inc(FSeqId);
+  Result := Format('ini_%s_%d', [FormatDateTime('yyyymmddhhnnss', Now), FSeqId]);
+end;
+
+function TGerenciadorIniciativaMesa.IndicePorId(const ParticipanteId: string): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  for i := 0 to High(FParticipantes) do
+    if SameText(FParticipantes[i].Id, ParticipanteId) then
+      Exit(i);
+end;
+
+function TGerenciadorIniciativaMesa.IndicePorSolicitacao(const SolicitacaoId: string): Integer;
+var
+  i: Integer;
+begin
+  Result := -1;
+  if Trim(SolicitacaoId) = '' then Exit;
+  for i := 0 to High(FParticipantes) do
+    if SameText(FParticipantes[i].SolicitacaoId, SolicitacaoId) then
+      Exit(i);
+end;
+
+function TGerenciadorIniciativaMesa.TodosRolaram: Boolean;
+var
+  i: Integer;
+begin
+  if Length(FParticipantes) = 0 then Exit(False);
+  Result := True;
+  for i := 0 to High(FParticipantes) do
+    if not FParticipantes[i].Rolou then
+      Exit(False);
+end;
+
+function DeveVirAntesIniciativa(const A, B: TParticipanteIniciativaMestre): Boolean;
+var
+  GA, GB: Integer;
+begin
+  // Quem ja rolou vem antes de quem ainda esta pendente
+  if A.Rolou <> B.Rolou then
+    Exit(A.Rolou);
+
+  if A.Rolou and B.Rolou then
+  begin
+    // 1o criterio: Grau do teste de Destreza (Extremo > Bom > Normal > Falha)
+    GA := GrauResultadoParaOrdem(A.Resultado);
+    GB := GrauResultadoParaOrdem(B.Resultado);
+    if GA <> GB then
+      Exit(GA > GB);
+  end;
+
+  // 2o criterio (empate): maior movimento efetivo atual primeiro
+  if Abs(A.MovimentoEfetivo - B.MovimentoEfetivo) > 0.0001 then
+    Exit(A.MovimentoEfetivo > B.MovimentoEfetivo);
+
+  // 3o criterio (empate duplo): maior valor da pericia Destreza primeiro
+  if A.DestrezaBase <> B.DestrezaBase then
+    Exit(A.DestrezaBase > B.DestrezaBase);
+
+  // Estabilidade deterministica
+  Result := A.OrdemBase < B.OrdemBase;
+end;
+
+procedure TGerenciadorIniciativaMesa.OrdenarInterno;
+var
+  i, j: Integer;
+  Chave: TParticipanteIniciativaMestre;
+begin
+  // Insertion sort estavel preservando OrdemBase
+  for i := 1 to High(FParticipantes) do
+  begin
+    Chave := FParticipantes[i];
+    j := i - 1;
+    while (j >= 0) and DeveVirAntesIniciativa(Chave, FParticipantes[j]) do
+    begin
+      FParticipantes[j + 1] := FParticipantes[j];
+      Dec(j);
+    end;
+    FParticipantes[j + 1] := Chave;
+  end;
+end;
+
+function TGerenciadorIniciativaMesa.AdicionarParticipante(const TargetUid, Nome, RetratoAsset: string;
+  EhNPC, Oculto: Boolean; MovimentoEfetivo: Double; DestrezaBase: Integer;
+  const IdForcado: string): TParticipanteIniciativaMestre;
+var
+  N: Integer;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  if Trim(IdForcado) <> '' then
+    Result.Id := Trim(IdForcado)
+  else
+    Result.Id := ProximoId;
+  Result.TargetUid := Trim(TargetUid);
+  Result.Nome := Trim(Nome);
+  if Result.Nome = '' then
+  begin
+    if EhNPC then Result.Nome := 'NPC / Criatura'
+    else Result.Nome := 'Participante';
+  end;
+  Result.RetratoAsset := Trim(RetratoAsset);
+  Result.EhNPC := EhNPC;
+  Result.Oculto := Oculto;
+  Result.MovimentoEfetivo := Max(0.0, MovimentoEfetivo);
+  Result.DestrezaBase := EnsureRange(DestrezaBase, 0, 999);
+  Result.SolicitacaoId := '';
+  Result.Rolou := False;
+  Result.RolagemFinal := 0;
+  Result.Resultado := rtFracasso;
+
+  N := Length(FParticipantes);
+  Result.OrdemBase := N;
+  SetLength(FParticipantes, N + 1);
+  FParticipantes[N] := Result;
+  FUsandoFilaRemota := False;
+end;
+
+function TGerenciadorIniciativaMesa.RemoverParticipante(const ParticipanteId: string;
+  GerTestes: TGerenciadorTestesMesa): Boolean;
+var
+  Idx, i: Integer;
+begin
+  Result := False;
+  Idx := IndicePorId(ParticipanteId);
+  if Idx < 0 then Exit;
+
+  if (GerTestes <> nil) and (FParticipantes[Idx].SolicitacaoId <> '') then
+    GerTestes.CancelarPedido(FParticipantes[Idx].SolicitacaoId);
+
+  for i := Idx to High(FParticipantes) - 1 do
+    FParticipantes[i] := FParticipantes[i + 1];
+  SetLength(FParticipantes, Length(FParticipantes) - 1);
+
+  if Length(FParticipantes) = 0 then
+  begin
+    FIndiceTurnoAtual := 0;
+    FFilaPublicaAtiva := False;
+    FAguardandoRolagens := False;
+    FCombateAtivo := False;
+    FRodada := 0;
+  end
+  else
+  begin
+    if Idx < FIndiceTurnoAtual then
+      Dec(FIndiceTurnoAtual)
+    else if FIndiceTurnoAtual >= Length(FParticipantes) then
+      FIndiceTurnoAtual := 0;
+    if FAguardandoRolagens and TodosRolaram then
+      FecharEOrdenarComDisponiveis;
+  end;
+  Result := True;
+end;
+
+function TGerenciadorIniciativaMesa.DefinirOculto(const ParticipanteId: string; Oculto: Boolean): Boolean;
+var
+  Idx: Integer;
+begin
+  Result := False;
+  Idx := IndicePorId(ParticipanteId);
+  if Idx < 0 then Exit;
+  FParticipantes[Idx].Oculto := Oculto;
+  Result := True;
+end;
+
+function TGerenciadorIniciativaMesa.AtualizarDesempate(const ParticipanteId: string;
+  MovimentoEfetivo: Double; DestrezaBase: Integer): Boolean;
+var
+  Idx: Integer;
+begin
+  Result := False;
+  Idx := IndicePorId(ParticipanteId);
+  if Idx < 0 then Exit;
+  FParticipantes[Idx].MovimentoEfetivo := Max(0.0, MovimentoEfetivo);
+  FParticipantes[Idx].DestrezaBase := EnsureRange(DestrezaBase, 0, 999);
+  Result := True;
+end;
+
+function TGerenciadorIniciativaMesa.IniciarRolagemIniciativa(GerTestes: TGerenciadorTestesMesa;
+  RolarNPCsAutomatico: Boolean): Integer;
+var
+  i: Integer;
+  S: TSolicitacaoTesteMestre;
+  EntNpc: TEntradaLogMestre;
+begin
+  Result := 0;
+  if Length(FParticipantes) = 0 then Exit;
+
+  FUsandoFilaRemota := False;
+  // Nova rolagem de iniciativa invalida ajuste manual anterior
+  FOrdemManualAtiva := False;
+  FCombateAtivo := True;
+  FFilaPublicaAtiva := False;
+  FAguardandoRolagens := True;
+  FRodada := 1;
+  FIndiceTurnoAtual := 0;
+
+  for i := 0 to High(FParticipantes) do
+  begin
+    // Cancela pedido antigo de iniciativa ainda aberto, se houver
+    if (GerTestes <> nil) and (FParticipantes[i].SolicitacaoId <> '') then
+      GerTestes.CancelarPedido(FParticipantes[i].SolicitacaoId);
+
+    FParticipantes[i].SolicitacaoId := '';
+    FParticipantes[i].Rolou := False;
+    FParticipantes[i].RolagemFinal := 0;
+    FParticipantes[i].Resultado := rtFracasso;
+    FParticipantes[i].OrdemBase := i;
+
+    if FParticipantes[i].EhNPC then
+    begin
+      if RolarNPCsAutomatico and (GerTestes <> nil) then
+      begin
+        EntNpc := GerTestes.RolarDiretoNPC(FParticipantes[i].Nome, 'Destreza',
+          FParticipantes[i].DestrezaBase, 0, 'Iniciativa (Destreza)', osIniciativa);
+        FParticipantes[i].Rolou := True;
+        FParticipantes[i].RolagemFinal := EntNpc.RolagemFinal;
+        FParticipantes[i].Resultado := EntNpc.Resultado;
+        Inc(Result);
+      end;
+    end
+    else
+    begin
+      if (GerTestes <> nil) and (Trim(FParticipantes[i].TargetUid) <> '') then
+      begin
+        S := GerTestes.SolicitarTeste(FParticipantes[i].TargetUid, FParticipantes[i].Nome,
+          'Destreza', True, 0, True, 'Teste de Iniciativa (Destreza)', True, osIniciativa);
+        FParticipantes[i].SolicitacaoId := S.Id;
+        Inc(Result);
+      end;
+    end;
+  end;
+
+  if TodosRolaram then
+    FecharEOrdenarComDisponiveis;
+end;
+
+function TGerenciadorIniciativaMesa.RegistrarResultadoSolicitacao(const SolicitacaoId: string;
+  const Reg: TRolagemRegistro; MovimentoEfetivoAtual: Double; DestrezaAtual: Integer): Boolean;
+var
+  Idx: Integer;
+begin
+  Result := False;
+  Idx := IndicePorSolicitacao(SolicitacaoId);
+  if Idx < 0 then Exit;
+
+  FParticipantes[Idx].Rolou := True;
+  FParticipantes[Idx].RolagemFinal := Reg.DadoEscolhido;
+  FParticipantes[Idx].Resultado := Reg.Resultado;
+  if MovimentoEfetivoAtual >= 0.0 then
+    FParticipantes[Idx].MovimentoEfetivo := MovimentoEfetivoAtual;
+  if DestrezaAtual >= 0 then
+    FParticipantes[Idx].DestrezaBase := DestrezaAtual;
+
+  if TodosRolaram then
+    FecharEOrdenarComDisponiveis
+  else if FFilaPublicaAtiva and (not FOrdemManualAtiva) then
+    OrdenarInterno;
+
+  Result := True;
+end;
+
+function TGerenciadorIniciativaMesa.RolarParticipantePeloMestre(const ParticipanteId: string;
+  GerTestes: TGerenciadorTestesMesa; out EntradaLog: TEntradaLogMestre;
+  DadoForcado: Integer): Boolean;
+var
+  Idx: Integer;
+  Reg: TRolagemRegistro;
+  JogNome: string;
+begin
+  Result := False;
+  FillChar(EntradaLog, SizeOf(EntradaLog), 0);
+  Idx := IndicePorId(ParticipanteId);
+  if Idx < 0 then Exit;
+
+  // Se havia pedido pendente para este jogador, cancela para nao duplicar
+  if (GerTestes <> nil) and (FParticipantes[Idx].SolicitacaoId <> '') then
+  begin
+    GerTestes.CancelarPedido(FParticipantes[Idx].SolicitacaoId);
+    FParticipantes[Idx].SolicitacaoId := '';
+  end;
+
+  Reg := RolarComDadoBaseOpcional(nil, 'Destreza', FParticipantes[Idx].DestrezaBase, 0, DadoForcado);
+  if FParticipantes[Idx].EhNPC then
+    JogNome := 'NPC/Mestre'
+  else
+    JogNome := 'Rolado pelo Mestre';
+
+  if GerTestes <> nil then
+    EntradaLog := GerTestes.RegistrarRolagemNoLogMestre(
+      FParticipantes[Idx].TargetUid, FParticipantes[Idx].Nome, JogNome, Reg,
+      FParticipantes[Idx].EhNPC, '', 'Iniciativa (Destreza)', osIniciativa);
+
+  FParticipantes[Idx].Rolou := True;
+  FParticipantes[Idx].RolagemFinal := Reg.DadoEscolhido;
+  FParticipantes[Idx].Resultado := Reg.Resultado;
+
+  if TodosRolaram then
+    FecharEOrdenarComDisponiveis
+  else if FFilaPublicaAtiva and (not FOrdemManualAtiva) then
+    OrdenarInterno;
+
+  Result := True;
+end;
+
+procedure TGerenciadorIniciativaMesa.FecharEOrdenarComDisponiveis;
+begin
+  if Length(FParticipantes) = 0 then Exit;
+  if not FOrdemManualAtiva then
+    OrdenarInterno;
+  FCombateAtivo := True;
+  FFilaPublicaAtiva := True;
+  FAguardandoRolagens := not TodosRolaram;
+  if FRodada < 1 then
+    FRodada := 1;
+  if (FIndiceTurnoAtual < 0) or (FIndiceTurnoAtual >= Length(FParticipantes)) then
+    FIndiceTurnoAtual := 0;
+end;
+
+procedure TGerenciadorIniciativaMesa.RecalcularOrdem;
+begin
+  if Length(FParticipantes) = 0 then Exit;
+  FOrdemManualAtiva := False;
+  OrdenarInterno;
+  FIndiceTurnoAtual := 0;
+  if FCombateAtivo then
+  begin
+    FFilaPublicaAtiva := True;
+    if FRodada < 1 then FRodada := 1;
+  end;
+end;
+
+function TGerenciadorIniciativaMesa.MoverParticipanteManual(OrigemIdx, DestinoIdx: Integer): Boolean;
+var
+  Item: TParticipanteIniciativaMestre;
+  i: Integer;
+begin
+  Result := False;
+  if (OrigemIdx < 0) or (OrigemIdx > High(FParticipantes)) then Exit;
+  if (DestinoIdx < 0) or (DestinoIdx > High(FParticipantes)) then Exit;
+  if OrigemIdx = DestinoIdx then Exit(True);
+
+  Item := FParticipantes[OrigemIdx];
+  if OrigemIdx < DestinoIdx then
+  begin
+    for i := OrigemIdx to DestinoIdx - 1 do
+      FParticipantes[i] := FParticipantes[i + 1];
+  end
+  else
+  begin
+    for i := OrigemIdx downto DestinoIdx + 1 do
+      FParticipantes[i] := FParticipantes[i - 1];
+  end;
+  FParticipantes[DestinoIdx] := Item;
+
+  // Mantem turno acompanhando o participante correto
+  if FFilaPublicaAtiva then
+  begin
+    if FIndiceTurnoAtual = OrigemIdx then
+      FIndiceTurnoAtual := DestinoIdx
+    else if (OrigemIdx < FIndiceTurnoAtual) and (DestinoIdx >= FIndiceTurnoAtual) then
+      Dec(FIndiceTurnoAtual)
+    else if (OrigemIdx > FIndiceTurnoAtual) and (DestinoIdx <= FIndiceTurnoAtual) then
+      Inc(FIndiceTurnoAtual);
+  end;
+
+  FOrdemManualAtiva := True;
+  Result := True;
+end;
+
+function TGerenciadorIniciativaMesa.ProximoTurno: Boolean;
+begin
+  Result := False;
+  if (not FFilaPublicaAtiva) or (Length(FParticipantes) = 0) then Exit;
+  Inc(FIndiceTurnoAtual);
+  if FIndiceTurnoAtual >= Length(FParticipantes) then
+  begin
+    FIndiceTurnoAtual := 0;
+    Inc(FRodada);
+  end;
+  Result := True;
+end;
+
+procedure TGerenciadorIniciativaMesa.EncerrarCombate(GerTestes: TGerenciadorTestesMesa);
+var
+  i: Integer;
+begin
+  // Cancela pedidos de iniciativa ainda pendentes SEM tocar no log do Mestre
+  if GerTestes <> nil then
+  begin
+    for i := 0 to High(FParticipantes) do
+    begin
+      if FParticipantes[i].SolicitacaoId <> '' then
+        GerTestes.CancelarPedido(FParticipantes[i].SolicitacaoId);
+    end;
+  end;
+
+  for i := 0 to High(FParticipantes) do
+  begin
+    FParticipantes[i].SolicitacaoId := '';
+    FParticipantes[i].Rolou := False;
+    FParticipantes[i].RolagemFinal := 0;
+    FParticipantes[i].Resultado := rtFracasso;
+  end;
+
+  FCombateAtivo := False;
+  FFilaPublicaAtiva := False;
+  FAguardandoRolagens := False;
+  FOrdemManualAtiva := False;
+  FRodada := 0;
+  FIndiceTurnoAtual := 0;
+  LimparFilaPublicaRemota;
+end;
+
+function TGerenciadorIniciativaMesa.ContarRolados: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to High(FParticipantes) do
+    if FParticipantes[i].Rolou then
+      Inc(Result);
+end;
+
+function TGerenciadorIniciativaMesa.ContarPendentes: Integer;
+begin
+  Result := Length(FParticipantes) - ContarRolados;
+end;
+
+function TGerenciadorIniciativaMesa.QuantidadeParticipantes: Integer;
+begin
+  Result := Length(FParticipantes);
+end;
+
+function TGerenciadorIniciativaMesa.ObterFilaPublicaParaJogador(
+  const UidJogador: string): TFilaPublicaIniciativa;
+var
+  i: Integer;
+  UidTrim: string;
+begin
+  if FUsandoFilaRemota then
+  begin
+    Result := FFilaRemotaJogador;
+    SetLength(Result.Itens, Length(FFilaRemotaJogador.Itens));
+    UidTrim := Trim(UidJogador);
+    for i := 0 to High(FFilaRemotaJogador.Itens) do
+    begin
+      Result.Itens[i] := FFilaRemotaJogador.Itens[i];
+      if Result.Itens[i].Oculto then
+      begin
+        Result.Itens[i].NomeExibido := '???';
+        Result.Itens[i].RetratoAsset := '';
+      end;
+      Result.Itens[i].EhProprioJogador := (UidTrim <> '') and
+        (Result.Itens[i].TargetUidPublico <> '') and
+        SameText(Result.Itens[i].TargetUidPublico, UidTrim);
+      Result.Itens[i].TurnoAtual := Result.Ativa and (i = Result.IndiceTurnoAtual);
+    end;
+    Exit;
+  end;
+
+  FillChar(Result, SizeOf(Result), 0);
+  SetLength(Result.Itens, 0);
+  if (not FFilaPublicaAtiva) or (Length(FParticipantes) = 0) then Exit;
+
+  UidTrim := Trim(UidJogador);
+  Result.Ativa := True;
+  Result.Rodada := Max(1, FRodada);
+  Result.IndiceTurnoAtual := EnsureRange(FIndiceTurnoAtual, 0, High(FParticipantes));
+  SetLength(Result.Itens, Length(FParticipantes));
+
+  for i := 0 to High(FParticipantes) do
+  begin
+    FillChar(Result.Itens[i], SizeOf(Result.Itens[i]), 0);
+    Result.Itens[i].Id := FParticipantes[i].Id;
+    Result.Itens[i].Oculto := FParticipantes[i].Oculto;
+    if FParticipantes[i].Oculto then
+    begin
+      // Participante oculto aparece como ??? sem vazar nome real nem retrato
+      Result.Itens[i].NomeExibido := '???';
+      Result.Itens[i].RetratoAsset := '';
+      Result.Itens[i].TargetUidPublico := '';
+    end
+    else
+    begin
+      Result.Itens[i].NomeExibido := FParticipantes[i].Nome;
+      Result.Itens[i].RetratoAsset := FParticipantes[i].RetratoAsset;
+      if FParticipantes[i].EhNPC then
+        Result.Itens[i].TargetUidPublico := ''
+      else
+        Result.Itens[i].TargetUidPublico := FParticipantes[i].TargetUid;
+    end;
+    Result.Itens[i].EhProprioJogador := (UidTrim <> '') and
+      (Result.Itens[i].TargetUidPublico <> '') and
+      SameText(Result.Itens[i].TargetUidPublico, UidTrim);
+    Result.Itens[i].TurnoAtual := (i = Result.IndiceTurnoAtual);
+  end;
+end;
+
+function TGerenciadorIniciativaMesa.ObterEstadoMestre(EhMestre: Boolean): TEstadoIniciativaMestre;
+var
+  i: Integer;
+begin
+  FillChar(Result, SizeOf(Result), 0);
+  SetLength(Result.Participantes, 0);
+  // Jogador NUNCA tem acesso a valores de desempate (MOV, Destreza, resultado de terceiros)
+  if not EhMestre then Exit;
+
+  Result.CombateAtivo := FCombateAtivo;
+  Result.FilaPublicaAtiva := FFilaPublicaAtiva;
+  Result.AguardandoRolagens := FAguardandoRolagens;
+  Result.OrdemManualAtiva := FOrdemManualAtiva;
+  Result.Rodada := FRodada;
+  Result.IndiceTurnoAtual := FIndiceTurnoAtual;
+  SetLength(Result.Participantes, Length(FParticipantes));
+  for i := 0 to High(FParticipantes) do
+    Result.Participantes[i] := FParticipantes[i];
+end;
+
+procedure TGerenciadorIniciativaMesa.AplicarFilaPublicaRemota(const Fila: TFilaPublicaIniciativa);
+var
+  i: Integer;
+begin
+  FFilaRemotaJogador.Ativa := Fila.Ativa;
+  FFilaRemotaJogador.Rodada := Fila.Rodada;
+  FFilaRemotaJogador.IndiceTurnoAtual := Fila.IndiceTurnoAtual;
+  SetLength(FFilaRemotaJogador.Itens, Length(Fila.Itens));
+  for i := 0 to High(Fila.Itens) do
+  begin
+    FFilaRemotaJogador.Itens[i] := Fila.Itens[i];
+    if FFilaRemotaJogador.Itens[i].Oculto then
+    begin
+      FFilaRemotaJogador.Itens[i].NomeExibido := '???';
+      FFilaRemotaJogador.Itens[i].RetratoAsset := '';
+      FFilaRemotaJogador.Itens[i].TargetUidPublico := '';
+    end;
+  end;
+  FUsandoFilaRemota := True;
+end;
+
+procedure TGerenciadorIniciativaMesa.LimparFilaPublicaRemota;
+begin
+  FillChar(FFilaRemotaJogador, SizeOf(FFilaRemotaJogador), 0);
+  SetLength(FFilaRemotaJogador.Itens, 0);
+  FUsandoFilaRemota := False;
 end;
 
 end.

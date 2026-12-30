@@ -500,6 +500,11 @@ type
     FPbFaixaCondicoes: TPaintBox;
     FLbMovEfetivo: TLabel;
     FGerenciadorTestes: TGerenciadorTestesMesa;
+    FGerenciadorIniciativa: TGerenciadorIniciativaMesa;
+    FPnlFilaIniciativa: TPanel;
+    FPbFilaIniciativa: TPaintBox;
+    FFilaIniciativaPublica: TFilaPublicaIniciativa;
+    FDemoIniciativaMestre: Boolean;
     FPnlTesteSolicitado: TPanel;
     FPbTesteSolicitado: TPaintBox;
     FBtnIrPericiaSolicitada: TSpeedButton;
@@ -522,6 +527,8 @@ type
     procedure OnCloudConexaoMudou(Sender: TObject);
     procedure OnCloudFluxoMesaAlterado(Sender: TObject);
     function ObterUidJogadorAtual: string;
+    procedure AtualizarFilaIniciativaUI;
+    procedure PbFilaIniciativaPaint(Sender: TObject);
     procedure AtualizarBannerTesteSolicitadoUI;
     procedure ReposicionarBannerTesteSolicitado;
     procedure PbTesteSolicitadoPaint(Sender: TObject);
@@ -871,6 +878,8 @@ begin
   if (ActiveControl <> nil) and (ActiveControl is TCustomEdit) then
     ActiveControl := nil;
   FLastAnimTick := GetTickCount64;
+  if FDemoIniciativaMestre and Assigned(FPainelCloud) then
+    FPainelCloud.RolarParaIniciativa;
 end;
 
 procedure TForm1.ChkMovReduzidoClick(Sender: TObject);
@@ -938,11 +947,13 @@ begin
     FPainelCatalogo.Invalidate;
   AtualizarPermissaoEdicaoAtributos;
   AtualizarBannerTesteSolicitadoUI;
+  AtualizarFilaIniciativaUI;
 end;
 
 procedure TForm1.OnCloudFluxoMesaAlterado(Sender: TObject);
 begin
   AtualizarBannerTesteSolicitadoUI;
+  AtualizarFilaIniciativaUI;
 end;
 
 function TForm1.ObterUidJogadorAtual: string;
@@ -951,6 +962,168 @@ begin
     Result := Trim(FCloudCliente.Sessao.Uid)
   else
     Result := 'local-player';
+end;
+
+procedure TForm1.AtualizarFilaIniciativaUI;
+begin
+  if FGerenciadorIniciativa = nil then Exit;
+  FFilaIniciativaPublica := FGerenciadorIniciativa.ObterFilaPublicaParaJogador(ObterUidJogadorAtual);
+  if FPnlFilaIniciativa <> nil then
+  begin
+    FPnlFilaIniciativa.Visible := FFilaIniciativaPublica.Ativa and (Length(FFilaIniciativaPublica.Itens) > 0);
+    if FPnlFilaIniciativa.Visible and (FPbFilaIniciativa <> nil) then
+      FPbFilaIniciativa.Invalidate;
+  end;
+end;
+
+procedure TForm1.PbFilaIniciativaPaint(Sender: TObject);
+var
+  W, H, XCur, CardW, i, AvSz: Integer;
+  C: TCanvas;
+  TS: TTextStyle;
+  Item: TItemFilaPublicaIniciativa;
+  R, AvR: TRect;
+  IniChar, TagTxt: string;
+  CardBg, CardBorder: TColor;
+begin
+  if FPbFilaIniciativa = nil then Exit;
+  W := FPbFilaIniciativa.Width;
+  H := FPbFilaIniciativa.Height;
+  if (W <= 10) or (H <= 10) then Exit;
+
+  C := FPbFilaIniciativa.Canvas;
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := RGBToColor(16, 17, 20);
+  C.FillRect(0, 0, W, H);
+  C.Pen.Color := ColBorder;
+  C.MoveTo(0, H - 1);
+  C.LineTo(W, H - 1);
+
+  if (not FFilaIniciativaPublica.Ativa) or (Length(FFilaIniciativaPublica.Itens) = 0) then Exit;
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  TS.Layout := tlCenter;
+
+  // Bloco esquerdo: INICIATIVA + RODADA N
+  C.Brush.Color := RGBToColor(24, 18, 20);
+  C.FillRect(0, 0, 118, H - 1);
+  C.Brush.Color := TokCrimsonBright;
+  C.FillRect(0, 0, 4, H - 1);
+  C.Pen.Color := ColBorder;
+  C.MoveTo(118, 0);
+  C.LineTo(118, H - 1);
+
+  C.Brush.Style := bsClear;
+  C.Font.Name := FonteNome(fpDisplay);
+  C.Font.Height := -11;
+  C.Font.Style := [fsBold];
+  C.Font.Color := TokOsso;
+  TS.Alignment := taLeftJustify;
+  C.TextRect(Classes.Rect(12, 4, 114, 22), 12, 4, 'INICIATIVA', TS);
+
+  C.Font.Name := FonteNome(fpDado);
+  C.Font.Height := -10;
+  C.Font.Style := [fsBold];
+  C.Font.Color := ColAmber;
+  C.TextRect(Classes.Rect(12, 22, 114, H - 4), 12, 22,
+    Format('RODADA %d', [Max(1, FFilaIniciativaPublica.Rodada)]), TS);
+  C.Brush.Style := bsSolid;
+
+  // Fila pública horizontal (somente nome/retrato ou ???, turno atual e destaque do próprio jogador)
+  XCur := 126;
+  CardW := EnsureRange((W - 134 - (Length(FFilaIniciativaPublica.Itens) - 1) * 6) div
+    Max(1, Length(FFilaIniciativaPublica.Itens)), 112, 184);
+  AvSz := 26;
+
+  for i := 0 to High(FFilaIniciativaPublica.Itens) do
+  begin
+    if XCur + 70 > W - 6 then Break;
+    Item := FFilaIniciativaPublica.Itens[i];
+    R := Classes.Rect(XCur, 6, Min(W - 8, XCur + CardW), H - 6);
+
+    if Item.TurnoAtual then
+    begin
+      CardBg := RGBToColor(36, 20, 22);
+      CardBorder := TokCrimsonBright;
+    end
+    else if Item.EhProprioJogador then
+    begin
+      CardBg := RGBToColor(24, 26, 30);
+      CardBorder := ColAmber;
+    end
+    else
+    begin
+      CardBg := ColCard;
+      CardBorder := ColBorder;
+    end;
+
+    C.Brush.Color := CardBg;
+    C.FillRect(R);
+    C.Pen.Color := CardBorder;
+    C.Rectangle(R);
+
+    // Avatar / emblema (participante oculto nunca mostra retrato real — somente ???)
+    AvR := Classes.Rect(R.Left + 5, R.Top + (R.Bottom - R.Top - AvSz) div 2,
+      R.Left + 5 + AvSz, R.Top + (R.Bottom - R.Top - AvSz) div 2 + AvSz);
+    C.Brush.Color := RGBToColor(12, 13, 16);
+    C.FillRect(AvR);
+    C.Pen.Color := IfThen(Item.TurnoAtual, TokCrimsonBright, ColBorder);
+    C.Rectangle(AvR);
+
+    C.Brush.Style := bsClear;
+    if Item.Oculto then
+      IniChar := '???'
+    else if Trim(Item.NomeExibido) <> '' then
+      IniChar := UTF8UpperCase(UTF8Copy(Trim(Item.NomeExibido), 1, 2))
+    else
+      IniChar := '#';
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := IfThen(Item.Oculto, -8, -10);
+    C.Font.Style := [fsBold];
+    C.Font.Color := IfThen(Item.Oculto, ColTxtDim, TokOsso);
+    TS.Alignment := taCenter;
+    C.TextRect(AvR, AvR.Left, AvR.Top, IniChar, TS);
+
+    // Nome exibido (ou ??? se oculto)
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -10;
+    if Item.TurnoAtual or Item.EhProprioJogador then C.Font.Style := [fsBold] else C.Font.Style := [];
+    C.Font.Color := IfThen(Item.Oculto, ColTxtMuted, TokOsso);
+    TS.Alignment := taLeftJustify;
+    C.TextRect(Classes.Rect(AvR.Right + 6, R.Top + 2, R.Right - 4, R.Top + 18),
+      AvR.Right + 6, R.Top + 2, Item.NomeExibido, TS);
+
+    // Sub-rótulo exclusivamente de turno / próprio jogador (ZERO dados mecânicos)
+    TagTxt := '';
+    if Item.TurnoAtual and Item.EhProprioJogador then
+      TagTxt := 'SUA VEZ'
+    else if Item.TurnoAtual then
+      TagTxt := 'VEZ ATUAL'
+    else if Item.EhProprioJogador then
+      TagTxt := 'VOCÊ'
+    else if Item.Oculto then
+      TagTxt := 'OCULTO'
+    else
+      TagTxt := Format('#%d NA ORDEM', [i + 1]);
+
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := -8;
+    C.Font.Style := [fsBold];
+    if Item.TurnoAtual then
+      C.Font.Color := TokCrimsonBright
+    else if Item.EhProprioJogador then
+      C.Font.Color := ColAmber
+    else
+      C.Font.Color := ColTxtDim;
+    C.TextRect(Classes.Rect(AvR.Right + 6, R.Top + 18, R.Right - 4, R.Bottom - 2),
+      AvR.Right + 6, R.Top + 18, TagTxt, TS);
+    C.Brush.Style := bsSolid;
+
+    Inc(XCur, CardW + 6);
+  end;
 end;
 
 procedure TForm1.ReposicionarBannerTesteSolicitado;
@@ -1166,7 +1339,7 @@ end;
 function TForm1.ResolverPedidoAtivoJogador(const NomePericiaOpcional: string): Boolean;
 var
   Uid, MsgErr, ResTxt: string;
-  EhAttr: Boolean;
+  EhAttr, MovMod: Boolean;
   ValorAlvo: Integer;
   RegMestre: TRolagemRegistro;
   EntLog: TEntradaLogMestre;
@@ -1196,6 +1369,12 @@ begin
   if pnlRolagem <> nil then pnlRolagem.Invalidate;
   AtualizarHistoricoUI;
 
+  // Se o pedido veio da iniciativa, alimenta o motor com MOV efetivo e Destreza atuais
+  if (FPedidoAtivoView.Origem = osIniciativa) and Assigned(FGerenciadorIniciativa) then
+    FGerenciadorIniciativa.RegistrarResultadoSolicitacao(
+      FPedidoAtivoView.Id, RegMestre,
+      CobaiaPlayer.MovimentoEfetivo(MovMod), CobaiaPlayer.Fis.Destreza);
+
   if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
   begin
     case RegMestre.Resultado of
@@ -1212,8 +1391,12 @@ begin
   end;
 
   if Assigned(FPainelCloud) then
+  begin
     FPainelCloud.AtualizarFluxoTestesUI;
+    FPainelCloud.AtualizarFluxoIniciativaUI;
+  end;
   AtualizarBannerTesteSolicitadoUI;
+  AtualizarFilaIniciativaUI;
   Result := True;
 end;
 
@@ -1236,6 +1419,7 @@ var
   Atualizou: Boolean;
   MsgErroCloud: string;
   Solicitacoes: TSolicitacaoMestreArray;
+  FilaPub: TFilaPublicaIniciativa;
   i: Integer;
 begin
   if (FCloudCliente = nil) or (not FCloudCliente.ConectadoNaMesa) then Exit;
@@ -1262,6 +1446,15 @@ begin
     for i := 0 to High(Solicitacoes) do
       FGerenciadorTestes.UpsertSolicitacaoRemota(Solicitacoes[i]);
     AtualizarBannerTesteSolicitadoUI;
+  end;
+
+  // Atualiza fila publica de iniciativa para o jogador em qualquer aba (zero spoiler/desempate)
+  if (FGerenciadorIniciativa <> nil) and (not FCloudCliente.EhMestre) and
+     FCloudCliente.ObterIniciativaPublicaNuvem(FCloudCliente.MesaAtualId,
+       FCloudCliente.Sessao.Uid, FilaPub, MsgErroCloud) then
+  begin
+    FGerenciadorIniciativa.AplicarFilaPublicaRemota(FilaPub);
+    AtualizarFilaIniciativaUI;
   end;
 
   if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
@@ -1292,6 +1485,7 @@ begin
     FPainelCloud.Align := alClient;
     FPainelCloud.Configurar(FCloudCliente, CobaiaPlayer, FCatalogoMesa);
     FPainelCloud.DefinirGerenciadorTestes(FGerenciadorTestes);
+    FPainelCloud.DefinirGerenciadorIniciativa(FGerenciadorIniciativa);
     FPainelCloud.DefinirAtmosfera(FAtmosfera);
     FPainelCloud.OnCobaiaAtualizada := @OnCloudCobaiaAtualizada;
     FPainelCloud.OnConexaoMudou := @OnCloudConexaoMudou;
@@ -3183,6 +3377,7 @@ begin
   FPainelCatalogo.OnFichaInstanciada := @OnCatalogoFichaInstanciada;
 
   FGerenciadorTestes := TGerenciadorTestesMesa.Create;
+  FGerenciadorIniciativa := TGerenciadorIniciativaMesa.Create;
   FTemPedidoAtivo := False;
   FMostrarUltimoRes := False;
   FUltimoResDispensadoId := '';
@@ -3376,6 +3571,25 @@ begin
     FBtnDispensarResTeste.ShowHint := True;
     FBtnDispensarResTeste.OnPaint := @TacticalButtonPaint;
     FBtnDispensarResTeste.OnClick := @BtnDispensarResTesteClick;
+
+    // Faixa publica de iniciativa (tela do jogador: somente nome/retrato ou ???, rodada e turno atual)
+    FPnlFilaIniciativa := TPanel.Create(Self);
+    FPnlFilaIniciativa.Parent := pnlTopNav.Parent;
+    FPnlFilaIniciativa.Align := alTop;
+    FPnlFilaIniciativa.Top := FPnlTesteSolicitado.Top + FPnlTesteSolicitado.Height + 1;
+    FPnlFilaIniciativa.Height := 48;
+    FPnlFilaIniciativa.BevelOuter := bvNone;
+    FPnlFilaIniciativa.Caption := '';
+    FPnlFilaIniciativa.Color := RGBToColor(16, 17, 20);
+    FPnlFilaIniciativa.ParentBackground := False;
+    FPnlFilaIniciativa.ParentColor := False;
+    FPnlFilaIniciativa.DoubleBuffered := True;
+    FPnlFilaIniciativa.Visible := False;
+
+    FPbFilaIniciativa := TPaintBox.Create(FPnlFilaIniciativa);
+    FPbFilaIniciativa.Parent := FPnlFilaIniciativa;
+    FPbFilaIniciativa.Align := alClient;
+    FPbFilaIniciativa.OnPaint := @PbFilaIniciativaPaint;
   end;
 
   // Indicador discreto de movimento efetivo no bloco COBAIA quando condicao altera MOV (sem alterar o valor base)
@@ -3642,7 +3856,26 @@ begin
       AtualizarBannerTesteSolicitadoUI;
     end
     else if (Arg = '--demo-mestre-log') and Assigned(FPainelCloud) then
-      FPainelCloud.CarregarExemploLogDev;
+      FPainelCloud.CarregarExemploLogDev
+    else if (Arg = '--demo-iniciativa-mestre') and Assigned(FPainelCloud) then
+    begin
+      FDemoIniciativaMestre := True;
+      FPainelCloud.CarregarExemploIniciativaDev;
+    end
+    else if (Arg = '--demo-iniciativa-jogador') and Assigned(FGerenciadorIniciativa) then
+    begin
+      FGerenciadorIniciativa.LimparTudo;
+      FGerenciadorIniciativa.AdicionarParticipante('', 'Presença Oculta', '', True, True, 11.0, 70);
+      FGerenciadorIniciativa.AdicionarParticipante('uid-demo-katya', 'Cobaia #12', '', False, False, 10.0, 55);
+      FGerenciadorIniciativa.AdicionarParticipante(ObterUidJogadorAtual, CobaiaPlayer.Nome, '', False, False, 9.0, 65);
+      FGerenciadorIniciativa.AdicionarParticipante('', 'Guarda do Corredor', '', True, False, 8.0, 50);
+      FGerenciadorIniciativa.FecharEOrdenarComDisponiveis;
+      FGerenciadorIniciativa.ProximoTurno;
+      FFilaIniciativaPublica := FGerenciadorIniciativa.ObterFilaPublicaParaJogador(ObterUidJogadorAtual);
+      FGerenciadorIniciativa.LimparTudo;
+      FGerenciadorIniciativa.AplicarFilaPublicaRemota(FFilaIniciativaPublica);
+      AtualizarFilaIniciativaUI;
+    end;
   end;
 
   if Assigned(FPnlDurabDev) then
@@ -3829,6 +4062,7 @@ begin
   if Assigned(FCloudCliente) then FCloudCliente.Free;
   if Assigned(FAtmosfera) then FAtmosfera.Free;
   if Assigned(FGerenciadorTestes) then FGerenciadorTestes.Free;
+  if Assigned(FGerenciadorIniciativa) then FGerenciadorIniciativa.Free;
   if Assigned(FBufVital) then FBufVital.Free;
   if Assigned(FBufRetrato) then FBufRetrato.Free;
   if Assigned(FBufMaleta) then FBufMaleta.Free;

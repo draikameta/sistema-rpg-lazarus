@@ -2216,6 +2216,185 @@ begin
   end;
 end;
 
+procedure TestParteCIniciativaAutomatizada;
+var
+  GerT: TGerenciadorTestesMesa;
+  GerI: TGerenciadorIniciativaMesa;
+  C1, C2: TCobaia;
+  PExt, PBomFast, PBomSlow, PNormHiDes, PNormLoDes, PFalha, POculto: TParticipanteIniciativaMestre;
+  VAtivo, VRes: TSolicitacaoTesteJogadorView;
+  RegM: TRolagemRegistro;
+  EntLog: TEntradaLogMestre;
+  EstM, EstJogBloq: TEstadoIniciativaMestre;
+  FilaJog: TFilaPublicaIniciativa;
+  LogsMestre: TEntradaLogMestreArray;
+  MovMod: Boolean;
+  JsonFicha: string;
+  JDoc: TJSONData;
+  ResFicha: TCloudFichaResumo;
+begin
+  WriteLn('Running TestParteCIniciativaAutomatizada...');
+  GerT := TGerenciadorTestesMesa.Create;
+  GerI := TGerenciadorIniciativaMesa.Create;
+  C1 := TCobaia.Create('Cobaia Agarrada', 12, 12);
+  C2 := TCobaia.Create('Cobaia Livre', 12, 12);
+  try
+    C1.Nome := 'Cobaia Agarrada';
+    C1.Movimento := 9;
+    C1.Fis.Destreza := 60;
+    C1.DefinirCondicao(condAgarrado, True); // Agarrado reduz MOV efetivo para 0!
+
+    C2.Nome := 'Cobaia Livre';
+    C2.Movimento := 9;
+    C2.Fis.Destreza := 50;
+
+    // 0. Serializacao de MovimentoEfetivo e Destreza no resumo Cloud da ficha
+    JsonFicha := CodificarFichaParaFirestoreJSON('mesa-c', 'uid-c1', '', 'uid-c1',
+      '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', C1);
+    JDoc := GetJSON(JsonFicha);
+    try
+      AssertTrue((JDoc is TJSONObject) and DecodificarFichaResumoFirestore(TJSONObject(JDoc), ResFicha),
+        'Resumo Cloud decodifica ficha com MovimentoEfetivo e Destreza');
+      AssertEqInt(9, ResFicha.MovimentoBase, 'MovimentoBase preservado no resumo Cloud');
+      AssertTrue(Abs(ResFicha.MovimentoEfetivo - 0.0) < 0.001, 'MovimentoEfetivo com Agarrado (0) serializado');
+      AssertEqInt(60, ResFicha.Destreza, 'Destreza serializada no resumo Cloud');
+    finally
+      JDoc.Free;
+    end;
+
+    // 1 + 2 + 3. Ordenacao por grau, empate por MOV efetivo (com condicao), empate duplo por Destreza
+    PFalha     := GerI.AdicionarParticipante('', 'NPC Lento', '', True, False, 12.0, 80);
+    PNormLoDes := GerI.AdicionarParticipante('', 'NPC Normal DES40', '', True, False, 9.0, 40);
+    PNormHiDes := GerI.AdicionarParticipante('', 'NPC Normal DES70', '', True, False, 9.0, 70);
+    PBomSlow   := GerI.AdicionarParticipante('uid-c1', C1.Nome, 'assets/retratos/a.png', False, False,
+                    C1.MovimentoEfetivo(MovMod), C1.Fis.Destreza); // MOV efetivo 0, DES 60
+    PBomFast   := GerI.AdicionarParticipante('uid-c2', C2.Nome, 'assets/retratos/b.png', False, False,
+                    C2.MovimentoEfetivo(MovMod), C2.Fis.Destreza); // MOV efetivo 9, DES 50
+    POculto    := GerI.AdicionarParticipante('', 'Criatura Secreta', 'assets/retratos/secreto.png',
+                    True, True, 7.0, 50);
+
+    // Iniciar rolagem envia pedidos de Destreza para os 2 jogadores (mesmo card da Parte B)
+    GerI.IniciarRolagemIniciativa(GerT, False);
+    AssertEqInt(1, GerT.ContarPedidosPendentesJogador('uid-c1'), 'Jogador C1 recebe pedido de Destreza');
+    AssertEqInt(1, GerT.ContarPedidosPendentesJogador('uid-c2'), 'Jogador C2 recebe pedido de Destreza');
+    AssertTrue(GerT.ObterPedidoAtivoJogador('uid-c1', VAtivo), 'Pedido ativo de C1 recuperado');
+    AssertEqStr('Destreza', VAtivo.Pericia, 'Pedido de iniciativa usa pericia Destreza');
+    AssertTrue(VAtivo.Origem = osIniciativa, 'Pedido marcado com origem osIniciativa');
+
+    // Jogador C1 rola Bom (25 vs 60) -> MOV efetivo 0 (Agarrado)
+    AssertTrue(GerT.ResolverPedidoJogador(VAtivo.Id, 'uid-c1', C1, C1.Fis.Destreza, RegM, EntLog, VRes, 25),
+      'C1 resolve pedido de Destreza');
+    AssertTrue(GerI.RegistrarResultadoSolicitacao(VAtivo.Id, RegM, C1.MovimentoEfetivo(MovMod), C1.Fis.Destreza),
+      'Resultado de C1 registrado na iniciativa');
+
+    // Jogador C2 rola Bom (20 vs 50) -> MOV efetivo 9 (vence C1 no desempate por MOV mesmo com DES menor!)
+    AssertTrue(GerT.ObterPedidoAtivoJogador('uid-c2', VAtivo), 'Pedido ativo de C2 recuperado');
+    AssertTrue(GerT.ResolverPedidoJogador(VAtivo.Id, 'uid-c2', C2, C2.Fis.Destreza, RegM, EntLog, VRes, 20),
+      'C2 resolve pedido de Destreza');
+    AssertTrue(GerI.RegistrarResultadoSolicitacao(VAtivo.Id, RegM, C2.MovimentoEfetivo(MovMod), C2.Fis.Destreza),
+      'Resultado de C2 registrado na iniciativa');
+
+    // Mestre rola NPCs e Criatura Oculta
+    // POculto -> Extremo (08 vs 50)
+    AssertTrue(GerI.RolarParticipantePeloMestre(POculto.Id, GerT, EntLog, 8), 'POculto rolado com Extremo');
+    // PNormLoDes -> Normal (35 vs 40, MOV 9, DES 40)
+    AssertTrue(GerI.RolarParticipantePeloMestre(PNormLoDes.Id, GerT, EntLog, 35), 'PNormLoDes rolado com Normal');
+    // PNormHiDes -> Normal (60 vs 70, MOV 9, DES 70 -> vence empate duplo por DES 70 > 40)
+    AssertTrue(GerI.RolarParticipantePeloMestre(PNormHiDes.Id, GerT, EntLog, 60), 'PNormHiDes rolado com Normal');
+    // PFalha -> Fracasso (95 vs 80) -> fecha automaticamente ao completar todos!
+    AssertTrue(GerI.RolarParticipantePeloMestre(PFalha.Id, GerT, EntLog, 95), 'PFalha rolado com Falha');
+
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertTrue(EstM.FilaPublicaAtiva, 'Fila publica ativa automaticamente quando todos rolam');
+    AssertEqInt(1, EstM.Rodada, 'Combate inicia na Rodada 1');
+    AssertEqInt(6, Length(EstM.Participantes), 'Todos os 6 participantes ordenados');
+
+    // Ordem esperada:
+    // #0 POculto (Extremo)
+    // #1 PBomFast (Bom, MOV 9)
+    // #2 PBomSlow (Bom, MOV 0 por Agarrado)
+    // #3 PNormHiDes (Normal, MOV 9, DES 70)
+    // #4 PNormLoDes (Normal, MOV 9, DES 40)
+    // #5 PFalha (Falha)
+    AssertEqStr(POculto.Id, EstM.Participantes[0].Id, '1o lugar: Extremo');
+    AssertEqStr(PBomFast.Id, EstM.Participantes[1].Id, '2o lugar: Bom com maior MOV efetivo (9 > 0)');
+    AssertEqStr(PBomSlow.Id, EstM.Participantes[2].Id, '3o lugar: Bom com MOV 0 (Agarrado)');
+    AssertEqStr(PNormHiDes.Id, EstM.Participantes[3].Id, '4o lugar: empate duplo Normal+MOV9 resolvido por DES (70 > 40)');
+    AssertEqStr(PNormLoDes.Id, EstM.Participantes[4].Id, '5o lugar: Normal+MOV9 com DES menor (40)');
+    AssertEqStr(PFalha.Id, EstM.Participantes[5].Id, '6o lugar: Falha por ultimo');
+
+    // Rolagens de iniciativa entraram SOMENTE no log do Mestre
+    LogsMestre := GerT.ObterLogMestre(True);
+    AssertEqInt(6, Length(LogsMestre), 'Todas as 6 rolagens de iniciativa registradas no log do Mestre');
+    AssertEqInt(0, Length(GerT.ObterLogMestre(False)), 'Jogador nao acessa rolagens de iniciativa no log');
+
+    // 5 + 8. Participante oculto aparece como ??? e jogador NAO acessa valores de desempate
+    EstJogBloq := GerI.ObterEstadoMestre(False);
+    AssertEqInt(0, Length(EstJogBloq.Participantes), 'Jogador bloqueado de acessar estado completo/desempate do Mestre');
+
+    FilaJog := GerI.ObterFilaPublicaParaJogador('uid-c2');
+    AssertTrue(FilaJog.Ativa, 'Fila publica visivel ao jogador');
+    AssertEqInt(1, FilaJog.Rodada, 'Fila publica mostra Rodada 1');
+    AssertEqInt(6, Length(FilaJog.Itens), 'Fila publica contem os 6 slots');
+    AssertEqStr('???', FilaJog.Itens[0].NomeExibido, 'Participante oculto aparece como ??? para jogador');
+    AssertEqStr('', FilaJog.Itens[0].RetratoAsset, 'Participante oculto nao vaza retrato');
+    AssertTrue(FilaJog.Itens[0].TurnoAtual, 'Primeiro da fila esta com TurnoAtual=True');
+    AssertTrue(FilaJog.Itens[1].EhProprioJogador, 'Proprio personagem destacado na fila do jogador');
+    AssertTrue(not FilaJog.Itens[2].EhProprioJogador, 'Outro jogador nao marcado como proprio');
+
+    // Revelar participante oculto
+    AssertTrue(GerI.DefinirOculto(POculto.Id, False), 'Mestre revela participante oculto');
+    FilaJog := GerI.ObterFilaPublicaParaJogador('uid-c2');
+    AssertEqStr('Criatura Secreta', FilaJog.Itens[0].NomeExibido, 'Apos revelar, nome real aparece na fila');
+    AssertTrue(GerI.DefinirOculto(POculto.Id, True), 'Mestre pode reocultar');
+
+    // 4. Ajuste manual por arrastar prevalece ate RecalcularOrdem ou nova rolagem
+    AssertTrue(GerI.MoverParticipanteManual(5, 0), 'Mestre arrasta ultimo participante para o 1o lugar');
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertTrue(EstM.OrdemManualAtiva, 'Flag OrdemManualAtiva ligada apos ajuste manual');
+    AssertEqStr(PFalha.Id, EstM.Participantes[0].Id, 'Ajuste manual colocou PFalha em 1o');
+    GerI.FecharEOrdenarComDisponiveis;
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertEqStr(PFalha.Id, EstM.Participantes[0].Id, 'Ajuste manual prevalece em FecharEOrdenarComDisponiveis');
+
+    GerI.RecalcularOrdem;
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertTrue(not EstM.OrdemManualAtiva, 'RecalcularOrdem limpa ajuste manual');
+    AssertEqStr(POculto.Id, EstM.Participantes[0].Id, 'RecalcularOrdem restaura ordem automatica');
+
+    // 6. Proximo turno avanca na ordem e incrementa rodada ao voltar ao primeiro
+    AssertEqInt(1, EstM.Rodada, 'Antes de avancar: Rodada 1');
+    AssertEqInt(0, EstM.IndiceTurnoAtual, 'Turno 0');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 0 -> 1');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 1 -> 2');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 2 -> 3');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 3 -> 4');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 4 -> 5');
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertEqInt(1, EstM.Rodada, 'Ainda na Rodada 1 no ultimo participante');
+    AssertEqInt(5, EstM.IndiceTurnoAtual, 'Indice no ultimo participante (5)');
+    AssertTrue(GerI.ProximoTurno, 'Avanca turno 5 -> 0 (nova rodada)');
+    EstM := GerI.ObterEstadoMestre(True);
+    AssertEqInt(2, EstM.Rodada, 'Rodada incrementada para 2 ao voltar ao primeiro');
+    AssertEqInt(0, EstM.IndiceTurnoAtual, 'Indice voltou ao primeiro (0)');
+
+    // 7. Encerrar combate limpa fila publica SEM apagar log do Mestre
+    PExt := GerI.AdicionarParticipante('uid-c1', 'Extra Pendente', '', False, False, 9.0, 50);
+    GerI.EncerrarCombate(GerT);
+    FilaJog := GerI.ObterFilaPublicaParaJogador('uid-c2');
+    AssertTrue(not FilaJog.Ativa, 'Encerrar combate desativa fila publica');
+    AssertEqInt(0, Length(FilaJog.Itens), 'Encerrar combate limpa itens da fila publica');
+    LogsMestre := GerT.ObterLogMestre(True);
+    AssertEqInt(6, Length(LogsMestre), 'Encerrar combate preserva intacto o log do Mestre');
+    AssertTrue(PExt.Id <> '', 'Participante extra criado corretamente');
+  finally
+    C2.Free;
+    C1.Free;
+    GerI.Free;
+    GerT.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -2243,6 +2422,7 @@ begin
   TestCondicoesAtivasEValoresEfetivos;
   TestFatia8AtmosferaContidaEReducedMotion;
   TestParteBSolicitacaoELogMestre;
+  TestParteCIniciativaAutomatizada;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

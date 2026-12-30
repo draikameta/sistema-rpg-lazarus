@@ -54,6 +54,9 @@ type
     RetratoAtualizadoPor: string;
     ResumoArmaduras: string;
     ResumoArmasDurab: string;
+    MovimentoBase: Integer;
+    MovimentoEfetivo: Double;
+    Destreza: Integer;
     UpdatedAt: string;
   end;
 
@@ -204,6 +207,11 @@ type
       out MsgErro: string): Boolean;
     function AtualizarConsequenciaRolagemNuvem(const MesaId, RolagemId, SolicitacaoId,
       Consequencia: string; Publicada: Boolean; out MsgErro: string): Boolean;
+
+    function PublicarIniciativaPublicaNuvem(const MesaId: string;
+      const Fila: TFilaPublicaIniciativa; out MsgErro: string): Boolean;
+    function ObterIniciativaPublicaNuvem(const MesaId, UidJogador: string;
+      out Fila: TFilaPublicaIniciativa; out MsgErro: string): Boolean;
 
     function GerarCodigoItemUnico(const MesaId, NomeItem, Descricao, ImgArq: string;
       Larg, Alt, Qtd, MunAt, MunMax, Cor: Integer;
@@ -427,6 +435,7 @@ var
   Peca: TPecaArmadura;
   i: Integer;
   Item: TItem;
+  MovModif: Boolean;
 begin
   Result := '{}';
   if Cobaia = nil then Exit;
@@ -445,6 +454,8 @@ begin
     ResumoObj.Add('potencial', Cobaia.Potencial);
     ResumoObj.Add('corpo', Cobaia.Corpo);
     ResumoObj.Add('movimento', Cobaia.Movimento);
+    ResumoObj.Add('movimentoEfetivo', Cobaia.MovimentoEfetivo(MovModif));
+    ResumoObj.Add('destreza', Cobaia.Fis.Destreza);
     ResumoObj.Add('aflicoes', Cobaia.Aflicoes);
     ResumoObj.Add('caminhoEscolhido', Cobaia.CaminhoEscolhido);
     ResumoObj.Add('itensQtd', Cobaia.QuantidadeItens);
@@ -572,6 +583,9 @@ begin
   Resumo.RetratoAtualizadoPor := LerFsStr(Fields, 'retratoAtualizadoPor');
   Resumo.ResumoArmaduras := '';
   Resumo.ResumoArmasDurab := '';
+  Resumo.MovimentoBase := 9;
+  Resumo.MovimentoEfetivo := 9.0;
+  Resumo.Destreza := 0;
   ResumoStr := Trim(LerFsStr(Fields, 'resumoFichaJson'));
   if ResumoStr <> '' then
   begin
@@ -581,6 +595,9 @@ begin
         if JData is TJSONObject then
         begin
           ResObj := TJSONObject(JData);
+          Resumo.MovimentoBase := ResObj.Get('movimento', 9);
+          Resumo.MovimentoEfetivo := ResObj.Get('movimentoEfetivo', Double(Resumo.MovimentoBase));
+          Resumo.Destreza := ResObj.Get('destreza', 0);
           if ResObj.Find('armadurasCorpo', Arr) then
           begin
             for i := 0 to Arr.Count - 1 do
@@ -2418,6 +2435,148 @@ begin
       RootObj.AsJSON, ['status', 'updatedAt'], RespCode, MsgErro);
   finally
     RootObj.Free;
+  end;
+end;
+
+function TCloudClienteOVS.PublicarIniciativaPublicaNuvem(const MesaId: string;
+  const Fila: TFilaPublicaIniciativa; out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj, ItemObj: TJSONObject;
+  ItensArr: TJSONArray;
+  i, RespCode: Integer;
+  ItensStr: string;
+begin
+  Result := False;
+  if not FEhMestre then
+  begin
+    MsgErro := 'Apenas o Mestre pode publicar a fila de iniciativa.';
+    Exit;
+  end;
+  if not GarantirTokenValido(MsgErro) then Exit;
+
+  ItensArr := TJSONArray.Create;
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    if Fila.Ativa then
+    begin
+      for i := 0 to High(Fila.Itens) do
+      begin
+        // Somente dados estritamente publicos: ZERO PV/PS/condicao/MOV/DES/resultado
+        ItemObj := TJSONObject.Create;
+        ItemObj.Add('id', Copy(Trim(Fila.Itens[i].Id), 1, 80));
+        ItemObj.Add('oculto', Fila.Itens[i].Oculto);
+        if Fila.Itens[i].Oculto then
+        begin
+          ItemObj.Add('nome', '???');
+          ItemObj.Add('retrato', '');
+          ItemObj.Add('targetUid', '');
+        end
+        else
+        begin
+          ItemObj.Add('nome', Copy(Trim(Fila.Itens[i].NomeExibido), 1, 80));
+          ItemObj.Add('retrato', Copy(Trim(Fila.Itens[i].RetratoAsset), 1, 256));
+          ItemObj.Add('targetUid', Copy(Trim(Fila.Itens[i].TargetUidPublico), 1, 128));
+        end;
+        ItensArr.Add(ItemObj);
+      end;
+    end;
+    ItensStr := Copy(ItensArr.AsJSON, 1, 30000);
+
+    FieldsObj.Add('mesaId', FsStrVal(MesaId));
+    FieldsObj.Add('ativa', FsBoolVal(Fila.Ativa));
+    FieldsObj.Add('rodada', FsIntVal(Max(0, Fila.Rodada)));
+    FieldsObj.Add('indiceTurnoAtual', FsIntVal(Max(0, Fila.IndiceTurnoAtual)));
+    FieldsObj.Add('itensJson', FsStrVal(ItensStr));
+    FieldsObj.Add('updatedBy', FsStrVal(FSessao.Uid));
+    FieldsObj.Add('updatedAt', FsTimeVal(AgoraUtcIso));
+    RootObj.Add('fields', FieldsObj);
+
+    Result := PatchDocumento('mesas/' + MesaId + '/iniciativa_publica/atual',
+      RootObj.AsJSON,
+      ['mesaId', 'ativa', 'rodada', 'indiceTurnoAtual', 'itensJson', 'updatedBy', 'updatedAt'],
+      RespCode, MsgErro);
+  finally
+    RootObj.Free;
+    ItensArr.Free;
+  end;
+end;
+
+function TCloudClienteOVS.ObterIniciativaPublicaNuvem(const MesaId, UidJogador: string;
+  out Fila: TFilaPublicaIniciativa; out MsgErro: string): Boolean;
+var
+  DocObj, Fields, ItemObj: TJSONObject;
+  JData: TJSONData;
+  Arr: TJSONArray;
+  RespCode, i: Integer;
+  ItensStr, UidTrim: string;
+begin
+  Result := False;
+  FillChar(Fila, SizeOf(Fila), 0);
+  SetLength(Fila.Itens, 0);
+  if not GarantirTokenValido(MsgErro) then Exit;
+
+  if not ObterDocumento('mesas/' + MesaId + '/iniciativa_publica/atual', DocObj, RespCode, MsgErro) then
+  begin
+    if RespCode = 404 then
+    begin
+      MsgErro := '';
+      Exit(True);
+    end;
+    Exit(False);
+  end;
+
+  try
+    if not DocObj.Find('fields', Fields) then Exit(True);
+    Fila.Ativa := LerFsBool(Fields, 'ativa', False);
+    Fila.Rodada := Integer(LerFsInt(Fields, 'rodada', 0));
+    Fila.IndiceTurnoAtual := Integer(LerFsInt(Fields, 'indiceTurnoAtual', 0));
+    ItensStr := Trim(LerFsStr(Fields, 'itensJson'));
+    UidTrim := Trim(UidJogador);
+    if Fila.Ativa and (ItensStr <> '') then
+    begin
+      try
+        JData := GetJSON(ItensStr);
+        try
+          if JData is TJSONArray then
+          begin
+            Arr := TJSONArray(JData);
+            SetLength(Fila.Itens, Arr.Count);
+            for i := 0 to Arr.Count - 1 do
+            begin
+              FillChar(Fila.Itens[i], SizeOf(Fila.Itens[i]), 0);
+              if not (Arr.Items[i] is TJSONObject) then Continue;
+              ItemObj := Arr.Objects[i];
+              Fila.Itens[i].Id := ItemObj.Get('id', '');
+              Fila.Itens[i].Oculto := ItemObj.Get('oculto', False);
+              if Fila.Itens[i].Oculto then
+              begin
+                Fila.Itens[i].NomeExibido := '???';
+                Fila.Itens[i].RetratoAsset := '';
+                Fila.Itens[i].TargetUidPublico := '';
+              end
+              else
+              begin
+                Fila.Itens[i].NomeExibido := ItemObj.Get('nome', '');
+                Fila.Itens[i].RetratoAsset := ItemObj.Get('retrato', '');
+                Fila.Itens[i].TargetUidPublico := ItemObj.Get('targetUid', '');
+              end;
+              Fila.Itens[i].EhProprioJogador := (UidTrim <> '') and
+                (Fila.Itens[i].TargetUidPublico <> '') and
+                SameText(Fila.Itens[i].TargetUidPublico, UidTrim);
+              Fila.Itens[i].TurnoAtual := (i = Fila.IndiceTurnoAtual);
+            end;
+          end;
+        finally
+          JData.Free;
+        end;
+      except
+        SetLength(Fila.Itens, 0);
+      end;
+    end;
+    Result := True;
+  finally
+    DocObj.Free;
   end;
 end;
 
