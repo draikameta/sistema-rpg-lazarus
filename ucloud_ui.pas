@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls,
   Buttons, Spin, Forms, Dialogs, Clipbrd, LCLType, LCLIntf, LazUTF8,
   Ucore, upersonagens_catalogo, ucloud, utemas_personagem, uitens_data,
-  utokens_visual;
+  utokens_visual, umesa_fluxo;
 
 type
   { TPanelCloudOVS }
@@ -18,6 +18,7 @@ type
     FCliente: TCloudClienteOVS;
     FCobaia: TCobaia;
     FCatalogo: TGerenciadorCatalogoMesa;
+    FGerenciadorTestes: TGerenciadorTestesMesa;
     FTema: TTemaPersonagemOVS;
     FAutoSync: Boolean;
     FLoginEmAndamento: Boolean;
@@ -35,6 +36,9 @@ type
     FPicDocPreview: TPicture;
     FFichasMesa: TCloudFichaArray;
     FRolagensMesa: TCloudRolagemArray;
+    FLogExibidoMestre: TEntradaLogMestreArray;
+    FPedidosPendMestre: TSolicitacaoMestreArray;
+    FSelectedLogId: string;
     FFiltroFeed: Integer;
     FScrollFeedIdx: Integer;
     FSelectedFichaIdx: Integer;
@@ -49,6 +53,7 @@ type
 
     FOnCobaiaAtualizada: TNotifyEvent;
     FOnConexaoMudou: TNotifyEvent;
+    FOnFluxoMesaAlterado: TNotifyEvent;
 
     FPnlTopo: TPanel;
     FPbStatus: TPaintBox;
@@ -80,13 +85,19 @@ type
     FLbStatusFicha: TLabel;
     FLbSyncFeedback: TLabel;
 
-    // Esquerda: Feed Rolagens (custom painted + filtros)
+    // Direita (Mestre): Log de Rolagens (exclusivo do Mestre + consequencia manual)
     FPnlCardFeed: TPanel;
     FBtnFeedTodos: TSpeedButton;
     FBtnFeedExtremo: TSpeedButton;
     FBtnFeedBom: TSpeedButton;
     FBtnFeedFracasso: TSpeedButton;
     FPbFeedRolagens: TPaintBox;
+    FLbConseqTit: TLabel;
+    FPnlWrapConseq: TPanel;
+    FEdConseqManual: TEdit;
+    FBtnSalvarConseq: TSpeedButton;
+    FBtnPublicarConseq: TSpeedButton;
+    FLbConseqStatus: TLabel;
 
     // Direita: Aviso Jogador
     FPnlJogadorTrava: TPanel;
@@ -119,6 +130,30 @@ type
     FBtnAtualizarMonitor: TSpeedButton;
     FBtnMarcarObito: TSpeedButton;
     FLbPortraitMestreStatus: TLabel;
+
+    // Direita (Mestre): Solicitar Teste & Rolagem Direta de NPC
+    FPnlMestreTestes: TPanel;
+    FLbTesteAlvo: TLabel;
+    FCbTesteAlvo: TComboBox;
+    FLbNpcNome: TLabel;
+    FPnlWrapNpcNome: TPanel;
+    FEdNpcNome: TEdit;
+    FLbNpcAlvo: TLabel;
+    FSeNpcAlvo: TSpinEdit;
+    FLbTestePericia: TLabel;
+    FCbTestePericia: TComboBox;
+    FLbTesteMod: TLabel;
+    FCbTesteMod: TComboBox;
+    FLbTesteCtx: TLabel;
+    FPnlWrapTesteCtx: TPanel;
+    FEdTesteContexto: TEdit;
+    FChkMostrarCtx: TCheckBox;
+    FChkMostrarMod: TCheckBox;
+    FBtnSolicitarTeste: TSpeedButton;
+    FLbPedidosPend: TLabel;
+    FCbPedidosPend: TComboBox;
+    FBtnCancelarPedido: TSpeedButton;
+    FLbTesteStatus: TLabel;
 
     FPnlMestreCodigo: TPanel;
     FLbItemCat: TLabel;
@@ -178,8 +213,12 @@ type
     function CobaiaEstaCritica(const F: TCloudFichaResumo): Boolean;
     function CobaiaEstaInsana(const F: TCloudFichaResumo): Boolean;
     procedure AtualizarLabelAlvoSelecionado;
+    procedure PopularAlvosTesteUI;
+    procedure AtualizarPedidosPendentesUI;
+    procedure AtualizarConsequenciaSelecionadaUI;
+    procedure NotificarFluxoMesaAlterado;
     function ContarRolagensFiltradas: Integer;
-    function RolagemPassaFiltro(const R: TCloudRolagemItem): Boolean;
+    function RolagemPassaFiltro(const R: TEntradaLogMestre): Boolean;
     function HitTestMonitor(X, Y: Integer): Integer;
 
     procedure PnlTopoPaint(Sender: TObject);
@@ -201,6 +240,8 @@ type
       Shift: TShiftState; X, Y: Integer);
     procedure PbMonitorMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure PbMonitorMouseLeave(Sender: TObject);
+    procedure PbFeedMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure PbFeedMouseWheel(Sender: TObject; Shift: TShiftState;
       WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 
@@ -217,6 +258,11 @@ type
     procedure BtnImportarRetratoMestreClick(Sender: TObject);
     procedure BtnPushPortraitClick(Sender: TObject);
     procedure BtnMarcarObitoClick(Sender: TObject);
+    procedure CbTesteAlvoChange(Sender: TObject);
+    procedure BtnSolicitarTesteClick(Sender: TObject);
+    procedure BtnCancelarPedidoClick(Sender: TObject);
+    procedure BtnSalvarConseqClick(Sender: TObject);
+    procedure BtnPublicarConseqClick(Sender: TObject);
     procedure CbItemCatChange(Sender: TObject);
     procedure CbItemPresetChange(Sender: TObject);
     procedure CbItemImgChange(Sender: TObject);
@@ -236,12 +282,15 @@ type
     destructor Destroy; override;
     procedure Configurar(ACliente: TCloudClienteOVS; ACobaia: TCobaia;
       ACatalogo: TGerenciadorCatalogoMesa);
+    procedure DefinirGerenciadorTestes(AGer: TGerenciadorTestesMesa);
+    procedure AtualizarFluxoTestesUI;
     procedure DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
     procedure TickAtmosfera;
     procedure AtualizarReferenciaCobaia(ACobaia: TCobaia);
     procedure AplicarTema(const ATema: TTemaPersonagemOVS);
     procedure DefinirModoDev(Ativo: Boolean);
     procedure CarregarDemoMestre;
+    procedure CarregarExemploLogDev;
     function ModoMestreAtivo: Boolean;
     procedure ProcessarTickLogin;
     procedure ExecutarSincronizacaoCompleta(Silencioso: Boolean = True);
@@ -249,6 +298,7 @@ type
     property AutoSync: Boolean read FAutoSync;
     property OnCobaiaAtualizada: TNotifyEvent read FOnCobaiaAtualizada write FOnCobaiaAtualizada;
     property OnConexaoMudou: TNotifyEvent read FOnConexaoMudou write FOnConexaoMudou;
+    property OnFluxoMesaAlterado: TNotifyEvent read FOnFluxoMesaAlterado write FOnFluxoMesaAlterado;
   end;
 
 implementation
@@ -444,12 +494,12 @@ begin
   end;
 end;
 
-function TPanelCloudOVS.RolagemPassaFiltro(const R: TCloudRolagemItem): Boolean;
+function TPanelCloudOVS.RolagemPassaFiltro(const R: TEntradaLogMestre): Boolean;
 var
   Up: string;
 begin
   if FFiltroFeed = 0 then Exit(True);
-  Up := UpperCase(R.Resultado);
+  Up := UpperCase(R.ResultadoTexto);
   case FFiltroFeed of
     1: Result := Pos('EXTREMO', Up) > 0;
     2: Result := Pos('BOM', Up) > 0;
@@ -464,8 +514,9 @@ var
   i: Integer;
 begin
   Result := 0;
-  for i := 0 to High(FRolagensMesa) do
-    if RolagemPassaFiltro(FRolagensMesa[i]) then
+  if not ModoMestreAtivo then Exit;
+  for i := 0 to High(FLogExibidoMestre) do
+    if RolagemPassaFiltro(FLogExibidoMestre[i]) then
       Inc(Result);
 end;
 
@@ -482,6 +533,8 @@ begin
 end;
 
 constructor TPanelCloudOVS.Create(AOwner: TComponent);
+var
+  i: Integer;
 begin
   inherited Create(AOwner);
   BevelOuter := bvNone;
@@ -636,48 +689,6 @@ begin
   FLbStatusFicha := CriarLabelFixo(FPnlCardSync, 'Portrait Rev #0  •  Último sync: --', ColTxtPrimC, True, -10);
   FLbSyncFeedback := CriarLabelFixo(FPnlCardSync, 'Offline — ficha local ativa.', ColTxtMutC, False, -10);
 
-  FPnlCardFeed := CriarCard(FPnlColEsq, 'FEED DE ROLAGENS DA MESA', 0);
-  FBtnFeedTodos := TSpeedButton.Create(Self);
-  FBtnFeedTodos.Parent := FPnlCardFeed;
-  FBtnFeedTodos.Tag := 10;
-  FBtnFeedTodos.Caption := 'TODOS';
-  FBtnFeedTodos.Cursor := crHandPoint;
-  FBtnFeedTodos.Flat := True;
-  FBtnFeedTodos.OnPaint := @BotaoPaint;
-  FBtnFeedTodos.OnClick := @BtnFiltroFeedClick;
-
-  FBtnFeedExtremo := TSpeedButton.Create(Self);
-  FBtnFeedExtremo.Parent := FPnlCardFeed;
-  FBtnFeedExtremo.Tag := 11;
-  FBtnFeedExtremo.Caption := 'EXTREMO';
-  FBtnFeedExtremo.Cursor := crHandPoint;
-  FBtnFeedExtremo.Flat := True;
-  FBtnFeedExtremo.OnPaint := @BotaoPaint;
-  FBtnFeedExtremo.OnClick := @BtnFiltroFeedClick;
-
-  FBtnFeedBom := TSpeedButton.Create(Self);
-  FBtnFeedBom.Parent := FPnlCardFeed;
-  FBtnFeedBom.Tag := 12;
-  FBtnFeedBom.Caption := 'BOM';
-  FBtnFeedBom.Cursor := crHandPoint;
-  FBtnFeedBom.Flat := True;
-  FBtnFeedBom.OnPaint := @BotaoPaint;
-  FBtnFeedBom.OnClick := @BtnFiltroFeedClick;
-
-  FBtnFeedFracasso := TSpeedButton.Create(Self);
-  FBtnFeedFracasso.Parent := FPnlCardFeed;
-  FBtnFeedFracasso.Tag := 13;
-  FBtnFeedFracasso.Caption := 'FRACASSO';
-  FBtnFeedFracasso.Cursor := crHandPoint;
-  FBtnFeedFracasso.Flat := True;
-  FBtnFeedFracasso.OnPaint := @BotaoPaint;
-  FBtnFeedFracasso.OnClick := @BtnFiltroFeedClick;
-
-  FPbFeedRolagens := TPaintBox.Create(Self);
-  FPbFeedRolagens.Parent := FPnlCardFeed;
-  FPbFeedRolagens.OnPaint := @PbFeedRolagensPaint;
-  FPbFeedRolagens.OnMouseWheel := @PbFeedMouseWheel;
-
   // --- Coluna Direita (Aviso restrito ao Jogador) ---
   FPnlJogadorTrava := CriarCard(FPnlColDir, 'PAINEL DO MESTRE (ACESSO RESTRITO)', 5);
   FLbTravaTitulo := CriarLabelFixo(FPnlJogadorTrava, 'ACESSO EXCLUSIVO DO MESTRE', ColMestreOsso, True, -13);
@@ -793,6 +804,178 @@ begin
 
   FLbPortraitMestreStatus := CriarLabelFixo(FPnlMestreCobaias,
     'Selecione uma cobaia acima para empurrar portrait ou declarar óbito permanente.', ColTxtDimC, False, -10);
+
+  // --- Mestre: Solicitar Teste / Rolagem Direta de NPC ---
+  FPnlMestreTestes := CriarCard(FPnlMestreCard, 'MESTRE // SOLICITAR TESTE & ROLAGEM NPC', 5);
+  FLbTesteAlvo := CriarLabelFixo(FPnlMestreTestes, 'Alvo:', ColTxtMutC, True, -10);
+  FCbTesteAlvo := TComboBox.Create(Self);
+  FCbTesteAlvo.Parent := FPnlMestreTestes;
+  FCbTesteAlvo.Style := csOwnerDrawFixed;
+  FCbTesteAlvo.Color := ColMestreWell;
+  FCbTesteAlvo.Font.Name := FonteNome(fpTexto);
+  FCbTesteAlvo.Font.Height := -11;
+  FCbTesteAlvo.Font.Color := ColMestreOsso;
+  FCbTesteAlvo.ItemHeight := 20;
+  FCbTesteAlvo.OnDrawItem := @ComboDarkDrawItem;
+  FCbTesteAlvo.OnChange := @CbTesteAlvoChange;
+
+  FLbNpcNome := CriarLabelFixo(FPnlMestreTestes, 'NPC/Criatura:', ColTxtMutC, True, -10);
+  FPnlWrapNpcNome := CriarWrapperEdit(FPnlMestreTestes, FEdNpcNome, 'Ex.: Guarda do Corredor');
+  FLbNpcAlvo := CriarLabelFixo(FPnlMestreTestes, 'Alvo:', ColTxtMutC, True, -10);
+  FSeNpcAlvo := TSpinEdit.Create(Self);
+  FSeNpcAlvo.Parent := FPnlMestreTestes;
+  FSeNpcAlvo.MinValue := 1;
+  FSeNpcAlvo.MaxValue := 100;
+  FSeNpcAlvo.Value := 50;
+  FSeNpcAlvo.Color := ColMestreWell;
+  FSeNpcAlvo.Font.Name := FonteNome(fpDado);
+  FSeNpcAlvo.Font.Height := -11;
+  FSeNpcAlvo.Font.Color := ColMestreOsso;
+
+  FLbTestePericia := CriarLabelFixo(FPnlMestreTestes, 'Perícia:', ColTxtMutC, True, -10);
+  FCbTestePericia := TComboBox.Create(Self);
+  FCbTestePericia.Parent := FPnlMestreTestes;
+  FCbTestePericia.Style := csOwnerDrawFixed;
+  FCbTestePericia.Color := ColMestreWell;
+  FCbTestePericia.Font.Name := FonteNome(fpTexto);
+  FCbTestePericia.Font.Height := -11;
+  FCbTestePericia.Font.Color := ColMestreOsso;
+  FCbTestePericia.ItemHeight := 20;
+  FCbTestePericia.OnDrawItem := @ComboDarkDrawItem;
+
+  FLbTesteMod := CriarLabelFixo(FPnlMestreTestes, 'Mod.:', ColTxtMutC, True, -10);
+  FCbTesteMod := TComboBox.Create(Self);
+  FCbTesteMod.Parent := FPnlMestreTestes;
+  FCbTesteMod.Style := csOwnerDrawFixed;
+  FCbTesteMod.Color := ColMestreWell;
+  FCbTesteMod.Font.Name := FonteNome(fpTexto);
+  FCbTesteMod.Font.Height := -11;
+  FCbTesteMod.Font.Color := ColMestreOsso;
+  FCbTesteMod.ItemHeight := 20;
+  FCbTesteMod.OnDrawItem := @ComboDarkDrawItem;
+  FCbTesteMod.Items.Add('0 (Normal)');
+  FCbTesteMod.Items.Add('+1 dado (Vantagem)');
+  FCbTesteMod.Items.Add('-1 dado (Desvantagem)');
+  FCbTesteMod.Items.Add('-2 dados (Desvantagem x2)');
+  FCbTesteMod.ItemIndex := 0;
+
+  FLbTesteCtx := CriarLabelFixo(FPnlMestreTestes, 'Contexto:', ColTxtMutC, True, -10);
+  FPnlWrapTesteCtx := CriarWrapperEdit(FPnlMestreTestes, FEdTesteContexto, 'Opcional — ex.: ouvir passos atrás da porta');
+
+  FChkMostrarCtx := TCheckBox.Create(Self);
+  FChkMostrarCtx.Parent := FPnlMestreTestes;
+  FChkMostrarCtx.Caption := 'Mostrar contexto ao jogador';
+  FChkMostrarCtx.Checked := True;
+  FChkMostrarCtx.Font.Name := FonteNome(fpTexto);
+  FChkMostrarCtx.Font.Height := -10;
+  FChkMostrarCtx.Font.Color := ColTxtMutC;
+
+  FChkMostrarMod := TCheckBox.Create(Self);
+  FChkMostrarMod.Parent := FPnlMestreTestes;
+  FChkMostrarMod.Caption := 'Mostrar modificador';
+  FChkMostrarMod.Checked := True;
+  FChkMostrarMod.Font.Name := FonteNome(fpTexto);
+  FChkMostrarMod.Font.Height := -10;
+  FChkMostrarMod.Font.Color := ColTxtMutC;
+
+  FBtnSolicitarTeste := TSpeedButton.Create(Self);
+  FBtnSolicitarTeste.Parent := FPnlMestreTestes;
+  FBtnSolicitarTeste.Tag := 5;
+  FBtnSolicitarTeste.Caption := 'SOLICITAR TESTE';
+  FBtnSolicitarTeste.Cursor := crHandPoint;
+  FBtnSolicitarTeste.Flat := True;
+  FBtnSolicitarTeste.OnPaint := @BotaoPaint;
+  FBtnSolicitarTeste.OnClick := @BtnSolicitarTesteClick;
+
+  FLbPedidosPend := CriarLabelFixo(FPnlMestreTestes, 'Pendentes:', ColTxtMutC, True, -10);
+  FCbPedidosPend := TComboBox.Create(Self);
+  FCbPedidosPend.Parent := FPnlMestreTestes;
+  FCbPedidosPend.Style := csOwnerDrawFixed;
+  FCbPedidosPend.Color := ColMestreWell;
+  FCbPedidosPend.Font.Name := FonteNome(fpTexto);
+  FCbPedidosPend.Font.Height := -10;
+  FCbPedidosPend.Font.Color := ColMestreOsso;
+  FCbPedidosPend.ItemHeight := 20;
+  FCbPedidosPend.OnDrawItem := @ComboDarkDrawItem;
+
+  FBtnCancelarPedido := TSpeedButton.Create(Self);
+  FBtnCancelarPedido.Parent := FPnlMestreTestes;
+  FBtnCancelarPedido.Tag := 0;
+  FBtnCancelarPedido.Caption := 'Cancelar';
+  FBtnCancelarPedido.Cursor := crHandPoint;
+  FBtnCancelarPedido.Flat := True;
+  FBtnCancelarPedido.OnPaint := @BotaoPaint;
+  FBtnCancelarPedido.OnClick := @BtnCancelarPedidoClick;
+
+  FLbTesteStatus := CriarLabelFixo(FPnlMestreTestes,
+    'Escolha um jogador para enviar pedido à fila ou selecione NPC/Criatura para rolar direto.', ColTxtDimC, False, -10);
+
+  // --- Mestre: Log de Rolagens (EXCLUSIVO DO MESTRE) + Consequência Manual ---
+  FPnlCardFeed := CriarCard(FPnlMestreCard, 'MESTRE // LOG DE ROLAGENS DA MESA', 5);
+  FBtnFeedTodos := TSpeedButton.Create(Self);
+  FBtnFeedTodos.Parent := FPnlCardFeed;
+  FBtnFeedTodos.Tag := 10;
+  FBtnFeedTodos.Caption := 'TODOS';
+  FBtnFeedTodos.Cursor := crHandPoint;
+  FBtnFeedTodos.Flat := True;
+  FBtnFeedTodos.OnPaint := @BotaoPaint;
+  FBtnFeedTodos.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedExtremo := TSpeedButton.Create(Self);
+  FBtnFeedExtremo.Parent := FPnlCardFeed;
+  FBtnFeedExtremo.Tag := 11;
+  FBtnFeedExtremo.Caption := 'EXTREMO';
+  FBtnFeedExtremo.Cursor := crHandPoint;
+  FBtnFeedExtremo.Flat := True;
+  FBtnFeedExtremo.OnPaint := @BotaoPaint;
+  FBtnFeedExtremo.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedBom := TSpeedButton.Create(Self);
+  FBtnFeedBom.Parent := FPnlCardFeed;
+  FBtnFeedBom.Tag := 12;
+  FBtnFeedBom.Caption := 'BOM';
+  FBtnFeedBom.Cursor := crHandPoint;
+  FBtnFeedBom.Flat := True;
+  FBtnFeedBom.OnPaint := @BotaoPaint;
+  FBtnFeedBom.OnClick := @BtnFiltroFeedClick;
+
+  FBtnFeedFracasso := TSpeedButton.Create(Self);
+  FBtnFeedFracasso.Parent := FPnlCardFeed;
+  FBtnFeedFracasso.Tag := 13;
+  FBtnFeedFracasso.Caption := 'FRACASSO';
+  FBtnFeedFracasso.Cursor := crHandPoint;
+  FBtnFeedFracasso.Flat := True;
+  FBtnFeedFracasso.OnPaint := @BotaoPaint;
+  FBtnFeedFracasso.OnClick := @BtnFiltroFeedClick;
+
+  FPbFeedRolagens := TPaintBox.Create(Self);
+  FPbFeedRolagens.Parent := FPnlCardFeed;
+  FPbFeedRolagens.Cursor := crHandPoint;
+  FPbFeedRolagens.OnPaint := @PbFeedRolagensPaint;
+  FPbFeedRolagens.OnMouseDown := @PbFeedMouseDown;
+  FPbFeedRolagens.OnMouseWheel := @PbFeedMouseWheel;
+
+  FLbConseqTit := CriarLabelFixo(FPnlCardFeed, 'Consequência (manual — privada por padrão):', ColTxtMutC, True, -10);
+  FPnlWrapConseq := CriarWrapperEdit(FPnlCardFeed, FEdConseqManual, 'Clique em uma rolagem acima para anotar consequência manual...');
+  FBtnSalvarConseq := TSpeedButton.Create(Self);
+  FBtnSalvarConseq.Parent := FPnlCardFeed;
+  FBtnSalvarConseq.Tag := 0;
+  FBtnSalvarConseq.Caption := 'Salvar';
+  FBtnSalvarConseq.Cursor := crHandPoint;
+  FBtnSalvarConseq.Flat := True;
+  FBtnSalvarConseq.OnPaint := @BotaoPaint;
+  FBtnSalvarConseq.OnClick := @BtnSalvarConseqClick;
+
+  FBtnPublicarConseq := TSpeedButton.Create(Self);
+  FBtnPublicarConseq.Parent := FPnlCardFeed;
+  FBtnPublicarConseq.Tag := 5;
+  FBtnPublicarConseq.Caption := 'Revelar ao Jogador';
+  FBtnPublicarConseq.Cursor := crHandPoint;
+  FBtnPublicarConseq.Flat := True;
+  FBtnPublicarConseq.OnPaint := @BotaoPaint;
+  FBtnPublicarConseq.OnClick := @BtnPublicarConseqClick;
+
+  FLbConseqStatus := CriarLabelFixo(FPnlCardFeed, 'Nenhuma rolagem selecionada.', ColTxtDimC, False, -10);
 
   FPnlMestreCodigo := CriarCard(FPnlMestreCard, 'MESTRE // GERADOR DE CÓDIGO ÚNICO (ITEM)', 5);
   FLbItemCat := CriarLabelFixo(FPnlMestreCodigo, 'Categ.:', ColTxtMutC, True, -10);
@@ -936,6 +1119,18 @@ begin
   CarregarListaItensMestre;
   CarregarCatalogoItensUI;
   CarregarListaDocsMestre;
+  FCbTestePericia.Items.BeginUpdate;
+  try
+    FCbTestePericia.Items.Clear;
+    for i := 0 to High(ListarNomesPericiasEAtributosEfugio) do
+      FCbTestePericia.Items.Add(ListarNomesPericiasEAtributosEfugio[i]);
+    if FCbTestePericia.Items.Count > 0 then
+      FCbTestePericia.ItemIndex := 0;
+  finally
+    FCbTestePericia.Items.EndUpdate;
+  end;
+  FSelectedLogId := '';
+  PopularAlvosTesteUI;
   FInicializado := True;
   AtualizarEstadosBotoes;
   AtualizarLayout;
@@ -1297,11 +1492,168 @@ begin
   FPnlMestreBanner.Invalidate;
   FPnlMestreConvite.Invalidate;
   FPnlMestreCobaias.Invalidate;
+  FPnlMestreTestes.Invalidate;
   FPbMonitorCobaias.Invalidate;
   FPnlMestreCodigo.Invalidate;
   FPnlMestreDoc.Invalidate;
   FPbItemPreview.Invalidate;
   FPbDocPreview.Invalidate;
+end;
+
+procedure TPanelCloudOVS.DefinirGerenciadorTestes(AGer: TGerenciadorTestesMesa);
+begin
+  FGerenciadorTestes := AGer;
+  AtualizarFluxoTestesUI;
+end;
+
+procedure TPanelCloudOVS.NotificarFluxoMesaAlterado;
+begin
+  if Assigned(FOnFluxoMesaAlterado) then
+    FOnFluxoMesaAlterado(Self);
+end;
+
+procedure TPanelCloudOVS.PopularAlvosTesteUI;
+var
+  i, PrevIdx: Integer;
+begin
+  if FCbTesteAlvo = nil then Exit;
+  PrevIdx := FCbTesteAlvo.ItemIndex;
+  FCbTesteAlvo.Items.BeginUpdate;
+  try
+    FCbTesteAlvo.Items.Clear;
+    for i := 0 to High(FFichasMesa) do
+    begin
+      if Trim(FFichasMesa[i].Jogador) <> '' then
+        FCbTesteAlvo.Items.Add(Format('%s (%s)', [FFichasMesa[i].Nome, FFichasMesa[i].Jogador]))
+      else
+        FCbTesteAlvo.Items.Add(FFichasMesa[i].Nome);
+    end;
+    if (Length(FFichasMesa) = 0) and (FCobaia <> nil) then
+      FCbTesteAlvo.Items.Add(Format('%s (Local)', [FCobaia.Nome]));
+    FCbTesteAlvo.Items.Add('[NPC / Criatura — Rolar Direto]');
+    if (PrevIdx >= 0) and (PrevIdx < FCbTesteAlvo.Items.Count) then
+      FCbTesteAlvo.ItemIndex := PrevIdx
+    else
+      FCbTesteAlvo.ItemIndex := 0;
+  finally
+    FCbTesteAlvo.Items.EndUpdate;
+  end;
+  CbTesteAlvoChange(nil);
+end;
+
+procedure TPanelCloudOVS.AtualizarPedidosPendentesUI;
+var
+  i: Integer;
+  S: TSolicitacaoTesteMestre;
+  TagMod, TagCtx: string;
+begin
+  SetLength(FPedidosPendMestre, 0);
+  if (FGerenciadorTestes <> nil) and ModoMestreAtivo then
+    FPedidosPendMestre := FGerenciadorTestes.ListarPedidosPendentesMestre;
+
+  if FCbPedidosPend = nil then Exit;
+  FCbPedidosPend.Items.BeginUpdate;
+  try
+    FCbPedidosPend.Items.Clear;
+    if Length(FPedidosPendMestre) = 0 then
+    begin
+      FCbPedidosPend.Items.Add('(Nenhum pedido pendente)');
+      FCbPedidosPend.ItemIndex := 0;
+    end
+    else
+    begin
+      for i := 0 to High(FPedidosPendMestre) do
+      begin
+        S := FPedidosPendMestre[i];
+        if S.MostrarModificador then TagMod := Format('mod %+d', [S.ModificadorReal]) else TagMod := 'mod oculto';
+        if S.MostrarContexto then TagCtx := 'ctx visível' else TagCtx := 'ctx oculto';
+        FCbPedidosPend.Items.Add(Format('%s • %s (%s, %s)', [S.TargetNome, S.Pericia, TagMod, TagCtx]));
+      end;
+      FCbPedidosPend.ItemIndex := 0;
+    end;
+  finally
+    FCbPedidosPend.Items.EndUpdate;
+  end;
+  if FBtnCancelarPedido <> nil then
+  begin
+    FBtnCancelarPedido.Enabled := ModoMestreAtivo and (Length(FPedidosPendMestre) > 0);
+    FBtnCancelarPedido.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.AtualizarConsequenciaSelecionadaUI;
+var
+  Ent: TEntradaLogMestre;
+  Achou: Boolean;
+begin
+  if (FEdConseqManual = nil) or (FLbConseqStatus = nil) then Exit;
+  Achou := (FGerenciadorTestes <> nil) and (FSelectedLogId <> '') and
+           FGerenciadorTestes.ObterEntradaLogMestre(ModoMestreAtivo, FSelectedLogId, Ent);
+  if not Achou then
+  begin
+    FEdConseqManual.Text := '';
+    FEdConseqManual.Enabled := False;
+    FBtnSalvarConseq.Enabled := False;
+    FBtnPublicarConseq.Enabled := False;
+    FBtnPublicarConseq.Caption := 'Revelar ao Jogador';
+    FLbConseqStatus.Font.Color := ColTxtDimC;
+    FLbConseqStatus.Caption := 'Clique em uma rolagem no log acima para anotar consequência manual.';
+  end
+  else
+  begin
+    FEdConseqManual.Enabled := True;
+    FEdConseqManual.Text := Ent.ConsequenciaManual;
+    FBtnSalvarConseq.Enabled := True;
+    FBtnPublicarConseq.Enabled := (not Ent.EhNPC) and (Ent.SolicitacaoId <> '');
+    if Ent.ConsequenciaPublicada then
+    begin
+      FBtnPublicarConseq.Caption := 'Ocultar do Jogador';
+      FLbConseqStatus.Font.Color := ColGreenC;
+      FLbConseqStatus.Caption := Format('[PUBLICADA] %s • %s — visível para o jogador.', [Ent.ParticipanteNome, Ent.Pericia]);
+    end
+    else
+    begin
+      FBtnPublicarConseq.Caption := 'Revelar ao Jogador';
+      FLbConseqStatus.Font.Color := ColAmberC;
+      if Ent.EhNPC then
+        FLbConseqStatus.Caption := Format('[MESTRE / NPC] %s • %s — anotação interna do Mestre.', [Ent.ParticipanteNome, Ent.Pericia])
+      else
+        FLbConseqStatus.Caption := Format('[OCULTA] %s • %s — privada no log do Mestre.', [Ent.ParticipanteNome, Ent.Pericia]);
+    end;
+  end;
+  FBtnSalvarConseq.Invalidate;
+  FBtnPublicarConseq.Invalidate;
+end;
+
+procedure TPanelCloudOVS.AtualizarFluxoTestesUI;
+var
+  i: Integer;
+  AchouSel: Boolean;
+begin
+  if (FGerenciadorTestes <> nil) and ModoMestreAtivo then
+    FLogExibidoMestre := FGerenciadorTestes.ObterLogMestre(True)
+  else
+    SetLength(FLogExibidoMestre, 0);
+
+  AchouSel := False;
+  for i := 0 to High(FLogExibidoMestre) do
+    if SameText(FLogExibidoMestre[i].Id, FSelectedLogId) then
+    begin
+      AchouSel := True;
+      Break;
+    end;
+  if not AchouSel then
+  begin
+    if Length(FLogExibidoMestre) > 0 then
+      FSelectedLogId := FLogExibidoMestre[0].Id
+    else
+      FSelectedLogId := '';
+  end;
+
+  AtualizarPedidosPendentesUI;
+  AtualizarConsequenciaSelecionadaUI;
+  if FPbFeedRolagens <> nil then
+    FPbFeedRolagens.Invalidate;
 end;
 
 procedure TPanelCloudOVS.DefinirModoDev(Ativo: Boolean);
@@ -1310,6 +1662,7 @@ begin
   if not Ativo then
     FModoDemoMestre := False;
   AtualizarEstadosBotoes;
+  AtualizarFluxoTestesUI;
   AtualizarLayout;
 end;
 
@@ -1394,58 +1747,25 @@ begin
   FFichasMesa[3].ResumoArmaduras := 'Cabeça: Máscara de Gás (DESTR)';
   FFichasMesa[3].ResumoArmasDurab := '';
 
-  SetLength(FRolagensMesa, 5);
-  FRolagensMesa[0].PersonagemNome := 'Katya Ivanev';
-  FRolagensMesa[0].JogadorNome := 'Lívia';
-  FRolagensMesa[0].Pericia := 'Esquiva';
-  FRolagensMesa[0].ValorPericia := 55;
-  FRolagensMesa[0].RolagemFinal := 94;
-  FRolagensMesa[0].Resultado := 'FRACASSO';
-  FRolagensMesa[0].Resumo := 'Katya Ivanev rolou 94 vs 55 em Esquiva — atingida pela lâmina no corredor B.';
-
-  FRolagensMesa[1].PersonagemNome := 'Alan Batista';
-  FRolagensMesa[1].JogadorNome := 'Renan';
-  FRolagensMesa[1].Pericia := 'Encontrar';
-  FRolagensMesa[1].ValorPericia := 65;
-  FRolagensMesa[1].RolagemFinal := 07;
-  FRolagensMesa[1].Resultado := 'EXTREMO';
-  FRolagensMesa[1].Resumo := 'Alan Batista rolou 07 vs 65 em Encontrar — lacre rompido no arquivo russo.';
-
-  FRolagensMesa[2].PersonagemNome := 'Colombiano';
-  FRolagensMesa[2].JogadorNome := 'Bruno';
-  FRolagensMesa[2].Pericia := 'Intimidar';
-  FRolagensMesa[2].ValorPericia := 99;
-  FRolagensMesa[2].RolagemFinal := 28;
-  FRolagensMesa[2].Resultado := 'BOM';
-  FRolagensMesa[2].Resumo := 'Colombiano rolou 28 vs 99 em Intimidar — o guarda recuou em silêncio.';
-
-  FRolagensMesa[3].PersonagemNome := 'Aiden';
-  FRolagensMesa[3].JogadorNome := 'Rafael';
-  FRolagensMesa[3].Pericia := 'Furtividade';
-  FRolagensMesa[3].ValorPericia := 75;
-  FRolagensMesa[3].RolagemFinal := 88;
-  FRolagensMesa[3].Resultado := 'FRACASSO';
-  FRolagensMesa[3].Resumo := 'Aiden rolou 88 vs 75 em Furtividade — eco denunciou sua posição.';
-
-  FRolagensMesa[4].PersonagemNome := 'Alan Batista';
-  FRolagensMesa[4].JogadorNome := 'Renan';
-  FRolagensMesa[4].Pericia := 'Primeiros Socorros';
-  FRolagensMesa[4].ValorPericia := 50;
-  FRolagensMesa[4].RolagemFinal := 41;
-  FRolagensMesa[4].Resultado := 'NORMAL';
-  FRolagensMesa[4].Resumo := 'Alan Batista rolou 41 vs 50 em Primeiros Socorros — estancamento provisório.';
+  // Sem entradas filler no log do Mestre: comeca limpo ate haver rolagens reais
+  SetLength(FRolagensMesa, 0);
+  if FGerenciadorTestes <> nil then
+    FGerenciadorTestes.LimparLogMestre;
 
   FSelectedFichaIdx := 1;
   FHoverFichaIdx := -1;
   FFiltroFeed := 0;
   FScrollFeedIdx := 0;
+  FSelectedLogId := '';
   FUltimoSyncTxt := 'PRÉVIA';
-  FLbSyncFeedback.Caption := 'Modo prévia do Painel do Mestre ativo (dados locais simulados).';
+  FLbSyncFeedback.Caption := 'Modo prévia do Painel do Mestre ativo [DEV] — sem rolagens inventadas.';
   FLbPortraitMestreStatus.Font.Color := ColMestreCrimsonVivo;
   FLbPortraitMestreStatus.Caption := 'PRÉVIA [DEV] — ações abaixo afetam apenas esta simulação.';
 
+  PopularAlvosTesteUI;
   AtualizarLabelAlvoSelecionado;
   AtualizarEstadosBotoes;
+  AtualizarFluxoTestesUI;
   if FCbItemPreset.Items.Count > 1 then
   begin
     FCbItemPreset.ItemIndex := 0;
@@ -1463,6 +1783,30 @@ begin
   FPbFeedRolagens.Invalidate;
   FPbItemPreview.Invalidate;
   FPbDocPreview.Invalidate;
+end;
+
+procedure TPanelCloudOVS.CarregarExemploLogDev;
+var
+  S: TSolicitacaoTesteMestre;
+  Reg: TRolagemRegistro;
+  Ent1, EntNpc: TEntradaLogMestre;
+  ViewJog: TSolicitacaoTesteJogadorView;
+begin
+  // Exclusivo para validacao visual [DEV] (acionado somente por flag --demo-mestre-log)
+  if FGerenciadorTestes = nil then Exit;
+  if not FModoDemoMestre then
+    CarregarDemoMestre;
+
+  FGerenciadorTestes.LimparTudo;
+  S := FGerenciadorTestes.SolicitarTeste('local-player', 'Cobaia #07', 'Encontrar',
+    False, 0, True, '[DEV] Inspecionar gaveta da mesa', True, osManual);
+  FGerenciadorTestes.ResolverPedidoJogador(S.Id, 'local-player', FCobaia, 65, Reg, Ent1, ViewJog, 11);
+  FGerenciadorTestes.DefinirConsequenciaManual(Ent1.Id, '[DEV] Nota manual do Mestre (privada até revelar).');
+
+  EntNpc := FGerenciadorTestes.RolarDiretoNPC('[DEV] Sentinela (NPC)', 'Escutar', 50, 0, '', osManual, 72);
+  FSelectedLogId := Ent1.Id;
+  AtualizarFluxoTestesUI;
+  NotificarFluxoMesaAlterado;
 end;
 
 procedure TPanelCloudOVS.AtualizarEstadosBotoes;
@@ -1490,6 +1834,8 @@ begin
   FBtnAtualizarMonitor.Enabled := NaMesa;
   FBtnMarcarObito.Enabled := MostrarMestre and (Length(FFichasMesa) > 0);
   FBtnPushPortrait.Enabled := MostrarMestre and (Length(FFichasMesa) > 0);
+  if FBtnSolicitarTeste <> nil then
+    FBtnSolicitarTeste.Enabled := MostrarMestre;
 
   if FAutoSync then
     FBtnAutoSync.Caption := 'Auto-Sync: ON'
@@ -1533,6 +1879,9 @@ var
   MsgErr: string;
   Rolagens: TCloudRolagemArray;
   Fichas: TCloudFichaArray;
+  Solicitacoes: TSolicitacaoMestreArray;
+  i: Integer;
+  Ent: TEntradaLogMestre;
 begin
   if (FCliente = nil) or (not FCliente.ConectadoNaMesa) then Exit;
 
@@ -1550,15 +1899,50 @@ begin
   if FCatalogo <> nil then
     FCliente.SincronizarCatalogoMesa(FCliente.MesaAtualId, FCatalogo, MsgErr);
 
-  if FCliente.ListarRolagensMesa(FCliente.MesaAtualId, Rolagens, MsgErr) then
+  // Solicitacoes de teste: Mestre ve todas; Jogador recebe SOMENTE as direcionadas ao proprio UID
+  if (FGerenciadorTestes <> nil) and
+     FCliente.ListarSolicitacoesTesteNuvem(FCliente.MesaAtualId, Solicitacoes, MsgErr) then
   begin
-    FRolagensMesa := Rolagens;
-    FScrollFeedIdx := 0;
-    FPbFeedRolagens.Invalidate;
+    for i := 0 to High(Solicitacoes) do
+      FGerenciadorTestes.UpsertSolicitacaoRemota(Solicitacoes[i]);
   end;
 
   if FCliente.EhMestre then
   begin
+    // Log completo de rolagens e carregado SOMENTE para o Mestre
+    if FCliente.ListarRolagensMesa(FCliente.MesaAtualId, Rolagens, MsgErr) then
+    begin
+      FRolagensMesa := Rolagens;
+      if FGerenciadorTestes <> nil then
+      begin
+        FGerenciadorTestes.LimparLogMestre;
+        for i := 0 to High(Rolagens) do
+        begin
+          FillChar(Ent, SizeOf(Ent), 0);
+          Ent.Id := Rolagens[i].DocId;
+          Ent.SolicitacaoId := Rolagens[i].SolicitacaoId;
+          Ent.OwnerUid := Rolagens[i].OwnerId;
+          Ent.ParticipanteNome := Rolagens[i].PersonagemNome;
+          Ent.JogadorNome := Rolagens[i].JogadorNome;
+          Ent.EhNPC := Rolagens[i].EhNPC;
+          Ent.Origem := TextoParaOrigemSolicitacao(Rolagens[i].Origem);
+          Ent.Pericia := Rolagens[i].Pericia;
+          Ent.ValorAlvo := Rolagens[i].ValorPericia;
+          Ent.ModificadorAplicado := Rolagens[i].Modificador;
+          Ent.RolagemFinal := Rolagens[i].RolagemFinal;
+          Ent.Resultado := TextoParaResultadoTeste(Rolagens[i].Resultado);
+          Ent.ResultadoTexto := ResultadoTesteParaTexto(Ent.Resultado);
+          Ent.ResumoMecanico := Rolagens[i].Resumo;
+          Ent.ContextoMestre := Rolagens[i].ContextoMestre;
+          Ent.ConsequenciaManual := Rolagens[i].ConsequenciaManual;
+          Ent.ConsequenciaPublicada := Rolagens[i].ConsequenciaPublicada;
+          Ent.CriadoEm := Rolagens[i].CreatedAt;
+          FGerenciadorTestes.UpsertLogRemoto(Ent);
+        end;
+      end;
+      FScrollFeedIdx := 0;
+    end;
+
     if FCliente.ListarFichasMesa(FCliente.MesaAtualId, Fichas, MsgErr) then
     begin
       FModoDemoMestre := False;
@@ -1567,13 +1951,24 @@ begin
         FSelectedFichaIdx := -1
       else if (FSelectedFichaIdx < 0) or (FSelectedFichaIdx > High(FFichasMesa)) then
         FSelectedFichaIdx := 0;
+      PopularAlvosTesteUI;
       AtualizarLabelAlvoSelecionado;
       AtualizarEstadosBotoes;
       AtualizarLayout;
       FPbMonitorCobaias.Invalidate;
       FPnlMestreBanner.Invalidate;
     end;
+  end
+  else
+  begin
+    // Cliente do jogador nunca mantem log da mesa em memoria
+    SetLength(FRolagensMesa, 0);
+    if FGerenciadorTestes <> nil then
+      FGerenciadorTestes.LimparLogMestre;
   end;
+
+  AtualizarFluxoTestesUI;
+  NotificarFluxoMesaAlterado;
 
   FUltimoSyncTxt := FormatDateTime('hh:nn:ss', Now);
   FLbStatusFicha.Caption := Format('Portrait Rev #%d  •  Último sync: %s',
@@ -1586,6 +1981,201 @@ begin
   end
   else if not Silencioso then
     FLbSyncFeedback.Caption := 'Sincronização concluída.';
+end;
+
+procedure TPanelCloudOVS.CbTesteAlvoChange(Sender: TObject);
+var
+  EhNpc: Boolean;
+  SelTxt: string;
+begin
+  if FCbTesteAlvo = nil then Exit;
+  SelTxt := '';
+  if (FCbTesteAlvo.ItemIndex >= 0) and (FCbTesteAlvo.ItemIndex < FCbTesteAlvo.Items.Count) then
+    SelTxt := FCbTesteAlvo.Items[FCbTesteAlvo.ItemIndex];
+  EhNpc := Pos('[NPC / Criatura', SelTxt) = 1;
+  if FLbNpcNome <> nil then FLbNpcNome.Enabled := EhNpc;
+  if FEdNpcNome <> nil then FEdNpcNome.Enabled := EhNpc;
+  if FLbNpcAlvo <> nil then FLbNpcAlvo.Enabled := EhNpc;
+  if FSeNpcAlvo <> nil then FSeNpcAlvo.Enabled := EhNpc;
+  if FChkMostrarCtx <> nil then FChkMostrarCtx.Enabled := not EhNpc;
+  if FChkMostrarMod <> nil then FChkMostrarMod.Enabled := not EhNpc;
+  if FBtnSolicitarTeste <> nil then
+  begin
+    if EhNpc then
+      FBtnSolicitarTeste.Caption := 'ROLAR NPC DIRETO'
+    else
+      FBtnSolicitarTeste.Caption := 'SOLICITAR TESTE';
+    FBtnSolicitarTeste.Invalidate;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnSolicitarTesteClick(Sender: TObject);
+var
+  EhNpc, EhAttr: Boolean;
+  Idx, ModVal: Integer;
+  PerNome, TargetUid, TargetNome, NpcNome, MsgErr, SelTxt: string;
+  S: TSolicitacaoTesteMestre;
+  EntNpc: TEntradaLogMestre;
+begin
+  if (FGerenciadorTestes = nil) or (not ModoMestreAtivo) then Exit;
+  PerNome := '';
+  if (FCbTestePericia.ItemIndex >= 0) and (FCbTestePericia.ItemIndex < FCbTestePericia.Items.Count) then
+    PerNome := Trim(FCbTestePericia.Items[FCbTestePericia.ItemIndex]);
+  if PerNome = '' then Exit;
+
+  case FCbTesteMod.ItemIndex of
+    1: ModVal := 1;
+    2: ModVal := -1;
+    3: ModVal := -2;
+  else
+    ModVal := 0;
+  end;
+
+  SelTxt := '';
+  if (FCbTesteAlvo.ItemIndex >= 0) and (FCbTesteAlvo.ItemIndex < FCbTesteAlvo.Items.Count) then
+    SelTxt := FCbTesteAlvo.Items[FCbTesteAlvo.ItemIndex];
+  EhNpc := Pos('[NPC / Criatura', SelTxt) = 1;
+  if EhNpc then
+  begin
+    NpcNome := Trim(FEdNpcNome.Text);
+    if NpcNome = '' then NpcNome := 'NPC / Criatura';
+    EntNpc := FGerenciadorTestes.RolarDiretoNPC(NpcNome, PerNome, FSeNpcAlvo.Value, ModVal,
+      Trim(FEdTesteContexto.Text), osManual);
+    if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+      FCliente.PublicarRolagemNPC(FCliente.MesaAtualId, EntNpc, MsgErr);
+    FSelectedLogId := EntNpc.Id;
+    FLbTesteStatus.Font.Color := ColGreenC;
+    FLbTesteStatus.Caption := Format('NPC rolado no log: %s • %s -> %d (%s).',
+      [EntNpc.ParticipanteNome, EntNpc.Pericia, EntNpc.RolagemFinal, EntNpc.ResultadoTexto]);
+    AtualizarFluxoTestesUI;
+    Exit;
+  end;
+
+  Idx := FCbTesteAlvo.ItemIndex;
+  if (Idx >= 0) and (Idx <= High(FFichasMesa)) then
+  begin
+    TargetUid := FFichasMesa[Idx].OwnerId;
+    TargetNome := FFichasMesa[Idx].Nome;
+  end
+  else
+  begin
+    if (FCliente <> nil) and (FCliente.Sessao.Uid <> '') then
+      TargetUid := FCliente.Sessao.Uid
+    else
+      TargetUid := 'local-player';
+    if FCobaia <> nil then TargetNome := FCobaia.Nome else TargetNome := 'Cobaia';
+  end;
+
+  ObterValorPericiaOuAtributoCobaia(FCobaia, PerNome, EhAttr);
+  S := FGerenciadorTestes.SolicitarTeste(TargetUid, TargetNome, PerNome, EhAttr,
+    ModVal, FChkMostrarMod.Checked, Trim(FEdTesteContexto.Text), FChkMostrarCtx.Checked, osManual);
+
+  if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+  begin
+    if not FCliente.CriarSolicitacaoTesteNuvem(FCliente.MesaAtualId, S, MsgErr) then
+    begin
+      FLbTesteStatus.Font.Color := ColMestreCrimsonVivo;
+      FLbTesteStatus.Caption := 'Pedido local criado; falha ao enviar à nuvem: ' + Copy(MsgErr, 1, 60);
+    end
+    else
+    begin
+      FLbTesteStatus.Font.Color := ColGreenC;
+      FLbTesteStatus.Caption := Format('Pedido enviado para %s (%s).', [TargetNome, PerNome]);
+    end;
+  end
+  else
+  begin
+    FLbTesteStatus.Font.Color := ColGreenC;
+    FLbTesteStatus.Caption := Format('Pedido enfileirado para %s (%s).', [TargetNome, PerNome]);
+  end;
+
+  AtualizarFluxoTestesUI;
+  NotificarFluxoMesaAlterado;
+end;
+
+procedure TPanelCloudOVS.BtnCancelarPedidoClick(Sender: TObject);
+var
+  Idx: Integer;
+  S: TSolicitacaoTesteMestre;
+  MsgErr: string;
+begin
+  if (FGerenciadorTestes = nil) or (not ModoMestreAtivo) then Exit;
+  Idx := FCbPedidosPend.ItemIndex;
+  if (Idx < 0) or (Idx > High(FPedidosPendMestre)) then Exit;
+  S := FPedidosPendMestre[Idx];
+  if FGerenciadorTestes.CancelarPedido(S.Id) then
+  begin
+    if (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+      FCliente.CancelarSolicitacaoTesteNuvem(FCliente.MesaAtualId, S.Id, MsgErr);
+    FLbTesteStatus.Font.Color := ColAmberC;
+    FLbTesteStatus.Caption := Format('Pedido cancelado sem gerar rolagem: %s (%s).', [S.TargetNome, S.Pericia]);
+    AtualizarFluxoTestesUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.PbFeedMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  RowH, RowIdx, SkipCount, i: Integer;
+begin
+  if (Button <> mbLeft) or (not ModoMestreAtivo) then Exit;
+  RowH := 52;
+  RowIdx := (Y - 2) div RowH;
+  if RowIdx < 0 then Exit;
+
+  SkipCount := FScrollFeedIdx + RowIdx;
+  for i := 0 to High(FLogExibidoMestre) do
+  begin
+    if not RolagemPassaFiltro(FLogExibidoMestre[i]) then Continue;
+    if SkipCount = 0 then
+    begin
+      FSelectedLogId := FLogExibidoMestre[i].Id;
+      AtualizarConsequenciaSelecionadaUI;
+      FPbFeedRolagens.Invalidate;
+      Exit;
+    end;
+    Dec(SkipCount);
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnSalvarConseqClick(Sender: TObject);
+var
+  Ent: TEntradaLogMestre;
+  MsgErr: string;
+begin
+  if (FGerenciadorTestes = nil) or (not ModoMestreAtivo) or (FSelectedLogId = '') then Exit;
+  if FGerenciadorTestes.DefinirConsequenciaManual(FSelectedLogId, FEdConseqManual.Text) then
+  begin
+    if FGerenciadorTestes.ObterEntradaLogMestre(True, FSelectedLogId, Ent) and
+       (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+      FCliente.AtualizarConsequenciaRolagemNuvem(FCliente.MesaAtualId, Ent.Id, Ent.SolicitacaoId,
+        Ent.ConsequenciaManual, Ent.ConsequenciaPublicada, MsgErr);
+    AtualizarFluxoTestesUI;
+    NotificarFluxoMesaAlterado;
+  end;
+end;
+
+procedure TPanelCloudOVS.BtnPublicarConseqClick(Sender: TObject);
+var
+  Ent: TEntradaLogMestre;
+  NovoPub: Boolean;
+  MsgErr: string;
+begin
+  if (FGerenciadorTestes = nil) or (not ModoMestreAtivo) or (FSelectedLogId = '') then Exit;
+  if not FGerenciadorTestes.ObterEntradaLogMestre(True, FSelectedLogId, Ent) then Exit;
+  // Salva texto atual antes de alternar publicacao
+  FGerenciadorTestes.DefinirConsequenciaManual(FSelectedLogId, FEdConseqManual.Text);
+  NovoPub := not Ent.ConsequenciaPublicada;
+  if FGerenciadorTestes.DefinirPublicacaoConsequencia(FSelectedLogId, NovoPub) then
+  begin
+    if FGerenciadorTestes.ObterEntradaLogMestre(True, FSelectedLogId, Ent) and
+       (FCliente <> nil) and FCliente.ConectadoNaMesa and FCliente.EhMestre then
+      FCliente.AtualizarConsequenciaRolagemNuvem(FCliente.MesaAtualId, Ent.Id, Ent.SolicitacaoId,
+        Ent.ConsequenciaManual, Ent.ConsequenciaPublicada, MsgErr);
+    AtualizarFluxoTestesUI;
+    NotificarFluxoMesaAlterado;
+  end;
 end;
 
 procedure TPanelCloudOVS.BtnGoogleClick(Sender: TObject);
@@ -2070,7 +2660,7 @@ var
   Total, Visiveis, MaxScroll: Integer;
 begin
   Total := ContarRolagensFiltradas;
-  Visiveis := Max(1, FPbFeedRolagens.Height div 42);
+  Visiveis := Max(1, FPbFeedRolagens.Height div 52);
   MaxScroll := Max(0, Total - Visiveis);
   if WheelDelta < 0 then
     Inc(FScrollFeedIdx)
@@ -2086,7 +2676,8 @@ var
   Compacto: Boolean;
   AvailW, ColW, ColEsqH, ColDirH, BodyH, Gap: Integer;
   CardW, MonitorCols, MonitorRows, MonitorH, CobaiasH, BtnW3, FilterW: Integer;
-  YCur, CodTop, CodH, DocTop, DocH, PrevItemSz, PrevDocSz, LeftItemW, LeftDocW: Integer;
+  TestesTop, TestesH, FeedTop, FeedH, YCur, CodTop, CodH, DocTop, DocH: Integer;
+  PrevItemSz, PrevDocSz, LeftItemW, LeftDocW, HalfW: Integer;
 begin
   if (not FInicializado) or FAtualizandoLayout then Exit;
   FAtualizandoLayout := True;
@@ -2121,7 +2712,7 @@ begin
     ColW := (AvailW - 3 * Gap) div 2;
     CardW := Max(280, ColW);
 
-    // Coluna Esquerda
+    // Coluna Esquerda (Jogador — sem log completo da mesa)
     FPnlCardResgate.SetBounds(0, 0, CardW, 126);
     FLbCodigoResgate.SetBounds(12, 36, CardW - 24, 16);
     FPnlWrapCodigoResgate.SetBounds(12, 54, Max(120, CardW - 168), 24);
@@ -2133,15 +2724,7 @@ begin
     FBtnBuscarPortrait.SetBounds(20 + (CardW - 32) div 2, 38, (CardW - 32) div 2, 30);
     FLbStatusFicha.SetBounds(12, 76, CardW - 24, 16);
     FLbSyncFeedback.SetBounds(12, 96, CardW - 24, 22);
-
-    FPnlCardFeed.SetBounds(0, 276, CardW, 336);
-    FilterW := (CardW - 20 - 18) div 4;
-    FBtnFeedTodos.SetBounds(10, 34, FilterW, 24);
-    FBtnFeedExtremo.SetBounds(10 + (FilterW + 6), 34, FilterW, 24);
-    FBtnFeedBom.SetBounds(10 + (FilterW + 6) * 2, 34, FilterW, 24);
-    FBtnFeedFracasso.SetBounds(10 + (FilterW + 6) * 3, 34, CardW - 10 - (10 + (FilterW + 6) * 3), 24);
-    FPbFeedRolagens.SetBounds(10, 64, CardW - 20, 260);
-    ColEsqH := 612;
+    ColEsqH := 274;
 
     // Coluna Direita — Aviso Jogador
     FPnlJogadorTrava.SetBounds(0, 0, CardW, 250);
@@ -2149,7 +2732,7 @@ begin
     FLbTravaMsg.SetBounds(14, 72, CardW - 28, 122);
     FBtnPreviewMestreDev.SetBounds(14, 202, CardW - 28, 32);
 
-    // Coluna Direita — Painel do Mestre (Efúgio Cruel)
+    // Coluna Direita — Painel do Mestre
     FPnlMestreBanner.SetBounds(0, 0, CardW, 50);
     FPnlMestreConvite.SetBounds(0, 60, CardW, 92);
     FLbConvite.SetBounds(12, 36, 86, 18);
@@ -2192,7 +2775,57 @@ begin
     Inc(YCur, 34);
     FLbPortraitMestreStatus.SetBounds(12, YCur, CardW - 24, 18);
 
-    CodTop := 162 + CobaiasH + 12;
+    // Mestre: Solicitar Teste & Rolagem Direta NPC
+    TestesTop := 162 + CobaiasH + 12;
+    TestesH := 252;
+    HalfW := (CardW - 32) div 2;
+    FPnlMestreTestes.SetBounds(0, TestesTop, CardW, TestesH);
+    FLbTesteAlvo.SetBounds(12, 37, 40, 18);
+    FCbTesteAlvo.SetBounds(56, 35, CardW - 68, FCbTesteAlvo.Height);
+
+    FLbNpcNome.SetBounds(12, 67, 82, 18);
+    FPnlWrapNpcNome.SetBounds(98, 65, Max(90, CardW - 216), 24);
+    FLbNpcAlvo.SetBounds(CardW - 110, 67, 36, 18);
+    FSeNpcAlvo.SetBounds(CardW - 70, 64, 58, FSeNpcAlvo.Height);
+
+    FLbTestePericia.SetBounds(12, 97, 48, 18);
+    FCbTestePericia.SetBounds(64, 95, Max(90, HalfW - 44), FCbTestePericia.Height);
+    FLbTesteMod.SetBounds(20 + HalfW, 97, 36, 18);
+    FCbTesteMod.SetBounds(60 + HalfW, 95, Max(90, CardW - (72 + HalfW)), FCbTesteMod.Height);
+
+    FLbTesteCtx.SetBounds(12, 127, 60, 18);
+    FPnlWrapTesteCtx.SetBounds(76, 125, CardW - 88, 24);
+
+    FChkMostrarCtx.Left := 12;
+    FChkMostrarCtx.Top := 156;
+    FChkMostrarMod.Left := Max(210, CardW - 270);
+    FChkMostrarMod.Top := 156;
+    FBtnSolicitarTeste.SetBounds(CardW - 134, 152, 122, 28);
+
+    FLbPedidosPend.SetBounds(12, 190, 68, 18);
+    FCbPedidosPend.SetBounds(84, 188, Max(90, CardW - 186), FCbPedidosPend.Height);
+    FBtnCancelarPedido.SetBounds(CardW - 94, 186, 82, 26);
+
+    FLbTesteStatus.SetBounds(12, 222, CardW - 24, 20);
+
+    // Mestre: Log de Rolagens (exclusivo do Mestre) + Consequência Manual
+    FeedTop := TestesTop + TestesH + 12;
+    FeedH := 366;
+    FPnlCardFeed.SetBounds(0, FeedTop, CardW, FeedH);
+    FilterW := (CardW - 20 - 18) div 4;
+    FBtnFeedTodos.SetBounds(10, 34, FilterW, 24);
+    FBtnFeedExtremo.SetBounds(10 + (FilterW + 6), 34, FilterW, 24);
+    FBtnFeedBom.SetBounds(10 + (FilterW + 6) * 2, 34, FilterW, 24);
+    FBtnFeedFracasso.SetBounds(10 + (FilterW + 6) * 3, 34, CardW - 10 - (10 + (FilterW + 6) * 3), 24);
+    FPbFeedRolagens.SetBounds(10, 64, CardW - 20, 196);
+
+    FLbConseqTit.SetBounds(10, 268, CardW - 20, 16);
+    FPnlWrapConseq.SetBounds(10, 286, CardW - 20, 24);
+    FBtnSalvarConseq.SetBounds(10, 314, 92, 26);
+    FBtnPublicarConseq.SetBounds(108, 314, 156, 26);
+    FLbConseqStatus.SetBounds(10, 344, CardW - 20, 16);
+
+    CodTop := FeedTop + FeedH + 12;
     CodH := 316;
     PrevItemSz := 80;
     LeftItemW := Max(160, CardW - 24 - PrevItemSz - 10);
@@ -2851,9 +3484,10 @@ var
   W, H, i, RowH, Y, VisCount, Total, SkipCount, Drawn: Integer;
   C: TCanvas;
   R: TRect;
-  Item: TCloudRolagemItem;
+  Item: TEntradaLogMestre;
   OutcomeCol, RowBg: TColor;
-  UpRes, BadgeTxt: string;
+  UpRes, BadgeTxt, TitTxt, ConseqTxt: string;
+  IsSel: Boolean;
   TS: TTextStyle;
 begin
   W := FPbFeedRolagens.Width;
@@ -2871,6 +3505,13 @@ begin
   C.Rectangle(0, 0, W, H);
   C.Brush.Style := bsSolid;
 
+  // Seguranca de UI: nunca renderiza log completo fora do modo Mestre
+  if not ModoMestreAtivo then
+  begin
+    FPbFeedRolagens.Canvas.Draw(0, 0, FBufFeed);
+    Exit;
+  end;
+
   TS := C.TextStyle;
   TS.SingleLine := True;
   TS.Clipping := True;
@@ -2886,8 +3527,8 @@ begin
     C.Font.Style := [];
     C.Font.Color := ColTxtDimC;
     TS.Alignment := taCenter;
-    if Length(FRolagensMesa) = 0 then
-      C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0, 'Aguardando rolagens da mesa...', TS)
+    if Length(FLogExibidoMestre) = 0 then
+      C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0, 'Nenhuma rolagem registrada nesta mesa.', TS)
     else
       C.TextRect(Classes.Rect(10, 0, W - 10, H), 10, 0, 'Nenhuma rolagem para este filtro.', TS);
     C.Brush.Style := bsSolid;
@@ -2895,16 +3536,16 @@ begin
     Exit;
   end;
 
-  RowH := 42;
+  RowH := 52;
   VisCount := Max(1, (H - 4) div RowH);
   FScrollFeedIdx := EnsureRange(FScrollFeedIdx, 0, Max(0, Total - VisCount));
   SkipCount := FScrollFeedIdx;
   Drawn := 0;
   Y := 2;
 
-  for i := 0 to High(FRolagensMesa) do
+  for i := 0 to High(FLogExibidoMestre) do
   begin
-    if not RolagemPassaFiltro(FRolagensMesa[i]) then Continue;
+    if not RolagemPassaFiltro(FLogExibidoMestre[i]) then Continue;
     if SkipCount > 0 then
     begin
       Dec(SkipCount);
@@ -2912,8 +3553,9 @@ begin
     end;
     if Y + RowH > H - 1 then Break;
 
-    Item := FRolagensMesa[i];
-    UpRes := UpperCase(Item.Resultado);
+    Item := FLogExibidoMestre[i];
+    IsSel := SameText(Item.Id, FSelectedLogId);
+    UpRes := UpperCase(Item.ResultadoTexto);
     if Pos('EXTREMO', UpRes) > 0 then
       OutcomeCol := ColMestreCyan
     else if Pos('BOM', UpRes) > 0 then
@@ -2923,7 +3565,9 @@ begin
     else
       OutcomeCol := ColMestreOsso;
 
-    if (Drawn mod 2) = 0 then
+    if IsSel then
+      RowBg := MisturarCorTema(ColMestreCard, ColMestreCrimson, 0.22)
+    else if (Drawn mod 2) = 0 then
       RowBg := ColMestreWell
     else
       RowBg := RGBToColor(14, 14, 17);
@@ -2931,13 +3575,24 @@ begin
     R := Classes.Rect(2, Y, W - 2, Y + RowH - 2);
     C.Brush.Color := RowBg;
     C.FillRect(R);
+    if IsSel then
+    begin
+      C.Brush.Style := bsClear;
+      C.Pen.Color := ColMestreCrimsonVivo;
+      C.Rectangle(R);
+      C.Brush.Style := bsSolid;
+    end;
     C.Brush.Color := OutcomeCol;
     C.FillRect(Classes.Rect(R.Left, R.Top, R.Left + 3, R.Bottom));
 
-    if Trim(Item.Resultado) <> '' then
-      BadgeTxt := Format('[%s • %.2d]', [UpRes, Item.RolagemFinal])
-    else
-      BadgeTxt := Format('[%.2d]', [Item.RolagemFinal]);
+    BadgeTxt := Format('[%s • %.2d]', [UpRes, Item.RolagemFinal]);
+
+    TitTxt := Item.ParticipanteNome;
+    if Item.EhNPC then
+      TitTxt := '[NPC] ' + TitTxt;
+    TitTxt := TitTxt + ' • ' + Item.Pericia;
+    if Item.Origem = osIniciativa then
+      TitTxt := TitTxt + ' (INIT)';
 
     C.Brush.Style := bsClear;
     C.Font.Name := FonteNome(fpDado);
@@ -2945,20 +3600,43 @@ begin
     C.Font.Style := [fsBold];
     C.Font.Color := OutcomeCol;
     TS.Alignment := taRightJustify;
-    C.TextRect(Classes.Rect(R.Right - 118, R.Top + 3, R.Right - 6, R.Top + 20),
-      R.Right - 118, R.Top + 3, BadgeTxt, TS);
+    C.TextRect(Classes.Rect(R.Right - 118, R.Top + 2, R.Right - 6, R.Top + 17),
+      R.Right - 118, R.Top + 2, BadgeTxt, TS);
 
     C.Font.Color := ColMestreOsso;
     TS.Alignment := taLeftJustify;
-    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 3, R.Right - 122, R.Top + 20),
-      R.Left + 10, R.Top + 3, Item.PersonagemNome + ' • ' + Item.Pericia, TS);
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 2, R.Right - 122, R.Top + 17),
+      R.Left + 10, R.Top + 2, TitTxt, TS);
 
     C.Font.Name := FonteNome(fpDado);
-    C.Font.Height := -10;
+    C.Font.Height := -9;
     C.Font.Style := [];
-    C.Font.Color := ColTxtDimC;
-    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 21, R.Right - 8, R.Top + 38),
-      R.Left + 10, R.Top + 21, Item.Resumo, TS);
+    C.Font.Color := ColTxtMutC;
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 18, R.Right - 8, R.Top + 32),
+      R.Left + 10, R.Top + 18, Item.ResumoMecanico, TS);
+
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -9;
+    if Trim(Item.ConsequenciaManual) <> '' then
+    begin
+      if Item.ConsequenciaPublicada then
+      begin
+        C.Font.Color := ColGreenC;
+        ConseqTxt := '[PUBLICADA] ' + Item.ConsequenciaManual;
+      end
+      else
+      begin
+        C.Font.Color := ColAmberC;
+        ConseqTxt := '[OCULTA] ' + Item.ConsequenciaManual;
+      end;
+    end
+    else
+    begin
+      C.Font.Color := ColTxtDimC;
+      ConseqTxt := 'Sem consequência anotada — clique para editar.';
+    end;
+    C.TextRect(Classes.Rect(R.Left + 10, R.Top + 33, R.Right - 8, R.Top + 48),
+      R.Left + 10, R.Top + 33, ConseqTxt, TS);
     C.Brush.Style := bsSolid;
 
     Inc(Y, RowH);

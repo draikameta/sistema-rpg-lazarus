@@ -9,7 +9,7 @@ uses
   StdCtrls, Spin, Grids, Buttons, Menus, Math, LCLType, LCLIntf, LazUTF8,
   Ucore, Types, upersonagens_catalogo, upersonagens_data, ucatalogo_ui,
   uretrato_ui, utemas_personagem, ucloud, ucloud_ui, ubalanceamento, uarmadura_ui,
-  utokens_visual;
+  utokens_visual, umesa_fluxo;
 
 type
 
@@ -499,6 +499,17 @@ type
     FPnlFaixaCondicoes: TPanel;
     FPbFaixaCondicoes: TPaintBox;
     FLbMovEfetivo: TLabel;
+    FGerenciadorTestes: TGerenciadorTestesMesa;
+    FPnlTesteSolicitado: TPanel;
+    FPbTesteSolicitado: TPaintBox;
+    FBtnIrPericiaSolicitada: TSpeedButton;
+    FBtnRolarSolicitado: TSpeedButton;
+    FBtnDispensarResTeste: TSpeedButton;
+    FPedidoAtivoView: TSolicitacaoTesteJogadorView;
+    FTemPedidoAtivo: Boolean;
+    FUltimoResView: TSolicitacaoTesteJogadorView;
+    FMostrarUltimoRes: Boolean;
+    FUltimoResDispensadoId: string;
     FPnlPreferenciasUI: TPanel;
     FLbPrefDesc: TLabel;
     FChkMovReduzido: TSpeedButton;
@@ -509,6 +520,16 @@ type
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
+    procedure OnCloudFluxoMesaAlterado(Sender: TObject);
+    function ObterUidJogadorAtual: string;
+    procedure AtualizarBannerTesteSolicitadoUI;
+    procedure ReposicionarBannerTesteSolicitado;
+    procedure PbTesteSolicitadoPaint(Sender: TObject);
+    procedure PbTesteSolicitadoClick(Sender: TObject);
+    procedure BtnIrPericiaSolicitadaClick(Sender: TObject);
+    procedure BtnRolarSolicitadoClick(Sender: TObject);
+    procedure BtnDispensarResTesteClick(Sender: TObject);
+    function ResolverPedidoAtivoJogador(const NomePericiaOpcional: string = ''): Boolean;
     procedure tmrCloudSyncTimer(Sender: TObject);
     procedure pbVitalMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure BtnSalvarBaseDevClick(Sender: TObject);
@@ -916,12 +937,306 @@ begin
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.Invalidate;
   AtualizarPermissaoEdicaoAtributos;
+  AtualizarBannerTesteSolicitadoUI;
+end;
+
+procedure TForm1.OnCloudFluxoMesaAlterado(Sender: TObject);
+begin
+  AtualizarBannerTesteSolicitadoUI;
+end;
+
+function TForm1.ObterUidJogadorAtual: string;
+begin
+  if (FCloudCliente <> nil) and (Trim(FCloudCliente.Sessao.Uid) <> '') then
+    Result := Trim(FCloudCliente.Sessao.Uid)
+  else
+    Result := 'local-player';
+end;
+
+procedure TForm1.ReposicionarBannerTesteSolicitado;
+var
+  W, BtnR: Integer;
+begin
+  if (FPnlTesteSolicitado = nil) or (not FPnlTesteSolicitado.Visible) then Exit;
+  W := FPnlTesteSolicitado.ClientWidth;
+  if FTemPedidoAtivo then
+  begin
+    if FBtnDispensarResTeste <> nil then FBtnDispensarResTeste.Visible := False;
+    if FBtnRolarSolicitado <> nil then
+    begin
+      FBtnRolarSolicitado.Visible := True;
+      FBtnRolarSolicitado.Anchors := [akTop, akRight];
+      FBtnRolarSolicitado.SetBounds(Max(180, W - 124), 9, 110, 28);
+    end;
+    if FBtnIrPericiaSolicitada <> nil then
+    begin
+      FBtnIrPericiaSolicitada.Visible := True;
+      FBtnIrPericiaSolicitada.Anchors := [akTop, akRight];
+      FBtnIrPericiaSolicitada.SetBounds(Max(60, W - 246), 9, 114, 28);
+    end;
+  end
+  else if FMostrarUltimoRes then
+  begin
+    if FBtnRolarSolicitado <> nil then FBtnRolarSolicitado.Visible := False;
+    if FBtnIrPericiaSolicitada <> nil then FBtnIrPericiaSolicitada.Visible := False;
+    if FBtnDispensarResTeste <> nil then
+    begin
+      BtnR := Max(40, W - 38);
+      FBtnDispensarResTeste.Visible := True;
+      FBtnDispensarResTeste.Anchors := [akTop, akRight];
+      FBtnDispensarResTeste.SetBounds(BtnR, 10, 26, 26);
+    end;
+  end;
+  if FPbTesteSolicitado <> nil then
+    FPbTesteSolicitado.Invalidate;
+end;
+
+procedure TForm1.AtualizarBannerTesteSolicitadoUI;
+var
+  Uid: string;
+  TemRes, Mostrar: Boolean;
+  ResView: TSolicitacaoTesteJogadorView;
+begin
+  if FGerenciadorTestes = nil then Exit;
+  Uid := ObterUidJogadorAtual;
+  FTemPedidoAtivo := FGerenciadorTestes.ObterPedidoAtivoJogador(Uid, FPedidoAtivoView);
+  TemRes := FGerenciadorTestes.ObterUltimoResultadoJogador(Uid, ResView);
+
+  if TemRes then
+  begin
+    // Se uma consequencia nova foi publicada pelo Mestre, reexibe mesmo se o resultado anterior havia sido dispensado
+    if (Trim(ResView.ConsequenciaPublicada) <> '') and
+       ((not SameText(FUltimoResView.Id, ResView.Id)) or
+        (FUltimoResView.ConsequenciaPublicada <> ResView.ConsequenciaPublicada)) then
+      FUltimoResDispensadoId := '';
+    FUltimoResView := ResView;
+  end;
+
+  FMostrarUltimoRes := (not FTemPedidoAtivo) and TemRes and (not SameText(ResView.Id, FUltimoResDispensadoId));
+  Mostrar := FTemPedidoAtivo or FMostrarUltimoRes;
+
+  if FPnlTesteSolicitado <> nil then
+  begin
+    if Mostrar then
+    begin
+      if FTemPedidoAtivo and (FPedidoAtivoView.ContextoVisivel and (Trim(FPedidoAtivoView.ContextoPublico) <> '')) then
+        FPnlTesteSolicitado.Height := 52
+      else if FMostrarUltimoRes and (Trim(FUltimoResView.ConsequenciaPublicada) <> '') then
+        FPnlTesteSolicitado.Height := 52
+      else
+        FPnlTesteSolicitado.Height := 46;
+      FPnlTesteSolicitado.Visible := True;
+      ReposicionarBannerTesteSolicitado;
+    end
+    else
+      FPnlTesteSolicitado.Visible := False;
+  end;
+
+  if pbTopNav <> nil then pbTopNav.Invalidate;
+  if gbCognicao <> nil then gbCognicao.Invalidate;
+  if gbFisico <> nil then gbFisico.Invalidate;
+  if gbDiligencia <> nil then gbDiligencia.Invalidate;
+  if gbInterpessoal <> nil then gbInterpessoal.Invalidate;
+  if gbBatalha <> nil then gbBatalha.Invalidate;
+  if gbGeral <> nil then gbGeral.Invalidate;
+end;
+
+procedure TForm1.PbTesteSolicitadoPaint(Sender: TObject);
+var
+  W, H, RightPad: Integer;
+  C: TCanvas;
+  TS: TTextStyle;
+  Tit, Sub, ModTxt, OrigTxt: string;
+  AccentCol: TColor;
+begin
+  if FPbTesteSolicitado = nil then Exit;
+  W := FPbTesteSolicitado.Width;
+  H := FPbTesteSolicitado.Height;
+  if (W <= 10) or (H <= 10) then Exit;
+
+  C := FPbTesteSolicitado.Canvas;
+  if FTemPedidoAtivo then
+    AccentCol := TokCrimsonBright
+  else
+    AccentCol := ColAmber;
+
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := RGBToColor(19, 17, 19);
+  C.FillRect(0, 0, W, H);
+  C.Brush.Color := AccentCol;
+  C.FillRect(0, 0, 4, H);
+  C.Pen.Color := MixColor(ColBorder, AccentCol, 0.65);
+  C.MoveTo(0, H - 1);
+  C.LineTo(W, H - 1);
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+  TS.Layout := tlCenter;
+  TS.Alignment := taLeftJustify;
+
+  C.Brush.Style := bsClear;
+  if FTemPedidoAtivo then
+  begin
+    RightPad := 256;
+    if FPedidoAtivoView.Origem = osIniciativa then
+      OrigTxt := 'INICIATIVA — '
+    else
+      OrigTxt := '';
+    Tit := 'TESTE SOLICITADO  •  ' + OrigTxt + UTF8UpperCase(FPedidoAtivoView.Pericia);
+    if FPedidoAtivoView.ModificadorVisivel and (FPedidoAtivoView.ModificadorPublico <> 0) then
+    begin
+      if FPedidoAtivoView.ModificadorPublico > 0 then
+        ModTxt := Format('+%d dado', [FPedidoAtivoView.ModificadorPublico])
+      else
+        ModTxt := Format('%d dado(s)', [FPedidoAtivoView.ModificadorPublico]);
+      Tit := Tit + '  [' + ModTxt + ']';
+    end;
+    if FPedidoAtivoView.FilaAguardando > 0 then
+      Tit := Tit + Format('  (+%d na fila)', [FPedidoAtivoView.FilaAguardando]);
+
+    if FPedidoAtivoView.ContextoVisivel and (Trim(FPedidoAtivoView.ContextoPublico) <> '') then
+      Sub := FPedidoAtivoView.ContextoPublico
+    else
+      Sub := 'Clique aqui para ir à perícia ou use "Rolar Teste" quando estiver pronto.';
+
+    C.Font.Name := FonteNome(fpDisplay);
+    C.Font.Height := -12;
+    C.Font.Style := [fsBold];
+    C.Font.Color := TokOsso;
+    C.TextRect(Classes.Rect(14, 4, Max(20, W - RightPad), 24), 14, 4, Tit, TS);
+
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -10;
+    C.Font.Style := [];
+    C.Font.Color := ColTxtMuted;
+    C.TextRect(Classes.Rect(14, 24, Max(20, W - RightPad), H - 4), 14, 24, Sub, TS);
+  end
+  else if FMostrarUltimoRes then
+  begin
+    RightPad := 46;
+    Tit := 'SEU RESULTADO  •  ' + FUltimoResView.ResumoJogador;
+    if Trim(FUltimoResView.ConsequenciaPublicada) <> '' then
+      Sub := 'Consequência (Mestre): ' + FUltimoResView.ConsequenciaPublicada
+    else
+      Sub := 'Resultado enviado ao Mestre.';
+
+    C.Font.Name := FonteNome(fpDado);
+    C.Font.Height := -11;
+    C.Font.Style := [fsBold];
+    C.Font.Color := TokOsso;
+    C.TextRect(Classes.Rect(14, 4, Max(20, W - RightPad), 24), 14, 4, Tit, TS);
+
+    C.Font.Name := FonteNome(fpTexto);
+    C.Font.Height := -10;
+    if Trim(FUltimoResView.ConsequenciaPublicada) <> '' then
+    begin
+      C.Font.Style := [fsBold];
+      C.Font.Color := ColGreen;
+    end
+    else
+    begin
+      C.Font.Style := [];
+      C.Font.Color := ColTxtDim;
+    end;
+    C.TextRect(Classes.Rect(14, 24, Max(20, W - RightPad), H - 4), 14, 24, Sub, TS);
+  end;
+  C.Brush.Style := bsSolid;
+end;
+
+procedure TForm1.PbTesteSolicitadoClick(Sender: TObject);
+begin
+  if FTemPedidoAtivo then
+    BtnIrPericiaSolicitadaClick(Sender);
+end;
+
+procedure TForm1.BtnIrPericiaSolicitadaClick(Sender: TObject);
+begin
+  if (PageControl1 = nil) or (not FTemPedidoAtivo) then Exit;
+  if PageControl1.ActivePageIndex <> 0 then
+  begin
+    PageControl1.ActivePageIndex := 0;
+    OrganizarLayoutPericias;
+  end;
+  if pbTopNav <> nil then pbTopNav.Invalidate;
+  if ScrollBox1 <> nil then ScrollBox1.Invalidate;
+end;
+
+function TForm1.ResolverPedidoAtivoJogador(const NomePericiaOpcional: string): Boolean;
+var
+  Uid, MsgErr, ResTxt: string;
+  EhAttr: Boolean;
+  ValorAlvo: Integer;
+  RegMestre: TRolagemRegistro;
+  EntLog: TEntradaLogMestre;
+  ViewJog: TSolicitacaoTesteJogadorView;
+begin
+  Result := False;
+  if (FGerenciadorTestes = nil) or (CobaiaPlayer = nil) or (not FTemPedidoAtivo) then Exit;
+  if (Trim(NomePericiaOpcional) <> '') and
+     (not SameText(Trim(NomePericiaOpcional), Trim(FPedidoAtivoView.Pericia))) then
+    Exit;
+
+  Uid := ObterUidJogadorAtual;
+  ValorAlvo := ObterValorPericiaOuAtributoCobaia(CobaiaPlayer, FPedidoAtivoView.Pericia, EhAttr);
+  if not FGerenciadorTestes.ResolverPedidoJogador(FPedidoAtivoView.Id, Uid, CobaiaPlayer, ValorAlvo,
+    RegMestre, EntLog, ViewJog) then
+    Exit;
+
+  FTemRolagem := True;
+  FUltimaRolagemTipo := RegMestre.Resultado;
+  lbResultadoRolagem.Caption := ViewJog.ResumoJogador;
+  case RegMestre.Resultado of
+    rtExtremo: lbResultadoRolagem.Font.Color := ColCyan;
+    rtBom: lbResultadoRolagem.Font.Color := ColGreen;
+    rtNormal: lbResultadoRolagem.Font.Color := ColTxtPrimary;
+    rtFracasso: lbResultadoRolagem.Font.Color := ColCrimson;
+  end;
+  if pnlRolagem <> nil then pnlRolagem.Invalidate;
+  AtualizarHistoricoUI;
+
+  if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
+  begin
+    case RegMestre.Resultado of
+      rtExtremo: ResTxt := 'Extremo';
+      rtBom: ResTxt := 'Bom';
+      rtNormal: ResTxt := 'Normal';
+    else
+      ResTxt := 'Fracasso';
+    end;
+    FCloudCliente.PublicarRolagem(FCloudCliente.MesaAtualId, CobaiaPlayer, RegMestre, MsgErr,
+      FPedidoAtivoView.Id, '', FPedidoAtivoView.Origem);
+    FCloudCliente.ResolverSolicitacaoTesteNuvem(FCloudCliente.MesaAtualId, FPedidoAtivoView.Id,
+      EntLog.Id, ResTxt, ViewJog.ResumoJogador, ValorAlvo, RegMestre.DadoEscolhido, MsgErr);
+  end;
+
+  if Assigned(FPainelCloud) then
+    FPainelCloud.AtualizarFluxoTestesUI;
+  AtualizarBannerTesteSolicitadoUI;
+  Result := True;
+end;
+
+procedure TForm1.BtnRolarSolicitadoClick(Sender: TObject);
+begin
+  ResolverPedidoAtivoJogador('');
+end;
+
+procedure TForm1.BtnDispensarResTesteClick(Sender: TObject);
+begin
+  if FMostrarUltimoRes then
+  begin
+    FUltimoResDispensadoId := FUltimoResView.Id;
+    AtualizarBannerTesteSolicitadoUI;
+  end;
 end;
 
 procedure TForm1.tmrCloudSyncTimer(Sender: TObject);
 var
   Atualizou: Boolean;
   MsgErroCloud: string;
+  Solicitacoes: TSolicitacaoMestreArray;
+  i: Integer;
 begin
   if (FCloudCliente = nil) or (not FCloudCliente.ConectadoNaMesa) then Exit;
   if (FPainelCloud <> nil) and (not FPainelCloud.AutoSync) then Exit;
@@ -938,6 +1253,15 @@ begin
       if pbTopNav <> nil then
         pbTopNav.Invalidate;
     end;
+  end;
+
+  // Atualiza pedidos de teste e consequencias publicadas em qualquer aba (sem bloquear a tela)
+  if (FGerenciadorTestes <> nil) and
+     FCloudCliente.ListarSolicitacoesTesteNuvem(FCloudCliente.MesaAtualId, Solicitacoes, MsgErroCloud) then
+  begin
+    for i := 0 to High(Solicitacoes) do
+      FGerenciadorTestes.UpsertSolicitacaoRemota(Solicitacoes[i]);
+    AtualizarBannerTesteSolicitadoUI;
   end;
 
   if (PageControl1.ActivePageIndex = 5) and Assigned(FPainelCloud) then
@@ -967,9 +1291,11 @@ begin
     FPainelCloud.Parent := FtsCloud;
     FPainelCloud.Align := alClient;
     FPainelCloud.Configurar(FCloudCliente, CobaiaPlayer, FCatalogoMesa);
+    FPainelCloud.DefinirGerenciadorTestes(FGerenciadorTestes);
     FPainelCloud.DefinirAtmosfera(FAtmosfera);
     FPainelCloud.OnCobaiaAtualizada := @OnCloudCobaiaAtualizada;
     FPainelCloud.OnConexaoMudou := @OnCloudConexaoMudou;
+    FPainelCloud.OnFluxoMesaAlterado := @OnCloudFluxoMesaAlterado;
     FPainelCloud.AplicarTema(FTemaAtual);
   end;
 
@@ -1393,6 +1719,13 @@ var
 begin
   if (CobaiaPlayer = nil) or not (Sender is TLabel) then Exit;
   Lbl := TLabel(Sender);
+  // Se o jogador clicou na pericia de um TESTE SOLICITADO ativo, resolve diretamente o pedido da fila
+  if FTemPedidoAtivo and SameText(Trim(Lbl.Caption), Trim(FPedidoAtivoView.Pericia)) then
+  begin
+    if ResolverPedidoAtivoJogador(Lbl.Caption) then
+      Exit;
+  end;
+
   Spin := ObterSpinEditPorLabel(Lbl);
   if Spin = nil then Exit;
 
@@ -1440,6 +1773,13 @@ begin
   end;
   pnlRolagem.Invalidate;
   AtualizarHistoricoUI;
+  if Assigned(FGerenciadorTestes) then
+  begin
+    FGerenciadorTestes.RegistrarRolagemNoLogMestre(ObterUidJogadorAtual, CobaiaPlayer.Nome,
+      CobaiaPlayer.Jogador, Reg, False, '', '', osManual);
+    if Assigned(FPainelCloud) then
+      FPainelCloud.AtualizarFluxoTestesUI;
+  end;
   if Assigned(FCloudCliente) and FCloudCliente.ConectadoNaMesa then
     FCloudCliente.PublicarRolagem(FCloudCliente.MesaAtualId, CobaiaPlayer, Reg, MsgErroCloud);
 end;
@@ -2842,6 +3182,10 @@ begin
   FPainelCatalogo.DefinirAtmosfera(FAtmosfera);
   FPainelCatalogo.OnFichaInstanciada := @OnCatalogoFichaInstanciada;
 
+  FGerenciadorTestes := TGerenciadorTestesMesa.Create;
+  FTemPedidoAtivo := False;
+  FMostrarUltimoRes := False;
+  FUltimoResDispensadoId := '';
   InicializarCloudOVS;
 
   FBtnAbrirArmaduras := TSpeedButton.Create(Self);
@@ -2978,6 +3322,60 @@ begin
     FPbFaixaCondicoes.Parent := FPnlFaixaCondicoes;
     FPbFaixaCondicoes.Align := alClient;
     FPbFaixaCondicoes.OnPaint := @PbFaixaCondicoesPaint;
+
+    // Card/faixa persistente TESTE SOLICITADO (nao modal, nao rouba foco, sem pop-up)
+    FPnlTesteSolicitado := TPanel.Create(Self);
+    FPnlTesteSolicitado.Parent := pnlTopNav.Parent;
+    FPnlTesteSolicitado.Align := alTop;
+    FPnlTesteSolicitado.Top := FPnlFaixaCondicoes.Top + FPnlFaixaCondicoes.Height + 1;
+    FPnlTesteSolicitado.Height := 46;
+    FPnlTesteSolicitado.BevelOuter := bvNone;
+    FPnlTesteSolicitado.Caption := '';
+    FPnlTesteSolicitado.Color := RGBToColor(19, 17, 19);
+    FPnlTesteSolicitado.ParentBackground := False;
+    FPnlTesteSolicitado.ParentColor := False;
+    FPnlTesteSolicitado.DoubleBuffered := True;
+    FPnlTesteSolicitado.Visible := False;
+
+    FPbTesteSolicitado := TPaintBox.Create(FPnlTesteSolicitado);
+    FPbTesteSolicitado.Parent := FPnlTesteSolicitado;
+    FPbTesteSolicitado.Align := alClient;
+    FPbTesteSolicitado.Cursor := crHandPoint;
+    FPbTesteSolicitado.OnPaint := @PbTesteSolicitadoPaint;
+    FPbTesteSolicitado.OnClick := @PbTesteSolicitadoClick;
+
+    FBtnIrPericiaSolicitada := TSpeedButton.Create(FPnlTesteSolicitado);
+    FBtnIrPericiaSolicitada.Parent := FPnlTesteSolicitado;
+    FBtnIrPericiaSolicitada.Tag := 0;
+    FBtnIrPericiaSolicitada.Caption := 'Ir para Perícia';
+    FBtnIrPericiaSolicitada.Cursor := crHandPoint;
+    FBtnIrPericiaSolicitada.Flat := True;
+    FBtnIrPericiaSolicitada.Transparent := False;
+    FBtnIrPericiaSolicitada.OnPaint := @TacticalButtonPaint;
+    FBtnIrPericiaSolicitada.OnClick := @BtnIrPericiaSolicitadaClick;
+
+    FBtnRolarSolicitado := TSpeedButton.Create(FPnlTesteSolicitado);
+    FBtnRolarSolicitado.Parent := FPnlTesteSolicitado;
+    FBtnRolarSolicitado.Tag := 1;
+    FBtnRolarSolicitado.Caption := 'Rolar Teste';
+    FBtnRolarSolicitado.Cursor := crHandPoint;
+    FBtnRolarSolicitado.Flat := True;
+    FBtnRolarSolicitado.Transparent := False;
+    FBtnRolarSolicitado.OnPaint := @TacticalButtonPaint;
+    FBtnRolarSolicitado.OnClick := @BtnRolarSolicitadoClick;
+
+    FBtnDispensarResTeste := TSpeedButton.Create(FPnlTesteSolicitado);
+    FBtnDispensarResTeste.Parent := FPnlTesteSolicitado;
+    FBtnDispensarResTeste.Tag := 0;
+    FBtnDispensarResTeste.Caption := '×';
+    FBtnDispensarResTeste.Cursor := crHandPoint;
+    FBtnDispensarResTeste.Flat := True;
+    FBtnDispensarResTeste.Transparent := False;
+    FBtnDispensarResTeste.Visible := False;
+    FBtnDispensarResTeste.Hint := 'Ocultar este resultado';
+    FBtnDispensarResTeste.ShowHint := True;
+    FBtnDispensarResTeste.OnPaint := @TacticalButtonPaint;
+    FBtnDispensarResTeste.OnClick := @BtnDispensarResTesteClick;
   end;
 
   // Indicador discreto de movimento efetivo no bloco COBAIA quando condicao altera MOV (sem alterar o valor base)
@@ -3234,7 +3632,17 @@ begin
     else if (Arg = '--demo-cat-oculto') and Assigned(FPainelCatalogo) then
       FPainelCatalogo.SelecionarPrimeiroComHabilidadeOculta
     else if (Pos('--demo-cat-id=', Arg) = 1) and Assigned(FPainelCatalogo) then
-      FPainelCatalogo.SelecionarPorId(Copy(Arg, 15, 80));
+      FPainelCatalogo.SelecionarPorId(Copy(Arg, 15, 80))
+    else if (Arg = '--demo-teste-solicitado') and Assigned(FGerenciadorTestes) then
+    begin
+      FGerenciadorTestes.SolicitarTeste(ObterUidJogadorAtual, CobaiaPlayer.Nome, 'Encontrar',
+        False, 1, True, 'Inspecionar fresta do armário metálico', True, osManual);
+      FGerenciadorTestes.SolicitarTeste(ObterUidJogadorAtual, CobaiaPlayer.Nome, 'Esquiva',
+        False, -1, False, 'Contexto privado oculto do Mestre', False, osManual);
+      AtualizarBannerTesteSolicitadoUI;
+    end
+    else if (Arg = '--demo-mestre-log') and Assigned(FPainelCloud) then
+      FPainelCloud.CarregarExemploLogDev;
   end;
 
   if Assigned(FPnlDurabDev) then
@@ -3420,6 +3828,7 @@ begin
   if Assigned(tmrCloudSync) then tmrCloudSync.Enabled := False;
   if Assigned(FCloudCliente) then FCloudCliente.Free;
   if Assigned(FAtmosfera) then FAtmosfera.Free;
+  if Assigned(FGerenciadorTestes) then FGerenciadorTestes.Free;
   if Assigned(FBufVital) then FBufVital.Free;
   if Assigned(FBufRetrato) then FBufRetrato.Free;
   if Assigned(FBufMaleta) then FBufMaleta.Free;
@@ -3830,6 +4239,7 @@ begin
   OrganizarLayoutLateral;
   OrganizarLayoutPericias;
   ReposicionarTopoMaleta;
+  ReposicionarBannerTesteSolicitado;
   CalcularGeometriaMaleta;
   if Assigned(FPainelCatalogo) then
     FPainelCatalogo.AtualizarLayout;
@@ -4865,7 +5275,23 @@ begin
         TxtAba := TabTitlesCompact[i]
       else
         TxtAba := TabTitles[i];
-      TextRect(R, X0 + 4, 0, TxtAba, TS);
+      if (i = 0) and Assigned(FGerenciadorTestes) and (FGerenciadorTestes.ContarPedidosPendentesJogador(ObterUidJogadorAtual) > 0) then
+      begin
+        TextRect(Classes.Rect(X0 + 4, 0, X1 - 24, H - 1), X0 + 4, 0, TxtAba, TS);
+        Brush.Style := bsSolid;
+        Brush.Color := TokCrimsonBright;
+        Pen.Color := TokOsso;
+        Rectangle(X1 - 23, (H - 16) div 2, X1 - 5, (H + 16) div 2);
+        Brush.Style := bsClear;
+        Font.Name := FonteNome(fpDado);
+        Font.Height := -9;
+        Font.Style := [fsBold];
+        Font.Color := TokOsso;
+        TextRect(Classes.Rect(X1 - 23, (H - 16) div 2, X1 - 5, (H + 16) div 2), 0, 0,
+          IntToStr(FGerenciadorTestes.ContarPedidosPendentesJogador(ObterUidJogadorAtual)), TS);
+      end
+      else
+        TextRect(R, X0 + 4, 0, TxtAba, TS);
       Brush.Style := bsSolid;
     end;
 
@@ -5164,7 +5590,7 @@ var
   SpinX, BomX, ExtX: Integer;
   Titulo: string;
   Accent: TColor;
-  RowHovered: Boolean;
+  RowHovered, RowSolicitada: Boolean;
   TS: TTextStyle;
 begin
   if not (Sender is TPanel) then Exit;
@@ -5213,14 +5639,36 @@ begin
     MoveTo(1, 28); LineTo(W - 1, 28);
     MoveTo(1, HeaderH); LineTo(W - 1, HeaderH);
 
-    // Skill rows zebra + hover + Bom/Extremo recessed pills
+    // Skill rows zebra + hover + pedido ativo + Bom/Extremo recessed pills
     for i := 0 to NumRows - 1 do
     begin
       YRow := HeaderH + i * RowH;
       RowHovered := (FHoverSkillLbl <> nil) and (FHoverSkillLbl.Parent = P) and
                     (Abs(FHoverSkillLbl.Top - (YRow + 8)) <= 10);
+      RowSolicitada := False;
+      if FTemPedidoAtivo then
+      begin
+        for k := 0 to P.ControlCount - 1 do
+          if (P.Controls[k] is TLabel) and (Abs(P.Controls[k].Top - (YRow + 8)) <= 10) and
+             SameText(Trim(TLabel(P.Controls[k]).Caption), Trim(FPedidoAtivoView.Pericia)) then
+          begin
+            RowSolicitada := True;
+            Break;
+          end;
+      end;
 
-      if RowHovered then
+      if RowSolicitada then
+      begin
+        Brush.Color := MixColor(ColCard, TokSangue, 0.24);
+        FillRect(Classes.Rect(4, YRow + 1, W - 4, YRow + RowH - 1));
+        Brush.Style := bsClear;
+        Pen.Color := TokCrimsonBright;
+        Rectangle(Classes.Rect(4, YRow + 1, W - 4, YRow + RowH - 1));
+        Brush.Style := bsSolid;
+        Brush.Color := TokCrimsonBright;
+        FillRect(Classes.Rect(4, YRow + 1, 7, YRow + RowH - 1));
+      end
+      else if RowHovered then
       begin
         Brush.Color := MixColor(ColCard, ColHover, 0.65);
         FillRect(Classes.Rect(4, YRow + 1, W - 4, YRow + RowH - 1));

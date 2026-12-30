@@ -8,7 +8,7 @@ uses
   Classes, SysUtils, DateUtils, Math, SyncObjs, Graphics,
   fpjson, jsonparser, fphttpclient, opensslsockets,
   fphttpserver, httpdefs, base64,
-  Ucore, upersonagens_catalogo;
+  Ucore, upersonagens_catalogo, umesa_fluxo;
 
 type
   TCloudAbrirUrlProc = procedure(const Url: string) of object;
@@ -59,13 +59,21 @@ type
 
   TCloudRolagemItem = record
     DocId: string;
+    OwnerId: string;
+    SolicitacaoId: string;
     PersonagemNome: string;
     JogadorNome: string;
     Pericia: string;
     ValorPericia: Integer;
+    Modificador: Integer;
     RolagemFinal: Integer;
     Resultado: string;
     Resumo: string;
+    EhNPC: Boolean;
+    Origem: string;
+    ContextoMestre: string;
+    ConsequenciaManual: string;
+    ConsequenciaPublicada: Boolean;
     CreatedAt: string;
   end;
 
@@ -175,11 +183,27 @@ type
       out MsgErro: string): Boolean;
 
     function PublicarRolagem(const MesaId: string; Cobaia: TCobaia;
-      const Reg: TRolagemRegistro; out MsgErro: string): Boolean;
+      const Reg: TRolagemRegistro; out MsgErro: string;
+      const SolicitacaoId: string = ''; const ContextoMestre: string = '';
+      Origem: TOrigemSolicitacaoTeste = osManual): Boolean;
+    function PublicarRolagemNPC(const MesaId: string; const Entrada: TEntradaLogMestre;
+      out MsgErro: string): Boolean;
     function ListarFichasMesa(const MesaId: string; out Fichas: TCloudFichaArray;
       out MsgErro: string): Boolean;
     function ListarRolagensMesa(const MesaId: string; out Rolagens: TCloudRolagemArray;
       out MsgErro: string): Boolean;
+
+    function CriarSolicitacaoTesteNuvem(const MesaId: string;
+      const S: TSolicitacaoTesteMestre; out MsgErro: string): Boolean;
+    function ListarSolicitacoesTesteNuvem(const MesaId: string;
+      out Lista: TSolicitacaoMestreArray; out MsgErro: string): Boolean;
+    function ResolverSolicitacaoTesteNuvem(const MesaId, SolicitacaoId, RolagemId,
+      ResultadoTxt, ResumoJogador: string; ValorPericia, RolagemFinal: Integer;
+      out MsgErro: string): Boolean;
+    function CancelarSolicitacaoTesteNuvem(const MesaId, SolicitacaoId: string;
+      out MsgErro: string): Boolean;
+    function AtualizarConsequenciaRolagemNuvem(const MesaId, RolagemId, SolicitacaoId,
+      Consequencia: string; Publicada: Boolean; out MsgErro: string): Boolean;
 
     function GerarCodigoItemUnico(const MesaId, NomeItem, Descricao, ImgArq: string;
       Larg, Alt, Qtd, MunAt, MunMax, Cor: Integer;
@@ -1623,7 +1647,9 @@ begin
 end;
 
 function TCloudClienteOVS.PublicarRolagem(const MesaId: string; Cobaia: TCobaia;
-  const Reg: TRolagemRegistro; out MsgErro: string): Boolean;
+  const Reg: TRolagemRegistro; out MsgErro: string;
+  const SolicitacaoId: string; const ContextoMestre: string;
+  Origem: TOrigemSolicitacaoTeste): Boolean;
 var
   RootObj, FieldsObj: TJSONObject;
   RespCode: Integer;
@@ -1651,10 +1677,69 @@ begin
     FieldsObj.Add('jogadorNome', FsStrVal(Copy(Cobaia.Jogador, 1, 80)));
     FieldsObj.Add('pericia', FsStrVal(Copy(Reg.NomePericia, 1, 80)));
     FieldsObj.Add('valorPericia', FsIntVal(EnsureRange(Reg.ValorAlvo, 0, 999)));
+    FieldsObj.Add('modificador', FsIntVal(EnsureRange(Reg.ModificadorDados, -2, 2)));
     FieldsObj.Add('rolagemFinal', FsIntVal(EnsureRange(Reg.DadoEscolhido, 1, 100)));
     FieldsObj.Add('resultado', FsStrVal(ResTxt));
     FieldsObj.Add('resumo', FsStrVal(Copy(Cobaia.FormatarRolagem(Reg), 1, 300)));
+    FieldsObj.Add('solicitacaoId', FsStrVal(Copy(Trim(SolicitacaoId), 1, 80)));
+    FieldsObj.Add('ehNpc', FsBoolVal(False));
+    FieldsObj.Add('origem', FsStrVal(OrigemSolicitacaoParaTexto(Origem)));
+    FieldsObj.Add('contextoMestre', FsStrVal(Copy(Trim(ContextoMestre), 1, 300)));
+    FieldsObj.Add('consequenciaManual', FsStrVal(''));
+    FieldsObj.Add('consequenciaPublicada', FsBoolVal(False));
     FieldsObj.Add('createdAt', FsTimeVal(NowIso));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+    RootObj.Add('fields', FieldsObj);
+
+    Result := CriarDocumento('mesas/' + MesaId + '/rolagens', DocId, RootObj.AsJSON, RespCode, MsgErro);
+  finally
+    RootObj.Free;
+  end;
+end;
+
+function TCloudClienteOVS.PublicarRolagemNPC(const MesaId: string; const Entrada: TEntradaLogMestre;
+  out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj: TJSONObject;
+  RespCode: Integer;
+  DocId, ResTxt, NowIso: string;
+begin
+  Result := False;
+  if (not FEhMestre) or not GarantirTokenValido(MsgErro) then Exit;
+
+  NowIso := AgoraUtcIso;
+  DocId := Trim(Entrada.Id);
+  if DocId = '' then
+    DocId := 'npc_' + FormatDateTime('yyyymmddhhnnss', Now) + '_' + GerarIdAleatorioHex(4);
+  case Entrada.Resultado of
+    rtExtremo: ResTxt := 'Extremo';
+    rtBom: ResTxt := 'Bom';
+    rtNormal: ResTxt := 'Normal';
+  else
+    ResTxt := 'Fracasso';
+  end;
+
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    FieldsObj.Add('mesaId', FsStrVal(MesaId));
+    FieldsObj.Add('ownerId', FsStrVal(FSessao.Uid));
+    FieldsObj.Add('personagemNome', FsStrVal(Copy(Entrada.ParticipanteNome, 1, 100)));
+    FieldsObj.Add('jogadorNome', FsStrVal('NPC/Mestre'));
+    FieldsObj.Add('pericia', FsStrVal(Copy(Entrada.Pericia, 1, 80)));
+    FieldsObj.Add('valorPericia', FsIntVal(EnsureRange(Entrada.ValorAlvo, 0, 999)));
+    FieldsObj.Add('modificador', FsIntVal(EnsureRange(Entrada.ModificadorAplicado, -2, 2)));
+    FieldsObj.Add('rolagemFinal', FsIntVal(EnsureRange(Entrada.RolagemFinal, 1, 100)));
+    FieldsObj.Add('resultado', FsStrVal(ResTxt));
+    FieldsObj.Add('resumo', FsStrVal(Copy(Entrada.ResumoMecanico, 1, 300)));
+    FieldsObj.Add('solicitacaoId', FsStrVal(''));
+    FieldsObj.Add('ehNpc', FsBoolVal(True));
+    FieldsObj.Add('origem', FsStrVal(OrigemSolicitacaoParaTexto(Entrada.Origem)));
+    FieldsObj.Add('contextoMestre', FsStrVal(Copy(Entrada.ContextoMestre, 1, 300)));
+    FieldsObj.Add('consequenciaManual', FsStrVal(Copy(Entrada.ConsequenciaManual, 1, 1000)));
+    FieldsObj.Add('consequenciaPublicada', FsBoolVal(Entrada.ConsequenciaPublicada));
+    FieldsObj.Add('createdAt', FsTimeVal(NowIso));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
     RootObj.Add('fields', FieldsObj);
 
     Result := CriarDocumento('mesas/' + MesaId + '/rolagens', DocId, RootObj.AsJSON, RespCode, MsgErro);
@@ -1738,9 +1823,13 @@ var
 begin
   Result := False;
   SetLength(Rolagens, 0);
+  MsgErro := '';
+  // Log completo de rolagens e exclusivo do Mestre — cliente do jogador nunca consulta /rolagens
+  if not FEhMestre then
+    Exit(True);
   if not GarantirTokenValido(MsgErro) then Exit;
 
-  Url := BaseFirestoreUrl + '/mesas/' + UrlEncodeSimple(MesaId) + '/rolagens?pageSize=25&orderBy=createdAt%20desc';
+  Url := BaseFirestoreUrl + '/mesas/' + UrlEncodeSimple(MesaId) + '/rolagens?pageSize=40&orderBy=createdAt%20desc';
   if not HttpReq('GET', Url, '', True, RespCode, RespBody, MsgErro) then Exit;
 
   JData := GetJSON(RespBody);
@@ -1760,13 +1849,21 @@ begin
             if DocObj.Find('fields', Fields) then
             begin
               Rolagens[Count].DocId := ExtrairDocIdDoPath(DocObj.Get('name', ''));
+              Rolagens[Count].OwnerId := LerFsStr(Fields, 'ownerId');
+              Rolagens[Count].SolicitacaoId := LerFsStr(Fields, 'solicitacaoId');
               Rolagens[Count].PersonagemNome := LerFsStr(Fields, 'personagemNome');
               Rolagens[Count].JogadorNome := LerFsStr(Fields, 'jogadorNome');
               Rolagens[Count].Pericia := LerFsStr(Fields, 'pericia');
               Rolagens[Count].ValorPericia := Integer(LerFsInt(Fields, 'valorPericia', 0));
+              Rolagens[Count].Modificador := Integer(LerFsInt(Fields, 'modificador', 0));
               Rolagens[Count].RolagemFinal := Integer(LerFsInt(Fields, 'rolagemFinal', 1));
               Rolagens[Count].Resultado := LerFsStr(Fields, 'resultado');
               Rolagens[Count].Resumo := LerFsStr(Fields, 'resumo');
+              Rolagens[Count].EhNPC := LerFsBool(Fields, 'ehNpc', False);
+              Rolagens[Count].Origem := LerFsStr(Fields, 'origem', 'manual');
+              Rolagens[Count].ContextoMestre := LerFsStr(Fields, 'contextoMestre');
+              Rolagens[Count].ConsequenciaManual := LerFsStr(Fields, 'consequenciaManual');
+              Rolagens[Count].ConsequenciaPublicada := LerFsBool(Fields, 'consequenciaPublicada', False);
               Rolagens[Count].CreatedAt := LerFsStr(Fields, 'createdAt');
               Inc(Count);
             end;
@@ -1778,6 +1875,251 @@ begin
     end;
   finally
     if Assigned(JData) then JData.Free;
+  end;
+end;
+
+function TCloudClienteOVS.CriarSolicitacaoTesteNuvem(const MesaId: string;
+  const S: TSolicitacaoTesteMestre; out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj: TJSONObject;
+  RespCode: Integer;
+  NowIso, CtxPub: string;
+  ModPub: Integer;
+begin
+  Result := False;
+  if (not FEhMestre) or not GarantirTokenValido(MsgErro) then Exit;
+
+  NowIso := AgoraUtcIso;
+  // Nunca grava contexto ou modificador ocultos no documento legivel pelo jogador
+  if S.MostrarContexto then CtxPub := Copy(S.ContextoReal, 1, 300) else CtxPub := '';
+  if S.MostrarModificador then ModPub := EnsureRange(S.ModificadorReal, -2, 2) else ModPub := 0;
+
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    FieldsObj.Add('mesaId', FsStrVal(MesaId));
+    FieldsObj.Add('solicitacaoId', FsStrVal(S.Id));
+    FieldsObj.Add('createdBy', FsStrVal(FSessao.Uid));
+    FieldsObj.Add('targetUid', FsStrVal(S.TargetUid));
+    FieldsObj.Add('targetNome', FsStrVal(Copy(S.TargetNome, 1, 100)));
+    FieldsObj.Add('pericia', FsStrVal(Copy(S.Pericia, 1, 80)));
+    FieldsObj.Add('ehAtributo', FsBoolVal(S.EhAtributo));
+    FieldsObj.Add('modificadorVisivel', FsBoolVal(S.MostrarModificador));
+    FieldsObj.Add('modificadorPublico', FsIntVal(ModPub));
+    FieldsObj.Add('contextoVisivel', FsBoolVal(S.MostrarContexto));
+    FieldsObj.Add('contextoPublico', FsStrVal(CtxPub));
+    FieldsObj.Add('origem', FsStrVal(OrigemSolicitacaoParaTexto(S.Origem)));
+    FieldsObj.Add('status', FsStrVal('pendente'));
+    FieldsObj.Add('valorPericia', FsIntVal(0));
+    FieldsObj.Add('rolagemFinal', FsIntVal(0));
+    FieldsObj.Add('resultado', FsStrVal(''));
+    FieldsObj.Add('resumoJogador', FsStrVal(''));
+    FieldsObj.Add('consequenciaPublicada', FsStrVal(''));
+    FieldsObj.Add('rolagemId', FsStrVal(''));
+    FieldsObj.Add('createdAt', FsTimeVal(NowIso));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+    RootObj.Add('fields', FieldsObj);
+
+    Result := CriarDocumento('mesas/' + MesaId + '/solicitacoes_teste', S.Id, RootObj.AsJSON, RespCode, MsgErro);
+  finally
+    RootObj.Free;
+  end;
+end;
+
+function DecodificarSolicitacaoDoc(DocObj: TJSONObject; out S: TSolicitacaoTesteMestre): Boolean;
+var
+  Fields: TJSONObject;
+begin
+  Result := False;
+  FillChar(S, SizeOf(S), 0);
+  if (DocObj = nil) or not DocObj.Find('fields', Fields) then Exit;
+  S.Id := LerFsStr(Fields, 'solicitacaoId', ExtrairDocIdDoPath(DocObj.Get('name', '')));
+  S.TargetUid := LerFsStr(Fields, 'targetUid');
+  S.TargetNome := LerFsStr(Fields, 'targetNome');
+  S.Pericia := LerFsStr(Fields, 'pericia');
+  S.EhAtributo := LerFsBool(Fields, 'ehAtributo', False);
+  S.MostrarModificador := LerFsBool(Fields, 'modificadorVisivel', False);
+  S.ModificadorReal := Integer(LerFsInt(Fields, 'modificadorPublico', 0));
+  S.MostrarContexto := LerFsBool(Fields, 'contextoVisivel', False);
+  S.ContextoReal := LerFsStr(Fields, 'contextoPublico');
+  S.Origem := TextoParaOrigemSolicitacao(LerFsStr(Fields, 'origem', 'manual'));
+  S.Status := TextoParaStatusSolicitacao(LerFsStr(Fields, 'status', 'pendente'));
+  S.ValorAlvo := Integer(LerFsInt(Fields, 'valorPericia', 0));
+  S.RolagemFinal := Integer(LerFsInt(Fields, 'rolagemFinal', 0));
+  S.Resultado := TextoParaResultadoTeste(LerFsStr(Fields, 'resultado', ''));
+  S.ConsequenciaPublicada := LerFsStr(Fields, 'consequenciaPublicada');
+  S.RolagemId := LerFsStr(Fields, 'rolagemId');
+  S.CriadoEm := LerFsStr(Fields, 'createdAt');
+  Result := S.Id <> '';
+end;
+
+function TCloudClienteOVS.ListarSolicitacoesTesteNuvem(const MesaId: string;
+  out Lista: TSolicitacaoMestreArray; out MsgErro: string): Boolean;
+var
+  Url, RespBody, QueryBody: string;
+  RespCode, i, Count: Integer;
+  JData: TJSONData;
+  JObj, DocObj: TJSONObject;
+  Docs: TJSONArray;
+  ItemS: TSolicitacaoTesteMestre;
+begin
+  Result := False;
+  SetLength(Lista, 0);
+  if not GarantirTokenValido(MsgErro) then Exit;
+
+  if FEhMestre then
+  begin
+    Url := BaseFirestoreUrl + '/mesas/' + UrlEncodeSimple(MesaId) + '/solicitacoes_teste?pageSize=50';
+    if not HttpReq('GET', Url, '', True, RespCode, RespBody, MsgErro) then Exit;
+    JData := GetJSON(RespBody);
+    try
+      if (JData <> nil) and (JData is TJSONObject) then
+      begin
+        JObj := TJSONObject(JData);
+        if JObj.Find('documents', Docs) then
+        begin
+          SetLength(Lista, Docs.Count);
+          Count := 0;
+          for i := 0 to Docs.Count - 1 do
+            if (Docs.Items[i] is TJSONObject) and DecodificarSolicitacaoDoc(TJSONObject(Docs.Items[i]), ItemS) then
+            begin
+              Lista[Count] := ItemS;
+              Inc(Count);
+            end;
+          SetLength(Lista, Count);
+        end;
+        Result := True;
+      end;
+    finally
+      if Assigned(JData) then JData.Free;
+    end;
+    Exit;
+  end;
+
+  // Jogador consulta APENAS seus proprios pedidos (targetUid == FSessao.Uid) via runQuery
+  Url := BaseFirestoreUrl + '/mesas/' + UrlEncodeSimple(MesaId) + ':runQuery';
+  QueryBody := '{"structuredQuery":{"from":[{"collectionId":"solicitacoes_teste"}],' +
+    '"where":{"fieldFilter":{"field":{"fieldPath":"targetUid"},"op":"EQUAL","value":{"stringValue":"' +
+    StringReplace(FSessao.Uid, '"', '\"', [rfReplaceAll]) + '"}}},"limit":30}}';
+  if not HttpReq('POST', Url, QueryBody, True, RespCode, RespBody, MsgErro) then Exit;
+
+  JData := GetJSON(RespBody);
+  try
+    if (JData <> nil) and (JData is TJSONArray) then
+    begin
+      Docs := TJSONArray(JData);
+      SetLength(Lista, Docs.Count);
+      Count := 0;
+      for i := 0 to Docs.Count - 1 do
+        if (Docs.Items[i] is TJSONObject) and TJSONObject(Docs.Items[i]).Find('document', DocObj) then
+          if DecodificarSolicitacaoDoc(DocObj, ItemS) then
+          begin
+            Lista[Count] := ItemS;
+            Inc(Count);
+          end;
+      SetLength(Lista, Count);
+      Result := True;
+    end;
+  finally
+    if Assigned(JData) then JData.Free;
+  end;
+end;
+
+function TCloudClienteOVS.ResolverSolicitacaoTesteNuvem(const MesaId, SolicitacaoId, RolagemId,
+  ResultadoTxt, ResumoJogador: string; ValorPericia, RolagemFinal: Integer;
+  out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj: TJSONObject;
+  RespCode: Integer;
+  NowIso: string;
+begin
+  Result := False;
+  if not GarantirTokenValido(MsgErro) then Exit;
+  NowIso := AgoraUtcIso;
+
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    FieldsObj.Add('status', FsStrVal('resolvido'));
+    FieldsObj.Add('valorPericia', FsIntVal(EnsureRange(ValorPericia, 0, 999)));
+    FieldsObj.Add('rolagemFinal', FsIntVal(EnsureRange(RolagemFinal, 1, 100)));
+    FieldsObj.Add('resultado', FsStrVal(ResultadoTxt));
+    FieldsObj.Add('resumoJogador', FsStrVal(Copy(ResumoJogador, 1, 300)));
+    FieldsObj.Add('rolagemId', FsStrVal(Copy(RolagemId, 1, 80)));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+    RootObj.Add('fields', FieldsObj);
+
+    Result := PatchDocumento('mesas/' + MesaId + '/solicitacoes_teste/' + SolicitacaoId,
+      RootObj.AsJSON,
+      ['status', 'valorPericia', 'rolagemFinal', 'resultado', 'resumoJogador', 'rolagemId', 'updatedAt'],
+      RespCode, MsgErro);
+  finally
+    RootObj.Free;
+  end;
+end;
+
+function TCloudClienteOVS.CancelarSolicitacaoTesteNuvem(const MesaId, SolicitacaoId: string;
+  out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj: TJSONObject;
+  RespCode: Integer;
+  NowIso: string;
+begin
+  Result := False;
+  if (not FEhMestre) or not GarantirTokenValido(MsgErro) then Exit;
+  NowIso := AgoraUtcIso;
+
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    FieldsObj.Add('status', FsStrVal('cancelado'));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+    RootObj.Add('fields', FieldsObj);
+    Result := PatchDocumento('mesas/' + MesaId + '/solicitacoes_teste/' + SolicitacaoId,
+      RootObj.AsJSON, ['status', 'updatedAt'], RespCode, MsgErro);
+  finally
+    RootObj.Free;
+  end;
+end;
+
+function TCloudClienteOVS.AtualizarConsequenciaRolagemNuvem(const MesaId, RolagemId, SolicitacaoId,
+  Consequencia: string; Publicada: Boolean; out MsgErro: string): Boolean;
+var
+  RootObj, FieldsObj: TJSONObject;
+  RespCode: Integer;
+  NowIso, PubTxt: string;
+begin
+  Result := False;
+  if (not FEhMestre) or not GarantirTokenValido(MsgErro) then Exit;
+  NowIso := AgoraUtcIso;
+
+  RootObj := TJSONObject.Create;
+  FieldsObj := TJSONObject.Create;
+  try
+    FieldsObj.Add('consequenciaManual', FsStrVal(Copy(Trim(Consequencia), 1, 1000)));
+    FieldsObj.Add('consequenciaPublicada', FsBoolVal(Publicada));
+    FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+    RootObj.Add('fields', FieldsObj);
+    Result := PatchDocumento('mesas/' + MesaId + '/rolagens/' + RolagemId,
+      RootObj.AsJSON, ['consequenciaManual', 'consequenciaPublicada', 'updatedAt'], RespCode, MsgErro);
+  finally
+    RootObj.Free;
+  end;
+
+  if Result and (Trim(SolicitacaoId) <> '') then
+  begin
+    if Publicada then PubTxt := Copy(Trim(Consequencia), 1, 1000) else PubTxt := '';
+    RootObj := TJSONObject.Create;
+    FieldsObj := TJSONObject.Create;
+    try
+      FieldsObj.Add('consequenciaPublicada', FsStrVal(PubTxt));
+      FieldsObj.Add('updatedAt', FsTimeVal(NowIso));
+      RootObj.Add('fields', FieldsObj);
+      PatchDocumento('mesas/' + MesaId + '/solicitacoes_teste/' + SolicitacaoId,
+        RootObj.AsJSON, ['consequenciaPublicada', 'updatedAt'], RespCode, MsgErro);
+    finally
+      RootObj.Free;
+    end;
   end;
 end;
 

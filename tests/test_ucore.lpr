@@ -4,7 +4,7 @@ program test_ucore;
 
 uses
   Classes, SysUtils, Interfaces, Graphics, IntfGraphics, FPImage, GraphType, fpjson, jsonparser, jsonscanner,
-  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data, utokens_visual;
+  Ucore, upersonagens_catalogo, upersonagens_data, utemas_personagem, ucloud, ubalanceamento, uitens_data, utokens_visual, umesa_fluxo;
 
 var
   Passos, Falhas: Integer;
@@ -2109,6 +2109,113 @@ begin
   end;
 end;
 
+procedure TestParteBSolicitacaoELogMestre;
+var
+  Ger: TGerenciadorTestesMesa;
+  C: TCobaia;
+  S1, S2, S3: TSolicitacaoTesteMestre;
+  VAtivo, VRes: TSolicitacaoTesteJogadorView;
+  RegM: TRolagemRegistro;
+  Ent1, EntNpc, EntCheck: TEntradaLogMestre;
+  LogMestre, LogJogador: TEntradaLogMestreArray;
+  EhAttr: Boolean;
+begin
+  WriteLn('Running TestParteBSolicitacaoELogMestre...');
+  Ger := TGerenciadorTestesMesa.Create;
+  C := TCobaia.Create('Cobaia Teste B', 12, 12);
+  try
+    C.Jogador := 'Jogador1';
+    C.Dil.Encontrar := 60;
+    C.Bat.Esquiva := 50;
+
+    // 0. Log comeca vazio (zero entradas filler)
+    LogMestre := Ger.ObterLogMestre(True);
+    AssertEqInt(0, Length(LogMestre), 'Log do Mestre comeca vazio sem entradas filler');
+
+    // 1. Fila com dois pedidos para o mesmo jogador (um ativo por vez)
+    //    Pedido 1: contexto e modificador VISIVEIS
+    S1 := Ger.SolicitarTeste('uid-j1', 'Cobaia Teste B', 'Encontrar', False,
+      1, True, 'Vasculhar arquivo da sala 2', True, osManual);
+    //    Pedido 2: contexto e modificador OCULTOS
+    S2 := Ger.SolicitarTeste('uid-j1', 'Cobaia Teste B', 'Esquiva', False,
+      -2, False, 'Armadilha secreta no teto', False, osManual);
+
+    AssertEqInt(2, Ger.ContarPedidosPendentesJogador('uid-j1'), 'Fila do jogador tem 2 pedidos pendentes');
+    AssertTrue(Ger.ObterPedidoAtivoJogador('uid-j1', VAtivo), 'Jogador recebe pedido ativo');
+    AssertEqStr(S1.Id, VAtivo.Id, 'Primeiro pedido da fila e o ativo');
+    AssertEqInt(1, VAtivo.FilaAguardando, 'Segundo pedido aparece como +1 na fila');
+    AssertTrue(VAtivo.ContextoVisivel and (VAtivo.ContextoPublico = 'Vasculhar arquivo da sala 2'),
+      'Contexto marcado como visivel chega ao jogador');
+    AssertTrue(VAtivo.ModificadorVisivel and (VAtivo.ModificadorPublico = 1),
+      'Modificador marcado como visivel chega ao jogador');
+
+    // 2. Ciclo solicitar -> jogador rola -> log do mestre recebe
+    AssertTrue(Ger.ResolverPedidoJogador(S1.Id, 'uid-j1', C,
+      ObterValorPericiaOuAtributoCobaia(C, 'Encontrar', EhAttr), RegM, Ent1, VRes, 10),
+      'Jogador resolve pedido ativo');
+    AssertEqInt(10, Ent1.RolagemFinal, 'Rolagem final entra no log do Mestre');
+    AssertTrue(Ent1.Resultado = rtExtremo, '10 vs 60 (extremo=12) classifica como Extremo');
+    AssertEqStr('', Ent1.ConsequenciaManual, 'Consequencia nunca e gerada automaticamente');
+    AssertTrue(not Ent1.ConsequenciaPublicada, 'Consequencia nao e publicada por padrao');
+
+    LogMestre := Ger.ObterLogMestre(True);
+    AssertEqInt(1, Length(LogMestre), 'Log do Mestre recebe a rolagem resolvida');
+
+    // 3. Jogador NAO tem acesso ao log completo da mesa
+    LogJogador := Ger.ObterLogMestre(False);
+    AssertEqInt(0, Length(LogJogador), 'Jogador nao recebe o log completo da mesa');
+    AssertTrue(not Ger.ObterEntradaLogMestre(False, Ent1.Id, EntCheck),
+      'Jogador nao pode consultar entrada individual do log do Mestre');
+
+    // 4. Consequencia manual editavel e nao publicada por padrao
+    AssertTrue(Ger.DefinirConsequenciaManual(Ent1.Id, 'Encontrou a chave de cobre no fundo falso.'),
+      'Mestre edita consequencia manual');
+    AssertTrue(Ger.ObterUltimoResultadoJogador('uid-j1', VRes), 'Jogador ve o proprio resultado');
+    AssertEqStr('', VRes.ConsequenciaPublicada, 'Consequencia privada nao vaza para o jogador');
+
+    AssertTrue(Ger.DefinirPublicacaoConsequencia(Ent1.Id, True), 'Mestre revela consequencia ao jogador');
+    AssertTrue(Ger.ObterUltimoResultadoJogador('uid-j1', VRes), 'Jogador consulta resultado apos publicacao');
+    AssertEqStr('Encontrou a chave de cobre no fundo falso.', VRes.ConsequenciaPublicada,
+      'Consequencia aparece para o jogador somente apos publicacao');
+
+    AssertTrue(Ger.DefinirPublicacaoConsequencia(Ent1.Id, False), 'Mestre pode voltar a ocultar consequencia');
+    AssertTrue(Ger.ObterUltimoResultadoJogador('uid-j1', VRes), 'Jogador consulta resultado apos ocultar');
+    AssertEqStr('', VRes.ConsequenciaPublicada, 'Consequencia oculta deixa de aparecer ao jogador');
+
+    // 5. Segundo pedido agora e o ativo — contexto e modificador OCULTOS nao vazam
+    AssertTrue(Ger.ObterPedidoAtivoJogador('uid-j1', VAtivo), 'Segundo pedido assume como ativo');
+    AssertEqStr(S2.Id, VAtivo.Id, 'Fila avancou para o segundo pedido');
+    AssertEqInt(0, VAtivo.FilaAguardando, 'Resta apenas 1 pedido ativo na fila');
+    AssertTrue(not VAtivo.ContextoVisivel, 'Contexto oculto sinalizado como invisivel');
+    AssertEqStr('', VAtivo.ContextoPublico, 'Texto de contexto oculto nao vaza na visao do jogador');
+    AssertTrue(not VAtivo.ModificadorVisivel, 'Modificador oculto sinalizado como invisivel');
+    AssertEqInt(0, VAtivo.ModificadorPublico, 'Valor de modificador oculto nao vaza na visao do jogador');
+
+    // 6. Cancelar pedido pendente remove da tela do jogador sem gerar rolagem no log
+    S3 := Ger.SolicitarTeste('uid-j1', 'Cobaia Teste B', 'Escutar', False, 0, False, '', False);
+    AssertEqInt(2, Ger.ContarPedidosPendentesJogador('uid-j1'), '2 pendentes antes do cancelamento');
+    AssertTrue(Ger.CancelarPedido(S2.Id), 'Mestre cancela pedido S2');
+    AssertTrue(Ger.CancelarPedido(S3.Id), 'Mestre cancela pedido S3');
+    AssertEqInt(0, Ger.ContarPedidosPendentesJogador('uid-j1'), 'Cancelamentos zeram pedidos pendentes');
+    AssertTrue(not Ger.ObterPedidoAtivoJogador('uid-j1', VAtivo), 'Pedido cancelado some da tela do jogador');
+    LogMestre := Ger.ObterLogMestre(True);
+    AssertEqInt(1, Length(LogMestre), 'Pedidos cancelados nao geram rolagem no log do Mestre');
+
+    // 7. NPC rolado diretamente pelo Mestre (sem criar pedido de jogador)
+    EntNpc := Ger.RolarDiretoNPC('Sentinela Armado', 'Luta', 55, 0, 'Emboscada', osManual, 25);
+    AssertTrue(EntNpc.EhNPC, 'Entrada marcada como NPC');
+    AssertEqStr('Sentinela Armado', EntNpc.ParticipanteNome, 'Nome do NPC registrado');
+    AssertTrue(EntNpc.Resultado = rtBom, '25 vs 55 classifica como Bom');
+    AssertEqInt(0, Ger.ContarPedidosPendentesJogador('uid-j1'), 'Rolagem de NPC nao cria pedido para jogador');
+    LogMestre := Ger.ObterLogMestre(True);
+    AssertEqInt(2, Length(LogMestre), 'Log do Mestre agora contem a rolagem do jogador e do NPC');
+    AssertEqInt(0, Length(Ger.ObterLogMestre(False)), 'Jogador continua sem acesso ao log completo');
+  finally
+    C.Free;
+    Ger.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -2135,6 +2242,7 @@ begin
   TestRotacaoColisaoMaleta;
   TestCondicoesAtivasEValoresEfetivos;
   TestFatia8AtmosferaContidaEReducedMotion;
+  TestParteBSolicitacaoELogMestre;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then
