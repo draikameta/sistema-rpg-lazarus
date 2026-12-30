@@ -499,6 +499,10 @@ type
     FPnlFaixaCondicoes: TPanel;
     FPbFaixaCondicoes: TPaintBox;
     FLbMovEfetivo: TLabel;
+    FChkMovReduzido: TSpeedButton;
+    FMaletaPulsoNivel: Integer;
+    FDemoPulsoNivel: Integer;
+    FDocLuzPasso: Integer;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
@@ -509,6 +513,9 @@ type
     procedure SeItemDurMaxChange(Sender: TObject);
     procedure BtnDesgastarDevClick(Sender: TObject);
     procedure BtnRevelarDurDevClick(Sender: TObject);
+    procedure ChkMovReduzidoClick(Sender: TObject);
+    function AtmosferaPausadaParaEdicaoOuModal: Boolean;
+    function CorPulsoSilhuetaSelecionada(Nivel: Integer): TColor;
     procedure AlternarModoArmadura(Ativar: Boolean);
     procedure BtnAbrirArmadurasClick(Sender: TObject);
     procedure OnVoltarMaletaClick(Sender: TObject);
@@ -724,10 +731,66 @@ begin
 end;
 
 procedure TForm1.ScrollBoxPericiasPaint(Sender: TObject);
+var
+  Excl: array[0..5] of TRect;
+  Cards: array[0..5] of TPanel;
+  i: Integer;
 begin
   if ScrollBox1 = nil then Exit;
   ScrollBox1.Canvas.Brush.Color := ColDarkBg;
   ScrollBox1.Canvas.FillRect(ScrollBox1.ClientRect);
+
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    Cards[0] := gbCognicao;
+    Cards[1] := gbFisico;
+    Cards[2] := gbDiligencia;
+    Cards[3] := gbInterpessoal;
+    Cards[4] := gbBatalha;
+    Cards[5] := gbGeral;
+    for i := 0 to 5 do
+    begin
+      if (Cards[i] <> nil) and Cards[i].Visible then
+        Excl[i] := Cards[i].BoundsRect
+      else
+        Excl[i] := Classes.Rect(0, 0, 0, 0);
+    end;
+    // Poeira sutil restrita ao fundo/vaos entre cards — nunca sobre cards, textos ou inputs
+    FAtmosfera.DesenharPoeiraContida(ScrollBox1.Canvas, ScrollBox1.ClientRect,
+      ColDarkBg, ColCrimson, 0.45, 0.24, Excl);
+  end;
+end;
+
+procedure TForm1.ChkMovReduzidoClick(Sender: TObject);
+begin
+  if FChkMovReduzido = nil then Exit;
+  DefinirMovimentoReduzido(FChkMovReduzido.Down);
+  if MovimentoReduzidoAtivo then
+    FMaletaPulsoNivel := 0;
+  FChkMovReduzido.Invalidate;
+  if ScrollBox1 <> nil then ScrollBox1.Invalidate;
+  if pnlRolagem <> nil then pnlRolagem.Invalidate;
+  if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+  if pbMaleta <> nil then pbMaleta.Invalidate;
+  if pbRetratoCobaia <> nil then pbRetratoCobaia.Invalidate;
+end;
+
+function TForm1.AtmosferaPausadaParaEdicaoOuModal: Boolean;
+begin
+  Result := (Screen.ActiveForm <> Self) or
+            ((ActiveControl <> nil) and (ActiveControl is TCustomEdit));
+end;
+
+function TForm1.CorPulsoSilhuetaSelecionada(Nivel: Integer): TColor;
+begin
+  // Mantem a cor aprovada (RealceSilhuetaCor = TokSangue) no nivel 0 e modula sutilmente
+  // dentro da mesma familia Sangue Arterial nos niveis 1 e 2 (3 estados cacheados em O(1)).
+  case EnsureRange(Nivel, 0, 2) of
+    1: Result := MixColorVis(RealceSilhuetaCor, TokCrimsonBright, 0.35);
+    2: Result := MixColorVis(RealceSilhuetaCor, TokCrimsonBright, 0.72);
+  else
+    Result := RealceSilhuetaCor;
+  end;
 end;
 
 procedure TForm1.OnCloudCobaiaAtualizada(Sender: TObject);
@@ -2549,6 +2612,10 @@ begin
   FRetratoHover := False;
   FRetratoCarregadoPath := '';
   FAnimTickAtm := 0;
+  FMaletaPulsoNivel := 0;
+  FDemoPulsoNivel := -1;
+  FDocLuzPasso := 0;
+  DefinirMovimentoReduzido(DetectarFlagMovimentoReduzido);
   FModoDemoChar := '';
   FModoDemoCaminho := '';
   FModoDevAtivo := False;
@@ -2807,6 +2874,29 @@ begin
     FLbMovEfetivo.Visible := False;
   end;
 
+  // Interruptor session-only de movimento reduzido (na aba Estado & Log, sem alterar schema de save)
+  if gbCondicoes <> nil then
+  begin
+    FChkMovReduzido := TSpeedButton.Create(gbCondicoes);
+    FChkMovReduzido.Parent := gbCondicoes;
+    FChkMovReduzido.Tag := 1;
+    FChkMovReduzido.AllowAllUp := True;
+    FChkMovReduzido.GroupIndex := 111;
+    FChkMovReduzido.Left := 456;
+    FChkMovReduzido.Top := 124;
+    FChkMovReduzido.Width := 180;
+    FChkMovReduzido.Height := 28;
+    FChkMovReduzido.Caption := 'Movimento reduzido';
+    FChkMovReduzido.Cursor := crHandPoint;
+    FChkMovReduzido.Flat := True;
+    FChkMovReduzido.Transparent := False;
+    FChkMovReduzido.Down := MovimentoReduzidoAtivo;
+    FChkMovReduzido.Hint := 'Pausa partículas e pulso de seleção nesta sessão (sem alterar o save)';
+    FChkMovReduzido.ShowHint := True;
+    FChkMovReduzido.OnClick := @ChkMovReduzidoClick;
+    FChkMovReduzido.OnPaint := @TogglePillPaint;
+  end;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
@@ -2966,6 +3056,11 @@ begin
           for VagaX := 2 to 4 do
             CobaiaPlayer.DefinirSlotBloqueado(VagaX, VagaY, True);
       end;
+    end
+    else if Pos('--demo-pulso-nivel=', Arg) = 1 then
+    begin
+      FDemoPulsoNivel := EnsureRange(StrToIntDef(Copy(Arg, 20, 4), 0), 0, 2);
+      FMaletaPulsoNivel := FDemoPulsoNivel;
     end;
   end;
 
@@ -3398,7 +3493,7 @@ begin
     ImgR := Classes.Rect(3, 3, W - 3, H - 18);
 
     // Partículas desenhadas ATRÁS do retrato com recorte dentro de ImgR
-    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
+    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) and (not MovimentoReduzidoAtivo) then
     begin
       SavedDC := SaveDC(Handle);
       try
@@ -3818,9 +3913,13 @@ begin
 end;
 
 procedure TForm1.tmrPulsoTimer(Sender: TObject);
+const
+  CicloPulso: array[0..3] of Integer = (0, 1, 2, 1);
 var
   Agora: QWord;
   Dt: Double;
+  Reduzido, Pausado: Boolean;
+  AbaAtiva, NovoNivel: Integer;
 begin
   if (WindowState = wsMinimized) or (not Visible) then Exit;
 
@@ -3838,21 +3937,72 @@ begin
   DeslocamentoX := Round(FDeslocamentoXFloat);
 
   Inc(FAnimTickAtm);
-  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
-    FAtmosfera.Avancar(Dt);
-
   if tmrPulso.Interval <> 40 then
     tmrPulso.Interval := 40;
 
   if pbVital <> nil then
     pbVital.Invalidate;
 
-  if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
+  Reduzido := MovimentoReduzidoAtivo;
+  Pausado := AtmosferaPausadaParaEdicaoOuModal;
+  if PageControl1 <> nil then
+    AbaAtiva := PageControl1.ActivePageIndex
+  else
+    AbaAtiva := -1;
+
+  if Reduzido then
   begin
-    if (pbRetratoCobaia <> nil) and ((FAnimTickAtm mod 3) = 0) then
-      pbRetratoCobaia.Invalidate;
-    if (PageControl1.ActivePageIndex = 0) and (pnlRolagem <> nil) and ((FAnimTickAtm mod 2) = 0) then
-      pnlRolagem.Invalidate;
+    if (FDemoPulsoNivel < 0) and (FMaletaPulsoNivel <> 0) then
+    begin
+      FMaletaPulsoNivel := 0;
+      if (AbaAtiva = 1) and (pbMaleta <> nil) then
+        pbMaleta.Invalidate;
+    end;
+  end
+  else if not Pausado then
+  begin
+    if Assigned(FAtmosfera) then
+      FAtmosfera.Avancar(Dt);
+
+    // Retrato e barra de rolagem (efeitos existentes preservados)
+    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
+    begin
+      if (pbRetratoCobaia <> nil) and ((FAnimTickAtm mod 3) = 0) then
+        pbRetratoCobaia.Invalidate;
+      if (AbaAtiva = 0) and (pnlRolagem <> nil) and ((FAnimTickAtm mod 2) = 0) then
+        pnlRolagem.Invalidate;
+    end;
+
+    // 01 Perícias: poeira contida somente no fundo/vãos atrás dos cards (5 Hz, só na aba ativa)
+    if (AbaAtiva = 0) and (ScrollBox1 <> nil) and ((FAnimTickAtm mod 5) = 0) then
+      ScrollBox1.Invalidate;
+
+    // 03 Documentos: atmosfera contida somente na moldura externa do visor (~4 Hz, só na aba ativa)
+    if (AbaAtiva = 2) and (pnlDocViewer <> nil) and ((FAnimTickAtm mod 6) = 0) then
+    begin
+      if (FAnimTickAtm mod 12) = 0 then
+        FDocLuzPasso := (FDocLuzPasso + 1) mod 8;
+      pnlDocViewer.Invalidate;
+    end;
+
+    // 02 Maleta: pulso sutil cacheado SOMENTE no item selecionado (~2 Hz, pausa ao arrastar/girar)
+    if (AbaAtiva = 1) and (not FModoArmaduraAtivo) and (pbMaleta <> nil) and
+       (ItemSelecionado <> nil) and (ItemSegurado = nil) and (FDemoPulsoNivel < 0) then
+    begin
+      if (FAnimTickAtm mod 12) = 0 then
+      begin
+        NovoNivel := CicloPulso[(FAnimTickAtm div 12) and 3];
+        if NovoNivel <> FMaletaPulsoNivel then
+        begin
+          FMaletaPulsoNivel := NovoNivel;
+          pbMaleta.Invalidate;
+        end;
+      end;
+    end
+    else if (FDemoPulsoNivel < 0) and (FMaletaPulsoNivel <> 0) then
+    begin
+      FMaletaPulsoNivel := 0;
+    end;
   end;
 
   if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
@@ -4947,9 +5097,13 @@ begin
       Rectangle(ExtX, YRow + 5, ExtX + 32, YRow + RowH - 5);
     end;
 
-    // Outer frame
+    // Outer frame (realce sutil de borda no hover/foco do card, sem deslocar layout)
     Brush.Style := bsClear;
-    Pen.Color := ColBorder;
+    if ((FHoverSkillLbl <> nil) and (FHoverSkillLbl.Parent = P)) or
+       ((ActiveControl <> nil) and (ActiveControl.Parent = P)) then
+      Pen.Color := MixColor(ColBorderHi, ColCrimson, 0.35)
+    else
+      Pen.Color := ColBorder;
     Rectangle(0, 0, W, H);
 
     Font.Name := FonteNome(fpDisplay);
@@ -5018,7 +5172,7 @@ begin
   begin
     Brush.Color := ColSidebar;
     FillRect(0, 0, W, H);
-    if Assigned(FAtmosfera) then
+    if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
       FAtmosfera.Desenhar(pnlRolagem.Canvas, Classes.Rect(0, 0, W, H), 0.70);
 
     Pen.Color := ColBorder;
@@ -5039,27 +5193,55 @@ begin
 end;
 
 procedure TForm1.DocViewerPaint(Sender: TObject);
+const
+  LuzCiclo: array[0..7] of Double = (0.20, 0.45, 0.75, 1.00, 0.85, 0.55, 0.30, 0.15);
 var
-  W, H, Pad, MarcaSize, MarcaX, MarcaY: Integer;
+  W, H, Pad, MarcaSize, MarcaX, MarcaY, sy: Integer;
   R: TRect;
   TS: TTextStyle;
+  LuzF: Double;
+  CorRet: TColor;
 begin
   W := pnlDocViewer.ClientWidth;
   H := pnlDocViewer.ClientHeight;
   Pad := 12;
+  R := Classes.Rect(Pad, Pad, W - Pad, H - Pad);
 
   with pnlDocViewer.Canvas do
   begin
     Brush.Color := ColDarkBg;
     FillRect(0, 0, W, H);
 
-    R := Classes.Rect(Pad, Pad, W - Pad, H - Pad);
+    // Atmosfera contida SOMENTE na moldura externa ao redor do visor (nunca sobre documento ou Tarja)
+    if (W > Pad * 2 + 8) and (H > Pad * 2 + 8) then
+    begin
+      // Scanline muito sutil restrita as margens externas da moldura
+      Pen.Color := MixColor(ColDarkBg, ColBorder, 0.28);
+      sy := 2;
+      while sy < H do
+      begin
+        MoveTo(1, sy); LineTo(Pad - 2, sy);
+        MoveTo(W - Pad + 2, sy); LineTo(W - 1, sy);
+        Inc(sy, 6);
+      end;
+
+      if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+        FAtmosfera.DesenharPoeiraMoldura(pnlDocViewer.Canvas, Classes.Rect(0, 0, W, H), R,
+          ColDarkBg, ColCrimson, 0.55, 0.26);
+    end;
+
+    // Superficie interna do visor (100% limpa para leitura do documento e Tarja opaca)
     Brush.Color := RGBToColor(10, 11, 13);
     Pen.Color := ColBorder;
     Rectangle(R);
 
-    // Corner viewfinder reticles
-    Pen.Color := ColCrimson;
+    // Reticulos de canto com variacao lenta e discreta de luminosidade (fixa se movimento reduzido)
+    if MovimentoReduzidoAtivo then
+      LuzF := 0.75
+    else
+      LuzF := LuzCiclo[FDocLuzPasso and 7];
+    CorRet := MixColor(ColCrimsonDark, ColCrimson, 0.50 + 0.45 * LuzF);
+    Pen.Color := CorRet;
     MoveTo(R.Left + 8, R.Top + 24); LineTo(R.Left + 8, R.Top + 8); LineTo(R.Left + 24, R.Top + 8);
     MoveTo(R.Right - 24, R.Top + 8); LineTo(R.Right - 8, R.Top + 8); LineTo(R.Right - 8, R.Top + 24);
     MoveTo(R.Left + 8, R.Bottom - 24); LineTo(R.Left + 8, R.Bottom - 8); LineTo(R.Left + 24, R.Bottom - 8);
@@ -5504,9 +5686,9 @@ var
   Pic: TPicture;
   RealcePng: TPortableNetworkGraphic;
   ImgW, ImgH, VisW, VisH, DispW, DispH, DrawW, DrawH, Pad, EspUsada, PadRealce: Integer;
-  BoxH, AreaTop, AreaH: Integer;
+  BoxH, AreaTop, AreaH, PulsoAtivo: Integer;
   Scale: Double;
-  TileCol, BdrCol, GhostCol, GhostFill: TColor;
+  TileCol, BdrCol, GhostCol, GhostFill, CorRealceUso: TColor;
   Txt, SzTag, FundoKey: string;
   TS: TTextStyle;
   FreeOk, Rot90: Boolean;
@@ -5771,8 +5953,17 @@ begin
         if Item = ItemHover then
           TileCol := MixColor(TileCol, ColTxtPrimary, 0.07);
 
+        PulsoAtivo := 0;
+        if (Item = ItemSelecionado) and (ItemSegurado = nil) and (not MovimentoReduzidoAtivo) then
+        begin
+          if FDemoPulsoNivel >= 0 then
+            PulsoAtivo := FDemoPulsoNivel
+          else
+            PulsoAtivo := FMaletaPulsoNivel;
+        end;
+
         if Item = ItemSelecionado then
-          BdrCol := ColAmber
+          BdrCol := MixColor(ColAmber, TokOsso, PulsoAtivo * 0.14)
         else if Item.Equipado then
           BdrCol := ColCrimsonBright
         else if Item = ItemHover then
@@ -5791,7 +5982,7 @@ begin
         if Item = ItemSelecionado then
         begin
           Brush.Style := bsClear;
-          Pen.Color := ColAmber;
+          Pen.Color := BdrCol;
           Rectangle(ItemRect.Left + 1, ItemRect.Top + 1, ItemRect.Right - 1, ItemRect.Bottom - 1);
           Brush.Style := bsSolid;
         end;
@@ -5801,8 +5992,12 @@ begin
         if (Pic <> nil) and (Pic.Width > 0) and (Pic.Height > 0) then
         begin
           EspUsada := RealceSilhuetaEspessura;
+          CorRealceUso := RealceSilhuetaCor;
           if Item = ItemSelecionado then
+          begin
             EspUsada := Min(TOK_REALCE_SILHUETA_ESP_MAX, EspUsada + 1);
+            CorRealceUso := CorPulsoSilhuetaSelecionada(PulsoAtivo);
+          end;
           // Margem justa para o contorno caber dentro da caixa sem encolher itens longos
           Pad := 2 + EspUsada;
           BoxH := ItemRect.Bottom - ItemRect.Top;
@@ -5844,7 +6039,7 @@ begin
             DestRect.Right := DestRect.Left + DrawW;
             DestRect.Bottom := DestRect.Top + DrawH;
             RealcePng := ObterSpriteRealceMaleta(Item.ImagemArquivo, DrawW, DrawH,
-              RealceSilhuetaCor, EspUsada, PadRealce, Rot90);
+              CorRealceUso, EspUsada, PadRealce, Rot90);
             if RealcePng <> nil then
               Draw(DestRect.Left - PadRealce, DestRect.Top - PadRealce, RealcePng)
             else
@@ -6083,6 +6278,8 @@ begin
 
   if Button = mbLeft then
   begin
+    if FDemoPulsoNivel < 0 then
+      FMaletaPulsoNivel := 0;
     ItemSegurado := Hit;
     ItemSelecionado := Hit;
     AtualizarDetalhesItemUI;

@@ -212,14 +212,22 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 
 ---
 
-## 9. Efeitos e atmosfera
+## 9. Efeitos e atmosfera (Fatia 8)
 
-- **O que foi corrigido / contido:**
-  - **ECG / Monitor Vital:** corrigido o bug de traçado atravessado e de resíduo de cor do personagem em estado crítico; renderização limpa em buffer (`FBufVital`) com cores clínicas fixas.
-  - **Partículas removidas de superfícies de leitura:** `FAtmosfera.Desenhar` foi removido de `01 Perícias` (`ScrollBoxPericias`) e de `03 Documentos`, eliminando os pontos espalhados sobre cards e documentos bloqueados.
-  - **Onde `FAtmosfera` permanece contido hoje:** apenas no retrato da cobaia (`pbRetratoCobaiaPaint`, intensidade `0.60`) e na barra de rolagem de dados (`pnlRolagem`, intensidade `0.70`).
-  - **Performance da maleta:** camada estática da maleta cacheada em `FBufMaletaFundo`, sprites recortados + realce cacheados em `FCacheRealceItens`, dimensões alfa cacheadas em `FCacheDimAlfaItens` e invalidação somente na troca real de slot (`--bench-maleta` em `~1.4–1.6 ms/paint`, `drag100 = 2 paints / 7–9 ms`).
-- **Regra para futura atmosfera:** qualquer efeito atmosférico adicional entra **exclusivamente em fatia própria dedicada**, após o encerramento e aprovação das fatias visuais, sempre com medição antes/depois via `--bench-maleta` e validação em Windows (Win32).
+- **Princípio de contenção:** movimento entra apenas onde comunica estado ou reforça o material clínico da tela, reaproveitando o sistema existente (`TAtmosferaPersonagem` em `utemas_personagem.pas` e o timer único `tmrPulso`), sem biblioteca externa, sem asset novo e sem textura de ilustração.
+- **Onde a atmosfera está ativa e como é contida:**
+  - **Monitor Vital / ECG (`pbVital`):** renderização limpa em buffer (`FBufVital`) com cores clínicas fixas (`TokVitalNormal`, `TokVitalCritico`, `TokVitalMorto`), sem linha atravessando o traçado e sem resíduo da cor do personagem.
+  - **Retrato e Barra de Rolagem (`pbRetratoCobaia`, `pnlRolagem`):** mantêm `FAtmosfera.Desenhar` (densidade `0.60` no retrato atrás da imagem com recorte `ImgR`; `0.70` na barra de rolagem), pausados em movimento reduzido, modal ou edição.
+  - **01 Perícias (`ScrollBox1` / `ScrollBoxPericiasPaint`):** micro-poeira dessaturada (`DesenharPoeiraContida`, base `TokChumbo` com no máximo 20% de acento, 1–2 px, densidade `0.45`, intensidade `0.24`) desenhada **exclusivamente atrás/entre os 6 cards**, com exclusão explícita dos `BoundsRect` de todos os cards (nunca sobre texto, número, input, botão ou foco). Cadência contida de **5 Hz** (`mod 5` em `tmrPulso`), somente com a aba ativa. Cards ganham realce sutil de borda (`MixColor(ColBorderHi, ColCrimson, 0.35)`) no hover/foco sem deslocar layout.
+  - **03 Documentos (`pnlDocViewer` / `DocViewerPaint`):** scanline técnica muito sutil e micro-poeira contida (`DesenharPoeiraMoldura`, densidade `0.55`, intensidade `0.26`) restritas **estritamente à moldura externa de 12 px ao redor do visor `R`**, mais variação lenta de luminosidade nos 4 retículos de canto (`FDocLuzPasso`, ciclo de 8 passos). **Nunca** sobre a imagem do documento, anotações, diário ou Tarja de Censura (que permanece 100% opaca). Cadência contida de **~4 Hz** (`mod 6` em `tmrPulso`), somente com a aba ativa.
+  - **02 Maleta (`pbMaleta` / `pbMaletaPaint`):** **sem** partículas sobre a grade ou itens. O **item selecionado** recebe pulso sutil de silhueta em **3 níveis discretos cacheados** (`FMaletaPulsoNivel`: ciclo `0 → 1 → 2 → 1` a ~2 Hz / passo de 480 ms em `tmrPulso`), modulando suavemente dentro da mesma família Sangue Arterial (`CorPulsoSilhuetaSelecionada`) e na borda de seleção, **mantendo intacta a espessura aprovada** e reutilizando `FCacheRealceItens` sem recalcular alfa por frame. O pulso **pausa imediatamente** durante arrastar/girar (`ItemSegurado <> nil`), quando a aba não está ativa, em modo Armaduras ou em movimento reduzido.
+- **Timers e pausas automáticas:**
+  - Existe **apenas 1 timer visual** (`tmrPulso`, `40 ms`) em toda a interface (além de `tmrCloudSync`, de rede). Nenhum timer duplicado foi criado.
+  - Toda atmosfera (exceto o ECG clínico) pausa automaticamente quando a aba não é a ativa, quando há janela/modal aberto (`Screen.ActiveForm <> Self`), quando o foco está em campo editável (`ActiveControl is TCustomEdit`) ou quando `MovimentoReduzidoAtivo = True`.
+  - Performance da maleta preservada com `FBufMaletaFundo`, `FCacheRealceItens` e `FCacheDimAlfaItens` (`--bench-maleta` dentro de ≤ +10% em `paint_avg` e ≤ +1 ms em `drag100` frente à baseline).
+- **Movimento reduzido (`utokens_visual.pas`):**
+  - API centralizada (`MovimentoReduzidoAtivo`, `DefinirMovimentoReduzido`, flag CLI `--reduced-motion`) e interruptor **session-only** **`Movimento reduzido`** na aba `04 ESTADO & LOG` (`gbCondicoes`), sem alterar o formato de save.
+  - Quando ativo, partículas (perícias, documentos, retrato, rolagem) e pulso do item selecionado na maleta param, mantendo toda a interface legível e funcional em estado estático.
 
 ---
 
@@ -231,6 +239,7 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 - **Use nomes diretos e funcionais na interface:** títulos, abas, cards e cabeçalhos devem nomear a função real da tela (ex.: `Arquivos`, `Anotações`, `Efúgio RPG`, `Painel do Mestre`).
 - **Diferencie a visão do Mestre por sinalização clínica escura** (faixa/tag `MESTRE` e borda `TokSangue`), mantendo a "cara de sistema".
 - **Preserve o cache na maleta** (`FBufMaletaFundo`, `FCacheRealceItens`, `FCacheDimAlfaItens`) e valide sempre com `--bench-maleta` e suíte completa (`tests/test_ucore`).
+- **Respeite `MovimentoReduzidoAtivo`** e pause efeitos em abas inativas, modais e durante digitação/arrastar.
 - **Valide no Windows real (Win32)** além do Linux/GTK2 antes de dar qualquer fatia por encerrada.
 
 ### Don'ts
@@ -240,6 +249,7 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 - **Não use bege (`#D6D0C2` / `TokOsso`) ou cores claras como fundo de nada** — nem painel, card, lista, visor, campo, botão, chip/tag ou faixa, em qualquer tamanho. `TokOsso` é somente cor de fonte sobre fundo escuro.
 - **Não invente escala de tamanhos de item** nem reintroduza `P`/`G` — footprint continua dado livre `Largura × Altura`.
 - **Não vaze spoiler nem ficha completa no Catálogo:** nunca renderize conteúdo censurado por baixo da tarja (nem em tooltip/acessibilidade) e nunca gere/resuma descrição fora do texto literal do Discord.
+- **Não coloque partículas sobre cards, texto, documentos, Tarja de Censura ou grade da maleta**, nem crie timers duplicados que repintem o formulário inteiro.
 - **Não altere o layout estrutural já aprovado** (`02 Maleta`, `04 Estado & Log`, coluna lateral) nem modifique o formato de save sem fatia própria dedicada.
 
 ---
@@ -249,8 +259,6 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 Itens discutidos durante a revisão visual que **ainda não existem no código** (registrados aqui para não confundir contrato implementado com plano futuro):
 
 1. **Controle de UI no modo Dev para cor e espessura do realce de silhueta:** a configuração centralizada já existe no código (`DefinirConfigRealceSilhueta`, padrão `TokSangue` e `2px`, faixa `1..8px`), mas ainda não há controle visual dedicado na interface do modo Dev para alterá-la em runtime.
-2. **Pulso sutil animado no item selecionado da maleta:** ainda não implementado; hoje o destaque do item selecionado é estático (borda dupla `TokAmber` + espessura de silhueta `+1px`).
-3. **Suporte a `reduced-motion`:** ainda não há detecção da preferência do sistema operacional ou opção manual de movimento reduzido (as tarjas de censura são atualmente estáticas).
-4. **Painel de Criaturas / NPCs do Mestre com Potencial Existente:** `CalcularPotencialPontos`, `ClassificarPotencial` e `FPotencial` estão preservados em `ucore.pas`, aguardando a futura tela de gestão de criaturas/NPCs do Mestre.
-5. **Fatia dedicada de atmosfera:** suspensa até aprovação final do Renan sobre o contrato visual; não iniciar sem medição de performance e teste no Windows (Win32).
-6. **Validação final no Windows (Win32) das Partes 0 e 1:** os testes automatizados (`1015/0`), o benchmark da maleta e os prints de validação foram executados em Linux/GTK2; a conferência visual final no Windows real fica pendente com o Renan/Matheus.
+2. **Persistência em disco e detecção automática do SO para `Movimento reduzido`:** o modo `Movimento reduzido` já funciona na sessão (via toggle na aba `04 ESTADO & LOG` e flag `--reduced-motion`), mas ainda é session-only — falta um arquivo de preferências locais do usuário (separado do save da ficha) e leitura da preferência do SO (`SPI_GETCLIENTAREAANIMATION` no Win32 / GTK settings no Linux) para persistir entre sessões sem tocar no formato `.rpg`.
+3. **Painel de Criaturas / NPCs do Mestre com Potencial Existente:** `CalcularPotencialPontos`, `ClassificarPotencial` e `FPotencial` estão preservados em `ucore.pas`, aguardando a futura tela de gestão de criaturas/NPCs do Mestre.
+4. **Validação final no Windows (Win32) da Fatia 8:** build, suíte (`1109/0`), `--bench-maleta` e prints comparativos foram validados em Linux/GTK2; a conferência visual e de fluidez no Windows real fica pendente com o Renan.

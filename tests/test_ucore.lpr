@@ -2016,6 +2016,73 @@ begin
   end;
 end;
 
+procedure TestFatia8AtmosferaContidaEReducedMotion;
+var
+  Atm: TAtmosferaPersonagem;
+  Bmp: TBitmap;
+  ExclR: TRect;
+  x, y, AlteradosDentro, AlteradosFora: Integer;
+  Px: TColor;
+  R, G, B: Byte;
+  P: TParticulaAtmosfera;
+begin
+  // 1. Movimento reduzido liga/desliga limpo
+  DefinirMovimentoReduzido(False);
+  AssertTrue(not MovimentoReduzidoAtivo, 'Movimento reduzido comeca desativado');
+  DefinirMovimentoReduzido(True);
+  AssertTrue(MovimentoReduzidoAtivo, 'DefinirMovimentoReduzido(True) ativa modo estatico');
+  DefinirMovimentoReduzido(False);
+  AssertTrue(not MovimentoReduzidoAtivo, 'DefinirMovimentoReduzido(False) restaura atmosfera contida');
+
+  // 2. Poeira ambiente avanca suavemente mesmo no tema padrao (efNenhum) mantendo [0..1)
+  Atm := TAtmosferaPersonagem.Create;
+  Bmp := TBitmap.Create;
+  try
+    Atm.Configurar(ObterTemaPadraoEfugio);
+    Atm.Avancar(0.10);
+    P := Atm.ObterParticula(0);
+    AssertTrue((P.X >= 0) and (P.X < 1) and (P.Y >= 0) and (P.Y < 1),
+      'Particula ambiente mantem coordenadas normalizadas no tema padrao');
+
+    // 3. DesenharPoeiraMoldura NUNCA desenha dentro da area excluida (visor/Tarja/card)
+    Bmp.SetSize(120, 120);
+    Bmp.Canvas.Brush.Color := RGBToColor(14, 15, 17);
+    Bmp.Canvas.FillRect(0, 0, 120, 120);
+    ExclR := Classes.Rect(24, 24, 96, 96);
+    Bmp.Canvas.Brush.Color := clBlack;
+    Bmp.Canvas.FillRect(ExclR);
+
+    Atm.DesenharPoeiraMoldura(Bmp.Canvas, Classes.Rect(0, 0, 120, 120), ExclR,
+      RGBToColor(14, 15, 17), TokSangue, 1.0, 0.26);
+
+    AlteradosDentro := 0;
+    AlteradosFora := 0;
+    for y := 0 to 119 do
+      for x := 0 to 119 do
+      begin
+        Px := ColorToRGB(Bmp.Canvas.Pixels[x, y]);
+        if (x >= ExclR.Left) and (x < ExclR.Right) and (y >= ExclR.Top) and (y < ExclR.Bottom) then
+        begin
+          if Px <> ColorToRGB(clBlack) then
+            Inc(AlteradosDentro);
+        end
+        else if Px <> ColorToRGB(RGBToColor(14, 15, 17)) then
+        begin
+          Inc(AlteradosFora);
+          RedGreenBlue(Px, R, G, B);
+          // Garante cor contida/dessaturada (nunca ponto laranja/vermelho gritante)
+          AssertTrue(R < 110, 'Poeira contida mantem brilho baixo e dessaturado');
+        end;
+      end;
+
+    AssertEqInt(0, AlteradosDentro, 'Zero pixels desenhados dentro da area excluida (cards/documento/Tarja)');
+    AssertTrue(AlteradosFora > 0, 'Poeira contida desenha na margem/moldura externa');
+  finally
+    Bmp.Free;
+    Atm.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -2041,6 +2108,7 @@ begin
   TestParte1MaletaCropAlfa;
   TestRotacaoColisaoMaleta;
   TestCondicoesAtivasEValoresEfetivos;
+  TestFatia8AtmosferaContidaEReducedMotion;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

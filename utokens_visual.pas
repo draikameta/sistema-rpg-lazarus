@@ -93,6 +93,11 @@ function FonteEmbarcadaAtiva(Papel: TFontePapel): Boolean;
 function FontesUsandoFallback: Boolean;
 function DetectarFlagFontFallback: Boolean;
 
+// Movimento reduzido (pausa particulas e pulso sutil preservando interface estatica completa)
+function MovimentoReduzidoAtivo: Boolean; inline;
+procedure DefinirMovimentoReduzido(Ativo: Boolean);
+function DetectarFlagMovimentoReduzido: Boolean;
+
 // Estilo Poço para inputs nativos (GTK2 RC inline no Linux; helpers de moldura no Win32+GTK2)
 function InicializarTemaInputsOS: Boolean;
 function TemaInputsOSAtivo: Boolean;
@@ -204,6 +209,7 @@ var
   GFontesFallbackForcado: Boolean = False;
   GFonteCarregada: array[TFontePapel] of Boolean = (False, False, False);
   GTemaInputsOSAtivo: Boolean = False;
+  GMovimentoReduzido: Boolean = False;
   {$IFDEF WINDOWS}
   GFontesWinRegistradas: TStringList = nil;
   {$ENDIF}
@@ -539,6 +545,26 @@ begin
   Result := False;
   for i := 1 to ParamCount do
     if SameText(ParamStr(i), '--font-fallback') then
+      Exit(True);
+end;
+
+function MovimentoReduzidoAtivo: Boolean; inline;
+begin
+  Result := GMovimentoReduzido;
+end;
+
+procedure DefinirMovimentoReduzido(Ativo: Boolean);
+begin
+  GMovimentoReduzido := Ativo;
+end;
+
+function DetectarFlagMovimentoReduzido: Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 1 to ParamCount do
+    if SameText(ParamStr(i), '--reduced-motion') then
       Exit(True);
 end;
 

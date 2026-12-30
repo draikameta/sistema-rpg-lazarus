@@ -64,6 +64,11 @@ type
     procedure Configurar(const ATema: TTemaPersonagemOVS);
     procedure Avancar(DeltaSeg: Double);
     procedure Desenhar(ACanvas: TCanvas; const Area: TRect; Densidade: Double = 1.0);
+    procedure DesenharPoeiraContida(ACanvas: TCanvas; const Area: TRect;
+      CorBaseFundo, CorAcento: TColor; Densidade: Double = 0.35; Intensidade: Double = 0.22;
+      const AreasExcluidas: array of TRect);
+    procedure DesenharPoeiraMoldura(ACanvas: TCanvas; const AreaExterna, AreaInternaExcluida: TRect;
+      CorBaseFundo, CorAcento: TColor; Densidade: Double = 0.40; Intensidade: Double = 0.24);
     function ContarParticulas: Integer;
     function ObterParticula(Idx: Integer): TParticulaAtmosfera;
     property Tema: TTemaPersonagemOVS read FTema;
@@ -296,9 +301,10 @@ begin
         end;
     else
       begin
-        FParticulas[i].VX := 0;
-        FParticulas[i].VY := 0;
-        FParticulas[i].Raio := 0;
+        // Poeira ambiente lenta para atmosfera contida mesmo no tema padrao (efNenhum)
+        FParticulas[i].VX := (H3 - 0.5) * 0.008;
+        FParticulas[i].VY := -0.005 - Abs(H2) * 0.009;
+        FParticulas[i].Raio := 1.0;
       end;
     end;
   end;
@@ -315,7 +321,6 @@ var
   i: Integer;
   Dt, Osc: Double;
 begin
-  if FTema.Efeito = efNenhum then Exit;
   Dt := EnsureRange(DeltaSeg, 0.001, 0.25);
   FTempo := FTempo + Dt;
 
@@ -323,7 +328,7 @@ begin
   begin
     with FParticulas[i] do
     begin
-      Fase := Fase + Dt * (1.4 + (i mod 5) * 0.25);
+      Fase := Fase + Dt * (1.2 + (i mod 5) * 0.22);
       case FTema.Efeito of
         efNeve, efRunasGelo, efFolhasFloresta, efPetalaSangue, efPetalaSakura, efPenasCaos:
           Osc := Sin(Fase) * 0.018;
@@ -332,7 +337,7 @@ begin
         efEstaticaLab:
           Osc := Sin(Fase * 3.1) * 0.04;
       else
-        Osc := 0;
+        Osc := Sin(Fase) * 0.004;
       end;
       X := Wrap01(X + (VX + Osc) * Dt);
       Y := Wrap01(Y + VY * Dt);
@@ -483,6 +488,63 @@ begin
     Brush.Style := bsSolid;
     Pen.Width := 1;
   end;
+end;
+
+procedure TAtmosferaPersonagem.DesenharPoeiraContida(ACanvas: TCanvas; const Area: TRect;
+  CorBaseFundo, CorAcento: TColor; Densidade: Double; Intensidade: Double;
+  const AreasExcluidas: array of TRect);
+var
+  W, H, i, k, MaxPart, PX, PY, Sz: Integer;
+  CorNeutra, CorP: TColor;
+  TCor: Double;
+  Bloqueado: Boolean;
+begin
+  if ACanvas = nil then Exit;
+  W := Area.Right - Area.Left;
+  H := Area.Bottom - Area.Top;
+  if (W <= 12) or (H <= 12) then Exit;
+
+  MaxPart := EnsureRange(Round(Length(FParticulas) * EnsureRange(Densidade, 0.05, 1.0)), 4, Length(FParticulas));
+  // Cor sempre dessaturada/contida: base Chumbo (#7C8088) com no maximo 20% do acento
+  CorNeutra := MisturarCorTema(RGBToColor($7C, $80, $88), CorAcento, 0.20);
+
+  with ACanvas do
+  begin
+    Brush.Style := bsSolid;
+    for i := 0 to MaxPart - 1 do
+    begin
+      PX := Area.Left + Round(FParticulas[i].X * (W - 2));
+      PY := Area.Top + Round(FParticulas[i].Y * (H - 2));
+      if (i mod 3) = 0 then Sz := 2 else Sz := 1;
+
+      Bloqueado := False;
+      for k := Low(AreasExcluidas) to High(AreasExcluidas) do
+      begin
+        if (PX + Sz >= AreasExcluidas[k].Left - 2) and (PX <= AreasExcluidas[k].Right + 2) and
+           (PY + Sz >= AreasExcluidas[k].Top - 2) and (PY <= AreasExcluidas[k].Bottom + 2) then
+        begin
+          Bloqueado := True;
+          Break;
+        end;
+      end;
+      if Bloqueado then Continue;
+
+      TCor := EnsureRange(0.10 + Intensidade * (0.45 + 0.55 * FParticulas[i].Brilho), 0.08, 0.42);
+      CorP := MisturarCorTema(CorBaseFundo, CorNeutra, TCor);
+      Brush.Color := CorP;
+      FillRect(Classes.Rect(PX, PY, PX + Sz, PY + Sz));
+    end;
+  end;
+end;
+
+procedure TAtmosferaPersonagem.DesenharPoeiraMoldura(ACanvas: TCanvas;
+  const AreaExterna, AreaInternaExcluida: TRect;
+  CorBaseFundo, CorAcento: TColor; Densidade: Double; Intensidade: Double);
+var
+  Excl: array[0..0] of TRect;
+begin
+  Excl[0] := AreaInternaExcluida;
+  DesenharPoeiraContida(ACanvas, AreaExterna, CorBaseFundo, CorAcento, Densidade, Intensidade, Excl);
 end;
 
 function TAtmosferaPersonagem.ContarParticulas: Integer;
