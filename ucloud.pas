@@ -662,7 +662,7 @@ begin
     '<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>' +
     '<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>' +
     '</head><body><div class="box">' +
-    '<h1>EFÚGIO // INSTALAÇÃO MAR NEGRO</h1>' +
+    '<h1>EFÚGIO // LOGIN CLOUD</h1>' +
     '<p>Autentique sua conta Google para conectar ao banco da mesa e sincronizar fichas, rolagens, portraits e códigos.</p>' +
     '<button id="btn" onclick="entrar()">ENTRAR COM GOOGLE</button>' +
     '<div id="st">Pronto para autenticar.</div></div>' +

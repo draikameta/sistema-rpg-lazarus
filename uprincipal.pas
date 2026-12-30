@@ -494,6 +494,9 @@ type
     FSeItemDurMax: TSpinEdit;
     FBtnDesgastarDev: TSpeedButton;
     FBtnRevelarDurDev: TSpeedButton;
+    FPnlFaixaCondicoes: TPanel;
+    FPbFaixaCondicoes: TPaintBox;
+    FLbMovEfetivo: TLabel;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
@@ -524,6 +527,9 @@ type
     procedure AtualizarTituloJanela;
     procedure AtualizarHistoricoUI;
     procedure AtualizarCondicoesUI;
+    function CorDaCondicao(Cond: TCondicao): TColor;
+    procedure AtualizarFaixaCondicoesUI;
+    procedure PbFaixaCondicoesPaint(Sender: TObject);
     procedure AtualizarDetalhesItemUI;
     procedure ConfigurarCliquesPericias;
     procedure SincronizarUIComCobaia;
@@ -890,9 +896,9 @@ end;
 procedure TForm1.AtualizarTituloJanela;
 begin
   if CobaiaPlayer <> nil then
-    Caption := 'EFÚGIO // OVS — Instalação Mar Negro | ' + CobaiaPlayer.Nome
+    Caption := 'EFÚGIO // OVS — ' + CobaiaPlayer.Nome
   else
-    Caption := 'EFÚGIO // OVS — Instalação Mar Negro';
+    Caption := 'EFÚGIO // OVS';
 end;
 
 procedure TForm1.AtualizarHistoricoUI;
@@ -923,6 +929,7 @@ begin
   finally
     FSincronizandoUI := False;
   end;
+  AtualizarFaixaCondicoesUI;
   pbTopNav.Invalidate;
   pbVital.Invalidate;
   if pbRetratoCobaia <> nil then
@@ -1299,6 +1306,7 @@ procedure TForm1.seMovimentoChange(Sender: TObject);
 begin
   if FSincronizandoUI or (CobaiaPlayer = nil) then Exit;
   CobaiaPlayer.Movimento := seMovimento.Value;
+  AtualizarFaixaCondicoesUI;
   pbTopNav.Invalidate;
 end;
 
@@ -1393,6 +1401,7 @@ begin
   CobaiaPlayer.DefinirCondicao(condSangrando, chkSangrando.Down);
   if Sender is TSpeedButton then
     TSpeedButton(Sender).Invalidate;
+  AtualizarFaixaCondicoesUI;
   pbTopNav.Invalidate;
   pbVital.Invalidate;
 end;
@@ -2504,6 +2513,11 @@ var
   Arg, Val, MsgBal: string;
   DemoMestre: Boolean;
   DemoArmadura: Boolean;
+  CondDemo: TCondicao;
+  ListaDemo: TStringList;
+  jDemo: Integer;
+  MotivoRot: string;
+  ItPist, ItEsc: TItem;
 begin
   Randomize;
   Self.Font.Name := FonteNome(fpTexto);
@@ -2743,6 +2757,44 @@ begin
   FBtnRevelarDurDev.OnPaint := @TacticalButtonPaint;
   FBtnRevelarDurDev.OnClick := @BtnRevelarDurDevClick;
 
+  // Faixa de condicoes ativas e efeitos mecanicos (visivel somente quando houver condicao ativa)
+  if (pnlTopNav <> nil) and (pnlTopNav.Parent <> nil) then
+  begin
+    FPnlFaixaCondicoes := TPanel.Create(Self);
+    FPnlFaixaCondicoes.Parent := pnlTopNav.Parent;
+    FPnlFaixaCondicoes.Align := alTop;
+    FPnlFaixaCondicoes.Top := pnlTopNav.Top + pnlTopNav.Height;
+    FPnlFaixaCondicoes.Height := 28;
+    FPnlFaixaCondicoes.BevelOuter := bvNone;
+    FPnlFaixaCondicoes.Caption := '';
+    FPnlFaixaCondicoes.Color := ColSidebar;
+    FPnlFaixaCondicoes.ParentBackground := False;
+    FPnlFaixaCondicoes.ParentColor := False;
+    FPnlFaixaCondicoes.DoubleBuffered := True;
+    FPnlFaixaCondicoes.Visible := False;
+
+    FPbFaixaCondicoes := TPaintBox.Create(FPnlFaixaCondicoes);
+    FPbFaixaCondicoes.Parent := FPnlFaixaCondicoes;
+    FPbFaixaCondicoes.Align := alClient;
+    FPbFaixaCondicoes.OnPaint := @PbFaixaCondicoesPaint;
+  end;
+
+  // Indicador discreto de movimento efetivo no bloco COBAIA quando condicao altera MOV (sem alterar o valor base)
+  if gbIdentidade <> nil then
+  begin
+    FLbMovEfetivo := TLabel.Create(gbIdentidade);
+    FLbMovEfetivo.Parent := gbIdentidade;
+    FLbMovEfetivo.AutoSize := False;
+    FLbMovEfetivo.SetBounds(14, 122, 320, 16);
+    FLbMovEfetivo.Font.Name := FonteNome(fpDado);
+    FLbMovEfetivo.Font.Height := -9;
+    FLbMovEfetivo.Font.Style := [fsBold];
+    FLbMovEfetivo.Font.Color := ColAmber;
+    FLbMovEfetivo.Alignment := taLeftJustify;
+    FLbMovEfetivo.Caption := '';
+    FLbMovEfetivo.Visible := False;
+  end;
+
   SincronizarUIComCobaia;
 
   ItemSelecionado := CobaiaPlayer.ObterItemPorIndice(0);
@@ -2824,12 +2876,76 @@ begin
         end;
       end;
     end
+    else if Arg = '--demo-colisao-rot' then
+    begin
+      if CobaiaPlayer <> nil then
+      begin
+        // Reproduz cenario exato do Renan: Pistola 9mm de pe (1x2) em (0,0) e Escopeta deitada (4x1) em (1,0)
+        ItPist := nil;
+        ItEsc := nil;
+        for VagaX := 0 to CobaiaPlayer.QuantidadeItens - 1 do
+        begin
+          It := CobaiaPlayer.ObterItemPorIndice(VagaX);
+          if It = nil then Continue;
+          if Pos('Pistola', It.Nome) > 0 then
+            ItPist := It
+          else if Pos('Escopeta', It.Nome) > 0 then
+            ItEsc := It
+          else
+          begin
+            It.SlotX := 0;
+            It.SlotY := 4;
+          end;
+        end;
+        if ItPist <> nil then
+        begin
+          ItPist.Largura := 1;
+          ItPist.Altura := 2;
+          ItPist.SlotX := 0;
+          ItPist.SlotY := 0;
+          ItPist.Rotacionado := True;
+        end;
+        if ItEsc <> nil then
+        begin
+          ItEsc.Largura := 4;
+          ItEsc.Altura := 1;
+          ItEsc.SlotX := 1;
+          ItEsc.SlotY := 0;
+          ItEsc.Rotacionado := False;
+        end;
+        if ItPist <> nil then
+        begin
+          ItemSelecionado := ItPist;
+          if not CobaiaPlayer.TentarRotacionarItem(ItPist, MotivoRot) then
+            lbItemFeedback.Caption := Format('Rotação recusada (%s): %s', [ItPist.Nome, MotivoRot]);
+          AtualizarDetalhesItemUI;
+        end;
+      end;
+    end
+    else if Pos('--demo-cond=', Arg) = 1 then
+    begin
+      if CobaiaPlayer <> nil then
+      begin
+        ListaDemo := TStringList.Create;
+        try
+          ListaDemo.Delimiter := ',';
+          ListaDemo.StrictDelimiter := True;
+          ListaDemo.DelimitedText := Copy(Arg, 13, 255);
+          for jDemo := 0 to ListaDemo.Count - 1 do
+            if TextoParaCondicao(Trim(ListaDemo[jDemo]), CondDemo) then
+              CobaiaPlayer.DefinirCondicao(CondDemo, True);
+        finally
+          ListaDemo.Free;
+        end;
+        AtualizarCondicoesUI;
+      end;
+    end
     else if Arg = '--demo-tarja' then
     begin
       if CobaiaPlayer <> nil then
       begin
         CobaiaPlayer.LimparDocumentos;
-        CobaiaPlayer.AddDocumento('Dossiê de Campo — Protocolo Zero',
+        CobaiaPlayer.AddDocumento('Documento Bloqueado — Exemplo',
           'assets/marca/efugio_emblema.png', True);
         CobaiaPlayer.AddDocumento('Registro Público — Emblema OVS',
           'assets/marca/efugio_emblema.png', False);
@@ -3389,16 +3505,56 @@ end;
 
 procedure TForm1.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
-  Temp: Integer;
+  NovaLarg, NovaAlt, CandC, CandR: Integer;
+  Motivo: string;
 begin
   if (Key = VK_R) or (Key = VK_SPACE) then
   begin
-    if ItemSegurado <> nil then
+    if (ItemSegurado <> nil) and (CobaiaPlayer <> nil) then
     begin
-      Temp := ItemSegurado.Largura;
-      ItemSegurado.Largura := ItemSegurado.Altura;
-      ItemSegurado.Altura := Temp;
-      ItemSegurado.Rotacionado := not ItemSegurado.Rotacionado;
+      NovaLarg := ItemSegurado.Altura;
+      NovaAlt := ItemSegurado.Largura;
+
+      // Valida o footprint girado completo sem deslocar/empurrar sobre outros itens:
+      // se o ponteiro ainda esta na celula de origem (ou fora da maleta), testa exatamente (OrigemX, OrigemY).
+      if (FMaletaHoverCol < 0) or (FMaletaHoverRow < 0) or
+         ((FMaletaHoverCol - FMaletaDragOffCol = OrigemX) and (FMaletaHoverRow - FMaletaDragOffRow = OrigemY)) then
+      begin
+        CandC := OrigemX;
+        CandR := OrigemY;
+      end
+      else
+      begin
+        CandC := FMaletaHoverCol - Min(FMaletaDragOffCol, Max(0, NovaLarg - 1));
+        CandR := FMaletaHoverRow - Min(FMaletaDragOffRow, Max(0, NovaAlt - 1));
+      end;
+
+      if CobaiaPlayer.EspacoLivre(NovaLarg, NovaAlt, CandC, CandR, ItemSegurado) then
+      begin
+        ItemSegurado.Largura := NovaLarg;
+        ItemSegurado.Altura := NovaAlt;
+        ItemSegurado.Rotacionado := not ItemSegurado.Rotacionado;
+      end
+      else
+        lbItemFeedback.Caption := Format('Não há espaço livre para girar %s nesta posição.', [ItemSegurado.Nome]);
+
+      Key := 0;
+      pbMaleta.Invalidate;
+    end
+    else if (ItemSegurado = nil) and (ItemSelecionado <> nil) and (CobaiaPlayer <> nil) and
+            (PageControl1 <> nil) and (PageControl1.ActivePageIndex = 1) and
+            (not (ActiveControl is TCustomEdit)) then
+    begin
+      if CobaiaPlayer.TentarRotacionarItem(ItemSelecionado, Motivo) then
+      begin
+        lbItemFeedback.Caption := Format('%s girado (%dx%d).',
+          [ItemSelecionado.Nome, ItemSelecionado.Largura, ItemSelecionado.Altura]);
+        AtualizarDetalhesItemUI;
+      end
+      else
+        lbItemFeedback.Caption := Format('Rotação recusada (%s): %s', [ItemSelecionado.Nome, Motivo]);
+
+      Key := 0;
       pbMaleta.Invalidate;
     end;
   end
@@ -3428,6 +3584,7 @@ begin
   pnlLateral.Invalidate;
   if pbRetratoCobaia <> nil then
     pbRetratoCobaia.Invalidate;
+  AtualizarFaixaCondicoesUI;
   pbTopNav.Invalidate;
   pbMaleta.Invalidate;
 end;
@@ -4004,17 +4161,286 @@ begin
   end;
 end;
 
+const
+  ORDEM_CONDICOES_UI: array[0..20] of TCondicao = (
+    condMorto, condMorrendo, condEnlouquecido, condEnlouquecendo,
+    condSangrando, condSufocado, condEnvenenado, condAgarrado,
+    condDerrubado, condAtordoado, condAflito, condIncauto,
+    condQueimando, condImobilizado, condMedoPanico, condAlucinado,
+    condDebilitado, condEnjoado, condCego, condSurdo, condExausto
+  );
+
+procedure QuebrarTextoCondicao(Canv: TCanvas; const Texto: string; MaxW: Integer; Linhas: TStringList);
+var
+  Resto, Palavra, LinhaAtual, Cand: string;
+  Esp: Integer;
+begin
+  Linhas.Clear;
+  Resto := Trim(Texto);
+  if Resto = '' then Exit;
+  if MaxW < 40 then MaxW := 40;
+
+  LinhaAtual := '';
+  while Resto <> '' do
+  begin
+    Esp := Pos(' ', Resto);
+    if Esp > 0 then
+    begin
+      Palavra := Copy(Resto, 1, Esp - 1);
+      Resto := TrimLeft(Copy(Resto, Esp + 1, Length(Resto)));
+    end
+    else
+    begin
+      Palavra := Resto;
+      Resto := '';
+    end;
+
+    if LinhaAtual = '' then
+      Cand := Palavra
+    else
+      Cand := LinhaAtual + ' ' + Palavra;
+
+    if (LinhaAtual <> '') and (Canv.TextWidth(Cand) > MaxW) then
+    begin
+      Linhas.Add(LinhaAtual);
+      LinhaAtual := Palavra;
+    end
+    else
+      LinhaAtual := Cand;
+  end;
+  if LinhaAtual <> '' then
+    Linhas.Add(LinhaAtual);
+end;
+
+function TForm1.CorDaCondicao(Cond: TCondicao): TColor;
+begin
+  case Cond of
+    condMorto, condMorrendo:
+      Result := TokVitalCritico;
+    condEnlouquecido, condEnlouquecendo, condAflito:
+      Result := ColSanBlue;
+    condSangrando, condSufocado, condEnvenenado, condQueimando:
+      Result := ColCrimsonBright;
+  else
+    Result := ColAmber;
+  end;
+end;
+
+procedure TForm1.AtualizarFaixaCondicoesUI;
+var
+  Modif: Boolean;
+  Efet: Double;
+  W, i, TotalH, ChipW, MaxTextW, LineCount, RowH: Integer;
+  Efeito, NomeUp: string;
+  Linhas: TStringList;
+  Canv: TCanvas;
+begin
+  if CobaiaPlayer = nil then Exit;
+
+  // Atualiza indicador de movimento efetivo no bloco COBAIA sem alterar o valor base salvo
+  if FLbMovEfetivo <> nil then
+  begin
+    Efet := CobaiaPlayer.MovimentoEfetivo(Modif);
+    if Modif then
+    begin
+      FLbMovEfetivo.Caption := Format('Efet.: MOV %s (base %d)',
+        [FormatarValorMovimento(Efet), CobaiaPlayer.Movimento]);
+      FLbMovEfetivo.Visible := True;
+    end
+    else
+    begin
+      FLbMovEfetivo.Caption := '';
+      FLbMovEfetivo.Visible := False;
+    end;
+  end;
+
+  if FPnlFaixaCondicoes = nil then Exit;
+
+  if CobaiaPlayer.ContarCondicoesAtivas = 0 then
+  begin
+    if FPnlFaixaCondicoes.Visible then
+      FPnlFaixaCondicoes.Visible := False;
+    Exit;
+  end;
+
+  W := FPnlFaixaCondicoes.ClientWidth;
+  if (W < 240) and (pnlTopNav <> nil) and (pnlTopNav.Width >= 240) then
+    W := pnlTopNav.Width;
+  if W < 240 then
+    W := 700;
+
+  Canv := Self.Canvas;
+  Linhas := TStringList.Create;
+  try
+    TotalH := 6;
+    for i := Low(ORDEM_CONDICOES_UI) to High(ORDEM_CONDICOES_UI) do
+    begin
+      if not CobaiaPlayer.TemCondicao(ORDEM_CONDICOES_UI[i]) then Continue;
+
+      if ORDEM_CONDICOES_UI[i] = condMedoPanico then
+        NomeUp := 'MEDO/PÂNICO'
+      else
+        NomeUp := UTF8UpperCase(CondicaoParaTexto(ORDEM_CONDICOES_UI[i]));
+
+      Canv.Font.Name := FonteNome(fpDado);
+      Canv.Font.Height := -9;
+      Canv.Font.Style := [fsBold];
+      ChipW := Max(86, Canv.TextWidth(NomeUp) + 14);
+
+      Efeito := CondicaoEfeitoResumo(ORDEM_CONDICOES_UI[i], CobaiaPlayer.Movimento);
+      if Efeito <> '' then
+      begin
+        Canv.Font.Name := FonteNome(fpTexto);
+        Canv.Font.Height := -10;
+        Canv.Font.Style := [];
+        MaxTextW := Max(120, W - (12 + ChipW + 10) - 12);
+        QuebrarTextoCondicao(Canv, Efeito, MaxTextW, Linhas);
+        LineCount := Max(1, Linhas.Count);
+      end
+      else
+        LineCount := 1;
+
+      RowH := Max(20, LineCount * 15 + 4);
+      Inc(TotalH, RowH + 4);
+    end;
+    Inc(TotalH, 2);
+  finally
+    Linhas.Free;
+  end;
+
+  FPnlFaixaCondicoes.Color := ColSidebar;
+  if FPnlFaixaCondicoes.Height <> TotalH then
+    FPnlFaixaCondicoes.Height := TotalH;
+  if not FPnlFaixaCondicoes.Visible then
+    FPnlFaixaCondicoes.Visible := True;
+  if FPbFaixaCondicoes <> nil then
+    FPbFaixaCondicoes.Invalidate;
+end;
+
+procedure TForm1.PbFaixaCondicoesPaint(Sender: TObject);
+var
+  W, H, i, k, YPos, ChipW, MaxTextW, RowH, XText: Integer;
+  C: TCanvas;
+  Cond: TCondicao;
+  CorCond, CorAcentoBarra: TColor;
+  NomeUp, Efeito: string;
+  ChipR, TxtR: TRect;
+  TS: TTextStyle;
+  Linhas: TStringList;
+  Primeiro: Boolean;
+begin
+  if (CobaiaPlayer = nil) or (FPbFaixaCondicoes = nil) then Exit;
+  W := FPbFaixaCondicoes.Width;
+  H := FPbFaixaCondicoes.Height;
+  if (W <= 4) or (H <= 4) then Exit;
+
+  C := FPbFaixaCondicoes.Canvas;
+  CorAcentoBarra := ColAmber;
+  for i := Low(ORDEM_CONDICOES_UI) to High(ORDEM_CONDICOES_UI) do
+    if CobaiaPlayer.TemCondicao(ORDEM_CONDICOES_UI[i]) then
+    begin
+      CorAcentoBarra := CorDaCondicao(ORDEM_CONDICOES_UI[i]);
+      Break;
+    end;
+
+  C.Brush.Style := bsSolid;
+  C.Brush.Color := ColSidebar;
+  C.FillRect(0, 0, W, H);
+
+  // Filete lateral de status e divisor inferior
+  C.Brush.Color := CorAcentoBarra;
+  C.FillRect(0, 0, 3, H);
+  C.Pen.Color := ColBorder;
+  C.MoveTo(0, H - 1);
+  C.LineTo(W, H - 1);
+
+  TS := C.TextStyle;
+  TS.SingleLine := True;
+  TS.Clipping := True;
+  TS.EndEllipsis := True;
+
+  Linhas := TStringList.Create;
+  try
+    YPos := 5;
+    Primeiro := True;
+    for i := Low(ORDEM_CONDICOES_UI) to High(ORDEM_CONDICOES_UI) do
+    begin
+      Cond := ORDEM_CONDICOES_UI[i];
+      if not CobaiaPlayer.TemCondicao(Cond) then Continue;
+
+      if not Primeiro then
+      begin
+        C.Pen.Color := MixColor(ColSidebar, ColBorder, 0.55);
+        C.MoveTo(10, YPos - 2);
+        C.LineTo(W - 10, YPos - 2);
+      end;
+      Primeiro := False;
+
+      CorCond := CorDaCondicao(Cond);
+      if Cond = condMedoPanico then
+        NomeUp := 'MEDO/PÂNICO'
+      else
+        NomeUp := UTF8UpperCase(CondicaoParaTexto(Cond));
+
+      C.Font.Name := FonteNome(fpDado);
+      C.Font.Height := -9;
+      C.Font.Style := [fsBold];
+      ChipW := Max(86, C.TextWidth(NomeUp) + 14);
+      ChipR := Classes.Rect(10, YPos + 1, 10 + ChipW, YPos + 19);
+
+      C.Brush.Style := bsSolid;
+      C.Brush.Color := ColWell;
+      C.Pen.Color := CorCond;
+      C.Rectangle(ChipR);
+
+      C.Brush.Style := bsClear;
+      C.Font.Color := CorCond;
+      TS.Alignment := taCenter;
+      TS.Layout := tlCenter;
+      C.TextRect(ChipR, ChipR.Left + 2, ChipR.Top, NomeUp, TS);
+
+      Efeito := CondicaoEfeitoResumo(Cond, CobaiaPlayer.Movimento);
+      if Efeito <> '' then
+      begin
+        XText := ChipR.Right + 10;
+        MaxTextW := Max(120, W - XText - 12);
+        C.Font.Name := FonteNome(fpTexto);
+        C.Font.Height := -10;
+        C.Font.Style := [];
+        C.Font.Color := ColTxtPrimary;
+        QuebrarTextoCondicao(C, Efeito, MaxTextW, Linhas);
+
+        TS.Alignment := taLeftJustify;
+        TS.Layout := tlCenter;
+        for k := 0 to Linhas.Count - 1 do
+        begin
+          TxtR := Classes.Rect(XText, YPos + 1 + k * 15, W - 10, YPos + 16 + k * 15);
+          C.TextRect(TxtR, TxtR.Left, TxtR.Top, Linhas[k], TS);
+        end;
+        RowH := Max(20, Max(1, Linhas.Count) * 15 + 4);
+      end
+      else
+        RowH := 20;
+
+      Inc(YPos, RowH + 4);
+    end;
+  finally
+    Linhas.Free;
+  end;
+  C.Brush.Style := bsSolid;
+end;
+
 function TForm1.LarguraAbaTopNav: Integer;
 var
   W: Integer;
 begin
   W := pbTopNav.Width;
-  if W >= 980 then
-    Result := Min(138, (W - 246) div 6)
+  if W >= 960 then
+    Result := Min(120, (W - 340) div 6)
   else if W >= 800 then
-    Result := Max(102, (W - 150) div 6)
+    Result := Max(96, (W - 220) div 6)
   else
-    Result := Max(96, (W - 102) div 6);
+    Result := Max(86, (W - 140) div 6);
 end;
 
 procedure TForm1.pbTopNavPaint(Sender: TObject);
@@ -4036,11 +4462,12 @@ const
     '06 CLOUD'
   );
 var
-  W, H, i, TabW, X0, X1, ActiveIdx, FontH, RemW: Integer;
-  R: TRect;
+  W, H, i, TabW, X0, X1, ActiveIdx, FontH, RemW, AvailW, QtdCond, MidY: Integer;
+  R, InnerR, TopR, BotR: TRect;
   TS: TTextStyle;
-  StatusBadge, CondTxt, TxtAba: string;
+  StatusSingle, CondTxt, CondLine, StatsTxt, MovTxt, TxtAba, PrimCond: string;
   StatusCol: TColor;
+  MovModif: Boolean;
 begin
   W := pbTopNav.Width;
   H := pbTopNav.Height;
@@ -4115,61 +4542,33 @@ begin
       Brush.Style := bsSolid;
     end;
 
-    // Right HUD subject summary & condition pill
+    // Right HUD subject summary & condition pill (nunca invade a aba 06 CLOUD nem corta o nome)
     RemW := W - (6 * TabW);
     if (CobaiaPlayer <> nil) and (RemW >= 92) then
     begin
-      CondTxt := 'NORMAL';
+      QtdCond := CobaiaPlayer.ContarCondicoesAtivas;
+      CondTxt := CobaiaPlayer.FormatarCondicoesAtivasResumo;
       StatusCol := ColGreen;
-      if CobaiaPlayer.TemCondicao(condMorto) then
-      begin
-        CondTxt := 'MORTO';
-        StatusCol := ColCrimson;
-      end
-      else if CobaiaPlayer.TemCondicao(condMorrendo) then
-      begin
-        CondTxt := 'MORRENDO';
-        StatusCol := ColCrimson;
-      end
-      else if CobaiaPlayer.TemCondicao(condEnlouquecido) then
-      begin
-        CondTxt := 'ENLOUQUECIDO';
-        StatusCol := ColSanBlue;
-      end
-      else if CobaiaPlayer.TemCondicao(condEnlouquecendo) then
-      begin
-        CondTxt := 'ENLOUQUECENDO';
-        StatusCol := ColSanBlue;
-      end
-      else if CobaiaPlayer.TemCondicao(condSangrando) then
-      begin
-        CondTxt := 'SANGRANDO';
-        StatusCol := ColAmber;
-      end
-      else if CobaiaPlayer.TemCondicao(condAflito) then
-      begin
-        CondTxt := 'AFLITO';
-        StatusCol := ColSanBlue;
-      end
-      else if CobaiaPlayer.TemCondicao(condAgarrado) or CobaiaPlayer.TemCondicao(condSufocado) or
-              CobaiaPlayer.TemCondicao(condDerrubado) or CobaiaPlayer.TemCondicao(condIncauto) then
-      begin
-        CondTxt := 'ALTERADO';
-        StatusCol := ColAmber;
-      end;
+      PrimCond := 'NORMAL';
+      for i := Low(ORDEM_CONDICOES_UI) to High(ORDEM_CONDICOES_UI) do
+        if CobaiaPlayer.TemCondicao(ORDEM_CONDICOES_UI[i]) then
+        begin
+          StatusCol := CorDaCondicao(ORDEM_CONDICOES_UI[i]);
+          if ORDEM_CONDICOES_UI[i] = condMedoPanico then
+            PrimCond := 'MEDO/PÂNICO'
+          else
+            PrimCond := UTF8UpperCase(CondicaoParaTexto(ORDEM_CONDICOES_UI[i]));
+          Break;
+        end;
 
-      if RemW > 235 then
-      begin
-        StatusBadge := Format('%s  •  CRP %d  •  MOV %dm', [CondTxt, CobaiaPlayer.Corpo, CobaiaPlayer.Movimento]);
-        R := Classes.Rect(Max(6 * TabW + 10, W - 245), 9, W - 12, H - 9);
-        Font.Height := -11;
-      end
-      else
-      begin
-        StatusBadge := CondTxt;
-        R := Classes.Rect(6 * TabW + 8, 9, W - 8, H - 9);
-        Font.Height := -10;
-      end;
+      CobaiaPlayer.MovimentoEfetivo(MovModif);
+      MovTxt := CobaiaPlayer.FormatarMovimentoEfetivo;
+      StatsTxt := Format('CRP %d • %s', [CobaiaPlayer.Corpo, MovTxt]);
+      StatusSingle := CondTxt + ' • ' + StatsTxt;
+
+      R := Classes.Rect(6 * TabW + 8, 5, W - 8, H - 5);
+      InnerR := Classes.Rect(R.Left + 6, R.Top + 1, R.Right - 6, R.Bottom - 1);
+      AvailW := Max(20, InnerR.Right - InnerR.Left);
 
       Brush.Color := ColWell;
       Pen.Color := StatusCol;
@@ -4178,13 +4577,41 @@ begin
       Brush.Style := bsClear;
       Font.Name := FonteNome(fpDado);
       Font.Style := [fsBold];
-      Font.Color := StatusCol;
+      Font.Height := -10;
       TS.Alignment := taCenter;
       TS.Layout := tlCenter;
       TS.SingleLine := True;
       TS.Clipping := True;
       TS.EndEllipsis := True;
-      TextRect(R, R.Left + 4, R.Top, StatusBadge, TS);
+
+      if (QtdCond < 2) and (not MovModif) and (TextWidth(StatusSingle) <= AvailW) then
+      begin
+        Font.Color := StatusCol;
+        TextRect(InnerR, InnerR.Left, InnerR.Top, StatusSingle, TS);
+      end
+      else
+      begin
+        // Quebra em 2 linhas legiveis dentro da pilula (condicao em cima, CRP/MOV embaixo)
+        MidY := (InnerR.Top + InnerR.Bottom) div 2;
+        TopR := Classes.Rect(InnerR.Left, InnerR.Top, InnerR.Right, MidY);
+        BotR := Classes.Rect(InnerR.Left, MidY, InnerR.Right, InnerR.Bottom);
+
+        CondLine := CondTxt;
+        Font.Height := -10;
+        if (QtdCond > 1) and (TextWidth(CondLine) > AvailW) then
+          CondLine := Format('%s +%d', [PrimCond, QtdCond - 1]);
+        if TextWidth(CondLine) > AvailW then
+          Font.Height := -9;
+        Font.Color := StatusCol;
+        TextRect(TopR, TopR.Left, TopR.Top, CondLine, TS);
+
+        Font.Height := -9;
+        if MovModif then
+          Font.Color := ColAmber
+        else
+          Font.Color := ColTxtPrimary;
+        TextRect(BotR, BotR.Left, BotR.Top, StatsTxt, TS);
+      end;
       Brush.Style := bsSolid;
     end;
   end;
@@ -4635,7 +5062,7 @@ begin
     begin
       DesenharTarjaCensura(pnlDocViewer.Canvas,
         Classes.Rect(R.Left + 22, R.Top + 24, R.Right - 22, R.Bottom - 44),
-        '[ ARQUIVO CLASSIFICADO — CENSURADO ]', True, True);
+        '[ DOCUMENTO BLOQUEADO — CENSURADO ]', True, True);
 
       Brush.Style := bsClear;
       TS := TextStyle;
@@ -5422,7 +5849,7 @@ begin
           DesenharSilhuetaItem(Canv, ItemRect, Item.Nome, TileCol);
         end;
 
-        // Item name footer strip inside merged tile
+        // Item name footer strip inside merged tile (recorte estrito dentro do proprio item)
         ClipR := Classes.Rect(ItemRect.Left + 2, ItemRect.Bottom - 18, ItemRect.Right - 2, ItemRect.Bottom - 2);
         if (ClipR.Right - ClipR.Left > 26) and (ItemRect.Bottom - ItemRect.Top >= 32) then
         begin
@@ -5436,12 +5863,17 @@ begin
           Font.Color := ColTxtPrimary;
           TS.Alignment := taLeftJustify;
           TS.Layout := tlCenter;
+          TS.SingleLine := True;
+          TS.Clipping := True;
           TS.EndEllipsis := True;
           // Leave room for ammo/qty badge if needed
-          if (Item.MunicaoMax > 0) or (Item.Quantidade > 1) then
-            Dec(ClipR.Right, 34);
-          TextRect(Classes.Rect(ClipR.Left + 4, ClipR.Top, ClipR.Right, ClipR.Bottom),
-            ClipR.Left + 4, ClipR.Top, Item.Nome, TS);
+          if Item.MunicaoMax > 0 then
+            Dec(ClipR.Right, 38)
+          else if Item.Quantidade > 1 then
+            Dec(ClipR.Right, 28);
+          if ClipR.Right > ClipR.Left + 10 then
+            TextRect(Classes.Rect(ClipR.Left + 4, ClipR.Top, ClipR.Right, ClipR.Bottom),
+              ClipR.Left + 4, ClipR.Top, Item.Nome, TS);
           Brush.Style := bsSolid;
         end;
 
@@ -5749,6 +6181,7 @@ begin
     ItemSegurado.SlotY := OrigemY;
     ItemSegurado.Altura := OrigemAlt;
     ItemSegurado.Largura := OrigemLarg;
+    ItemSegurado.Rotacionado := OrigemRot;
     lbItemFeedback.Caption := 'Posição inválida ou ocupada — item retornou ao slot original.';
   end;
 

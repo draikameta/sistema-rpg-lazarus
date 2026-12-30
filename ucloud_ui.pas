@@ -2393,12 +2393,12 @@ begin
   C.Font.Style := [fsBold];
   C.Font.Color := TokOsso;
   C.TextRect(Classes.Rect(12, 4, Max(120, W - 208), 24), 12, 4,
-    'PROTOCOLO DO MESTRE // OVS', TS);
+    'PAINEL DO MESTRE // OVS', TS);
 
   if FModoDemoMestre and ((FCliente = nil) or (not FCliente.ConectadoNaMesa)) then
-    SubTxt := 'MAR NEGRO • PRÉVIA OFFLINE [DEV]'
+    SubTxt := 'PRÉVIA OFFLINE [DEV]'
   else
-    SubTxt := 'MAR NEGRO • TEMPO REAL';
+    SubTxt := 'TEMPO REAL';
 
   C.Font.Name := FonteNome(fpDado);
   C.Font.Height := -9;

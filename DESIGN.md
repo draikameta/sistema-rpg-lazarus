@@ -13,6 +13,7 @@ Este documento consolida o contrato visual efetivamente implementado nas **Fatia
 3. **Evolução em fatias pequenas e reversíveis:** cada fatia visual entra em commit próprio, validada com prints antes/depois (em `1366×768` e `1440×900`, incluindo teste com `--font-fallback`), suíte de testes verde, `--bench-maleta` sem regressão, save antigo intacto e aprovação do Renan na tela (incluindo conferência real em Windows/Win32).
 4. **Spoiler é sagrado:** nenhum nome, lore, descrição, perícia completa ou asset secreto de personagem/item/documento pode ser exposto antes da descoberta ou desbloqueio — nem no app, nem em prints, nem em tooltips/acessibilidade.
 5. **Performance é requisito:** nunca trocar cache pré-renderizado por `StretchDraw` ou recomputação pixel a pixel por frame.
+6. **Nomes diretos e funcionais na interface:** termos de lore (como "Mar Negro", "Instalação", "Arquivo Classificado", "Caderno de Campo" ou codinomes decorativos) **não** viram marca nem enfeite espalhado pelas telas. Títulos, abas, cards e estados usam o nome direto da função da tela.
 
 ---
 
@@ -112,7 +113,7 @@ Carregada dinamicamente em runtime a partir de `assets/fontes/` (`InicializarFon
 
 | Papel (`TFontePapel`) | Família embarcada (`assets/fontes/`) | Arquivos TTF embarcados | Fallback Win32 | Fallback Linux/GTK2 | Onde é usada |
 |---|---|---|---|---|---|
-| `fpDisplay` | **Barlow Condensed** | `BarlowCondensed-SemiBold.ttf`, `BarlowCondensed-Bold.ttf` | `Arial Narrow` | `DejaVu Sans Condensed` | Títulos de tela, cabeçalhos de seção/card, navegação superior, título do monitor do Mestre (`PROTOCOLO DO MESTRE // OVS`), título de seções anatômicas |
+| `fpDisplay` | **Barlow Condensed** | `BarlowCondensed-SemiBold.ttf`, `BarlowCondensed-Bold.ttf` | `Arial Narrow` | `DejaVu Sans Condensed` | Títulos de tela, cabeçalhos de seção/card, navegação superior, título do monitor do Mestre (`PAINEL DO MESTRE // OVS`), título de seções anatômicas |
 | `fpTexto` | **Noto Sans** | `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf` | `Segoe UI` | `DejaVu Sans` | Rótulos de ficha, descrições, botões, combos, listas, dossiê, anotações, nomes de itens e símbolo de rublos (`₽`, U+20BD — garantido em Win32 e GTK2) |
 | `fpDado` | **Courier Prime** | `CourierPrime-Regular.ttf`, `CourierPrime-Bold.ttf` | `Courier New` | `DejaVu Sans Mono` | Valores numéricos (`1/2`, `1/5`, PV/PS, munição `12/15`, stack `x2`), rótulos técnicos da Tarja de Censura, tag `MESTRE`, coordenadas e telemetria clínica |
 
@@ -215,7 +216,7 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 
 - **O que foi corrigido / contido:**
   - **ECG / Monitor Vital:** corrigido o bug de traçado atravessado e de resíduo de cor do personagem em estado crítico; renderização limpa em buffer (`FBufVital`) com cores clínicas fixas.
-  - **Partículas removidas de superfícies de leitura:** `FAtmosfera.Desenhar` foi removido de `01 Perícias` (`ScrollBoxPericias`) e de `03 Documentos`, eliminando os pontos espalhados sobre cards e documentos classificados.
+  - **Partículas removidas de superfícies de leitura:** `FAtmosfera.Desenhar` foi removido de `01 Perícias` (`ScrollBoxPericias`) e de `03 Documentos`, eliminando os pontos espalhados sobre cards e documentos bloqueados.
   - **Onde `FAtmosfera` permanece contido hoje:** apenas no retrato da cobaia (`pbRetratoCobaiaPaint`, intensidade `0.60`) e na barra de rolagem de dados (`pnlRolagem`, intensidade `0.70`).
   - **Performance da maleta:** camada estática da maleta cacheada em `FBufMaletaFundo`, sprites recortados + realce cacheados em `FCacheRealceItens`, dimensões alfa cacheadas em `FCacheDimAlfaItens` e invalidação somente na troca real de slot (`--bench-maleta` em `~1.4–1.6 ms/paint`, `drag100 = 2 paints / 7–9 ms`).
 - **Regra para futura atmosfera:** qualquer efeito atmosférico adicional entra **exclusivamente em fatia própria dedicada**, após o encerramento e aprovação das fatias visuais, sempre com medição antes/depois via `--bench-maleta` e validação em Windows (Win32).
@@ -227,11 +228,13 @@ Antes de o jogador assumir a ficha (`not PersonagemConfirmadoParaJogador` e fora
 ### Do's
 - **Use os tokens de `utokens_visual.pas`** (`TokChapa`, `TokPoco`, `TokOsso`, `TokChumbo`, `TokSangue`, `TokLatao`, `TokVital*`, `TokReadOnly*`, `TokTarja*`) em toda nova tela ou componente.
 - **Mantenha a hierarquia tipográfica real:** `Barlow Condensed` (`fpDisplay`) em títulos/cabeçalhos, `Noto Sans` (`fpTexto`) em texto geral e `₽`, `Courier Prime` (`fpDado`) em números/dados técnicos, sempre testando também com `--font-fallback`.
+- **Use nomes diretos e funcionais na interface:** títulos, abas, cards e cabeçalhos devem nomear a função real da tela (ex.: `Arquivos`, `Anotações`, `Efúgio RPG`, `Painel do Mestre`).
 - **Diferencie a visão do Mestre por sinalização clínica escura** (faixa/tag `MESTRE` e borda `TokSangue`), mantendo a "cara de sistema".
 - **Preserve o cache na maleta** (`FBufMaletaFundo`, `FCacheRealceItens`, `FCacheDimAlfaItens`) e valide sempre com `--bench-maleta` e suíte completa (`tests/test_ucore`).
 - **Valide no Windows real (Win32)** além do Linux/GTK2 antes de dar qualquer fatia por encerrada.
 
 ### Don'ts
+- **Não espalhe termos de lore como enfeite de interface:** termo de lore (ex.: "Mar Negro", "Instalação", "Arquivo Classificado", "Caderno de Campo" ou codinomes decorativos) não vira marca de janela, cabeçalho ou rótulo de painel.
 - **Não persiga mockup nem textura fotográfica** — prefira a versão plana e clínica bem feita à ilustração mal imitada.
 - **Não crie cores avulsas fora dos tokens** nem reintroduza semáforo verde/ciano/azul fora da leitura clínica do ECG.
 - **Não use bege (`#D6D0C2` / `TokOsso`) ou cores claras como fundo de nada** — nem painel, card, lista, visor, campo, botão, chip/tag ou faixa, em qualquer tamanho. `TokOsso` é somente cor de fonte sobre fundo escuro.

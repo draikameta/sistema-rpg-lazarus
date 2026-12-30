@@ -240,10 +240,16 @@ type
 
         procedure DefinirCondicao(Cond: TCondicao; Ativa: Boolean);
         function TemCondicao(Cond: TCondicao): Boolean;
+        function ContarCondicoesAtivas: Integer;
+        function MovimentoEfetivo(out Modificado: Boolean): Double;
+        function FormatarMovimentoEfetivo: string;
+        function FormatarCondicoesAtivasResumo: string;
 
         procedure AddItem(Nome: string; Larg, Alt, X, Y: Integer; CorItem: TColor; Img: string = '');
         function ObterItemNaPosicao(X, Y: Integer): TItem;
         function EspacoLivre(Larg, Alt, X, Y: INteger; ItemIgnorado: TItem): Boolean;
+        function TentarRotacionarItem(Item: TItem; out MotivoErro: string): Boolean;
+        function MaletaTemSobreposicao: Boolean;
 
         function CalcBom(ValorBase: Integer): Integer;
         function CalcExtremo(ValorBase: Integer): Integer;
@@ -314,6 +320,8 @@ type
 
   function CondicaoParaTexto(Cond: TCondicao): string;
   function TextoParaCondicao(const S: string; out Cond: TCondicao): Boolean;
+  function CondicaoEfeitoResumo(Cond: TCondicao; MovBase: Integer): string;
+  function FormatarValorMovimento(Val: Double): string;
   function TipoDanoParaTexto(Tipo: TTipoDano): string;
   function TipoTraumaParaTexto(Tipo: TTipoTrauma): string;
   function ResultadoTesteParaTexto(Res: TResultadoTeste): string;
@@ -368,6 +376,53 @@ type
         Result := True;
         Exit;
       end;
+    end;
+  end;
+
+  function FormatarValorMovimento(Val: Double): string;
+  var
+    Arred: Integer;
+    FS: TFormatSettings;
+  begin
+    Arred := Round(Val);
+    if Abs(Val - Arred) < 0.001 then
+      Result := IntToStr(Arred)
+    else
+    begin
+      FS := DefaultFormatSettings;
+      FS.DecimalSeparator := ',';
+      Result := FormatFloat('0.##', Val, FS);
+    end;
+  end;
+
+  function CondicaoEfeitoResumo(Cond: TCondicao; MovBase: Integer): string;
+  begin
+    // Textos estritamente baseados nas regras do Discord (#o-sistema, "Estados", "Morrendo" e "Sanidade").
+    // Equivalencias sem renomear save/identificador: Derrubado = Caido; Sufocado = Sufocando.
+    // Condicoes sem regra definida na tabela retornam '' (nao inventar efeito).
+    case Cond of
+      condDerrubado:
+        Result := 'vantagem em ataques corpo a corpo contra ele; desvantagem nos ataques dele; levantar usa ação de movimento.';
+      condIncauto:
+        Result := 'desvantagem em atenção/percepção; sem ações de reação.';
+      condAflito:
+        Result := 'desvantagem em manipulação; teste de sanidade -2.';
+      condAgarrado:
+        Result := Format('MOV 0 (base %d); desvantagem em força/destreza.', [MovBase]);
+      condSufocado:
+        Result := '-1 PV/turno.';
+      condSangrando:
+        Result := '-1 PV a cada 2 turnos.';
+      condEnvenenado:
+        Result := '-1 PV/turno; desvantagem em constituição.';
+      condAtordoado:
+        Result := 'perde a próxima ação; desvantagem em percepção.';
+      condMorrendo:
+        Result := 'teste de constituição no início do turno; 3 falhas = morre; 3 sucessos = estabiliza com 1 PV.';
+      condEnlouquecendo:
+        Result := 'teste de sanidade no início do turno; falha = perde o controle das ações naquele turno.';
+    else
+      Result := '';
     end;
   end;
 
@@ -2038,6 +2093,134 @@ type
     end;
 
     Result := True;
+  end;
+
+  function TCobaia.TentarRotacionarItem(Item: TItem; out MotivoErro: string): Boolean;
+  var
+    NovaLarg, NovaAlt: Integer;
+  begin
+    Result := False;
+    MotivoErro := '';
+    if (Item = nil) or (FInventario.IndexOf(Item) < 0) then
+    begin
+      MotivoErro := 'Item inválido.';
+      Exit;
+    end;
+
+    NovaLarg := Item.Altura;
+    NovaAlt := Item.Largura;
+
+    if (Item.SlotX < 0) or (Item.SlotY < 0) or
+       (Item.SlotX + NovaLarg > FMaletaColunas) or
+       (Item.SlotY + NovaAlt > FMaletaLinhas) then
+    begin
+      MotivoErro := 'O item sairia dos limites da maleta.';
+      Exit;
+    end;
+
+    if not EspacoLivre(NovaLarg, NovaAlt, Item.SlotX, Item.SlotY, Item) then
+    begin
+      MotivoErro := 'Há outro item ou slot bloqueado ocupando o espaço.';
+      Exit;
+    end;
+
+    Item.Largura := NovaLarg;
+    Item.Altura := NovaAlt;
+    Item.Rotacionado := not Item.Rotacionado;
+    Result := True;
+  end;
+
+  function TCobaia.MaletaTemSobreposicao: Boolean;
+  var
+    i, j, cx, cy: Integer;
+    A, B: TItem;
+  begin
+    Result := False;
+    for i := 0 to FInventario.Count - 1 do
+    begin
+      A := TItem(FInventario[i]);
+      if (A.SlotX < 0) or (A.SlotY < 0) or (A.Largura < 1) or (A.Altura < 1) or
+         (A.SlotX + A.Largura > FMaletaColunas) or (A.SlotY + A.Altura > FMaletaLinhas) then
+        Exit(True);
+
+      for cx := A.SlotX to A.SlotX + A.Largura - 1 do
+        for cy := A.SlotY to A.SlotY + A.Altura - 1 do
+          if SlotEstaBloqueado(cx, cy) then
+            Exit(True);
+
+      for j := i + 1 to FInventario.Count - 1 do
+      begin
+        B := TItem(FInventario[j]);
+        if (A.SlotX < B.SlotX + B.Largura) and (A.SlotX + A.Largura > B.SlotX) and
+           (A.SlotY < B.SlotY + B.Altura) and (A.SlotY + A.Altura > B.SlotY) then
+          Exit(True);
+      end;
+    end;
+  end;
+
+  function TCobaia.ContarCondicoesAtivas: Integer;
+  var
+    c: TCondicao;
+  begin
+    Result := 0;
+    for c := Low(TCondicao) to High(TCondicao) do
+      if c in FCondicoes then
+        Inc(Result);
+  end;
+
+  function TCobaia.MovimentoEfetivo(out Modificado: Boolean): Double;
+  begin
+    Result := FMovimento;
+    Modificado := False;
+    if condAgarrado in FCondicoes then
+    begin
+      Result := 0.0;
+      Modificado := True;
+    end;
+  end;
+
+  function TCobaia.FormatarMovimentoEfetivo: string;
+  var
+    Efet: Double;
+    Modif: Boolean;
+  begin
+    Efet := MovimentoEfetivo(Modif);
+    if Modif then
+      Result := Format('MOV %s (base %d)', [FormatarValorMovimento(Efet), FMovimento])
+    else
+      Result := Format('MOV %d', [FMovimento]);
+  end;
+
+  function TCobaia.FormatarCondicoesAtivasResumo: string;
+  const
+    Ordem: array[0..20] of TCondicao = (
+      condMorto, condMorrendo, condEnlouquecido, condEnlouquecendo,
+      condSangrando, condSufocado, condEnvenenado, condAgarrado,
+      condDerrubado, condAtordoado, condAflito, condIncauto,
+      condQueimando, condImobilizado, condMedoPanico, condAlucinado,
+      condDebilitado, condEnjoado, condCego, condSurdo, condExausto
+    );
+  var
+    i: Integer;
+    NomeUp: string;
+  begin
+    Result := '';
+    for i := Low(Ordem) to High(Ordem) do
+    begin
+      if Ordem[i] in FCondicoes then
+      begin
+        case Ordem[i] of
+          condMedoPanico: NomeUp := 'MEDO/PÂNICO';
+        else
+          NomeUp := UpperCase(CondicaoParaTexto(Ordem[i]));
+        end;
+        if Result <> '' then
+          Result := Result + ' + ';
+        Result := Result + NomeUp;
+      end;
+    end;
+    if Result = '' then
+      Result := 'NORMAL';
   end;
 
   end.

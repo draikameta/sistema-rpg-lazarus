@@ -93,7 +93,7 @@ function ObterTemaPadraoEfugio: TTemaPersonagemOVS;
 begin
   Result.PersonagemId := '';
   Result.NomeTema := 'Efúgio Padrão';
-  Result.SubtituloHUD := 'INSTALAÇÃO // MAR NEGRO';
+  Result.SubtituloHUD := 'EFÚGIO // OVS';
   Result.CorAcento := RGBToColor(156, 20, 26);
   Result.CorAcentoVivo := RGBToColor(186, 28, 34);
   Result.CorAcentoEscuro := RGBToColor(58, 11, 14);

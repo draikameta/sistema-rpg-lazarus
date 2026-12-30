@@ -1877,6 +1877,143 @@ begin
   end;
 end;
 
+procedure TestRotacaoColisaoMaleta;
+var
+  C, CLoad: TCobaia;
+  Pistola, Escopeta, Longo, ItLoad: TItem;
+  Motivo, ArqTmp: string;
+  RotAntes: Boolean;
+begin
+  C := TCobaia.Create('TesteRotacao', 12, 12);
+  CLoad := TCobaia.Create('Reload', 12, 12);
+  ArqTmp := GetTempDir + 'test_rot_colisao_ovs.rpg';
+  try
+    // 1. Cenario exato do Renan: Pistola 9mm de pe (1x2) em (0,0) e Escopeta Tatica deitada (4x1) em (1,0)
+    C.AddItem('Pistola 9mm', 1, 2, 0, 0, clGray, 'assets/itens/armas-de-fogo/pistola.png');
+    C.AddItem('Escopeta Tática', 4, 1, 1, 0, clGray, 'assets/itens/armas-de-fogo/espingarda.png');
+    Pistola := C.ObterItemPorIndice(0);
+    Escopeta := C.ObterItemPorIndice(1);
+    Pistola.Rotacionado := True;
+    RotAntes := Pistola.Rotacionado;
+
+    AssertTrue(not C.MaletaTemSobreposicao, 'Estado inicial pistola/escopeta sem sobreposicao');
+    AssertTrue(not C.TentarRotacionarItem(Pistola, Motivo),
+      'Girar Pistola 1x2 colidindo com Escopeta 4x1 ao lado deve ser recusado');
+    AssertEqInt(0, Pistola.SlotX, 'Pistola mantem SlotX = 0 apos recusa');
+    AssertEqInt(0, Pistola.SlotY, 'Pistola mantem SlotY = 0 apos recusa');
+    AssertEqInt(1, Pistola.Largura, 'Pistola mantem Largura = 1 apos recusa');
+    AssertEqInt(2, Pistola.Altura, 'Pistola mantem Altura = 2 apos recusa');
+    AssertTrue(Pistola.Rotacionado = RotAntes, 'Pistola mantem flag Rotacionado inalterada apos recusa');
+    AssertEqInt(1, Escopeta.SlotX, 'Escopeta vizinha nao foi empurrada (SlotX = 1)');
+    AssertEqInt(0, Escopeta.SlotY, 'Escopeta vizinha nao foi empurrada (SlotY = 0)');
+    AssertTrue(not C.MaletaTemSobreposicao, 'Maleta segue sem sobreposicao apos recusa');
+
+    // Save/load garante que nenhuma sobreposicao e gravada
+    C.SalvarEmArquivo(ArqTmp);
+    CLoad.CarregarDeArquivo(ArqTmp);
+    AssertTrue(not CLoad.MaletaTemSobreposicao, 'Estado salvo/carregado apos recusa nao tem sobreposicao');
+    ItLoad := CLoad.ObterItemPorIndice(0);
+    AssertEqInt(1, ItLoad.Largura, 'Save preservou Largura=1 da pistola');
+    AssertEqInt(2, ItLoad.Altura, 'Save preservou Altura=2 da pistola');
+
+    // 2. Limite da maleta: item 1x4 na ultima coluna (4, 2) tenta girar para 4x1 -> sai da maleta -> recusado
+    C.AddItem('Rifle', 1, 4, 4, 2, clGray, '');
+    Longo := C.ObterItemPorIndice(2);
+    AssertTrue(not C.TentarRotacionarItem(Longo, Motivo),
+      'Girar item 1x4 na borda direita (x=4) deve ser recusado por limite da maleta');
+    AssertEqInt(1, Longo.Largura, 'Item na borda mantem Largura = 1');
+    AssertEqInt(4, Longo.Altura, 'Item na borda mantem Altura = 4');
+
+    // 3. Slot bloqueado no caminho da rotacao -> recusado
+    Pistola.SlotX := 0;
+    Pistola.SlotY := 3;
+    C.DefinirSlotBloqueado(1, 3, True);
+    AssertTrue(not C.TentarRotacionarItem(Pistola, Motivo),
+      'Girar sobre slot bloqueado deve ser recusado');
+    C.DefinirSlotBloqueado(1, 3, False);
+
+    // 4. Rotacao valida quando ha espaco livre -> aceita e volta ao girar de novo
+    AssertTrue(C.TentarRotacionarItem(Pistola, Motivo),
+      'Girar Pistola 1x2 em (0,3) com (1,3) livre deve ser aceito');
+    AssertEqInt(2, Pistola.Largura, 'Pistola girada passou para Largura = 2');
+    AssertEqInt(1, Pistola.Altura, 'Pistola girada passou para Altura = 1');
+    AssertTrue(Pistola.Rotacionado = (not RotAntes), 'Flag Rotacionado alternada na rotacao valida');
+    AssertTrue(not C.MaletaTemSobreposicao, 'Maleta continua sem sobreposicao apos rotacao valida');
+
+    AssertTrue(C.TentarRotacionarItem(Pistola, Motivo), 'Girar de volta para 1x2 com espaco livre funciona');
+    AssertEqInt(1, Pistola.Largura, 'Pistola voltou para Largura = 1');
+    AssertEqInt(2, Pistola.Altura, 'Pistola voltou para Altura = 2');
+  finally
+    if FileExists(ArqTmp) then DeleteFile(ArqTmp);
+    CLoad.Free;
+    C.Free;
+  end;
+end;
+
+procedure TestCondicoesAtivasEValoresEfetivos;
+var
+  C: TCobaia;
+  Modif: Boolean;
+  Efet: Double;
+begin
+  C := TCobaia.Create('TesteCond', 12, 12);
+  try
+    C.Movimento := 9;
+    C.Corpo := 0;
+
+    // 1. Sem condicoes
+    AssertEqStr('NORMAL', C.FormatarCondicoesAtivasResumo, 'Sem condicoes exibe NORMAL');
+    AssertEqInt(0, C.ContarCondicoesAtivas, 'ContarCondicoesAtivas = 0 inicialmente');
+    Efet := C.MovimentoEfetivo(Modif);
+    AssertTrue((not Modif) and (Abs(Efet - 9.0) < 0.001), 'Sem condicoes MOV efetivo = base 9');
+    AssertEqStr('MOV 9', C.FormatarMovimentoEfetivo, 'Sem condicoes formata MOV 9');
+
+    // 2. Enlouquecendo: nao altera MOV nem CRP
+    C.DefinirCondicao(condEnlouquecendo, True);
+    AssertEqStr('ENLOUQUECENDO', C.FormatarCondicoesAtivasResumo, 'Enlouquecendo exibido por completo');
+    Efet := C.MovimentoEfetivo(Modif);
+    AssertTrue((not Modif) and (Abs(Efet - 9.0) < 0.001), 'Enlouquecendo nao modifica MOV');
+    AssertEqStr('MOV 9', C.FormatarMovimentoEfetivo, 'Enlouquecendo mantem MOV 9');
+    AssertTrue(Pos('teste de sanidade no início do turno', CondicaoEfeitoResumo(condEnlouquecendo, 9)) > 0,
+      'Resumo de Enlouquecendo segue regra literal do Discord');
+
+    // 3. Agarrado: MOV efetivo 0 preservando base 9
+    C.DefinirCondicao(condAgarrado, True);
+    AssertEqInt(9, C.Movimento, 'Agarrado NAO altera o valor base salvo de Movimento');
+    Efet := C.MovimentoEfetivo(Modif);
+    AssertTrue(Modif and (Abs(Efet) < 0.001), 'Agarrado reduz MOV efetivo para 0');
+    AssertEqStr('MOV 0 (base 9)', C.FormatarMovimentoEfetivo, 'Agarrado formata MOV 0 (base 9)');
+    AssertTrue(Pos('MOV 0 (base 9)', CondicaoEfeitoResumo(condAgarrado, 9)) > 0,
+      'Chip textual de Agarrado exibe MOV 0 (base 9)');
+    AssertEqStr('ENLOUQUECENDO + AGARRADO', C.FormatarCondicoesAtivasResumo,
+      'Multiplas condicoes listadas em ordem clinica');
+
+    // 4. Desativar Agarrado restaura exibicao para o valor base
+    C.DefinirCondicao(condAgarrado, False);
+    Efet := C.MovimentoEfetivo(Modif);
+    AssertTrue((not Modif) and (Abs(Efet - 9.0) < 0.001), 'Ao desativar Agarrado, MOV efetivo volta ao base 9');
+    AssertEqStr('MOV 9', C.FormatarMovimentoEfetivo, 'Ao desativar Agarrado, volta para MOV 9');
+
+    // 5. Equivalencias, Aflito sem reduzir PS/CRP, e condicoes sem regra no Discord
+    C.DefinirCondicao(condAflito, True);
+    AssertEqInt(12, C.SanidadeAtual, 'Aflito nao reduz PS');
+    AssertEqInt(0, C.Corpo, 'Aflito nao reduz CRP');
+    AssertTrue(Pos('teste de sanidade -2', CondicaoEfeitoResumo(condAflito, 9)) > 0, 'Aflito mostra -2 em sanidade');
+    AssertTrue(Pos('levantar usa ação de movimento', CondicaoEfeitoResumo(condDerrubado, 9)) > 0,
+      'Derrubado usa regra de Caido');
+    AssertTrue(Pos('-1 PV/turno', CondicaoEfeitoResumo(condSufocado, 9)) > 0,
+      'Sufocado usa regra de Sufocando');
+    AssertEqStr('', CondicaoEfeitoResumo(condEnlouquecido, 9), 'Enlouquecido sem regra no Discord nao inventa efeito');
+    AssertEqStr('', CondicaoEfeitoResumo(condMorto, 9), 'Morto sem regra no Discord nao inventa efeito');
+
+    // 6. Formatador de movimento com decimal exato (sem arredondar escondido)
+    AssertEqStr('9', FormatarValorMovimento(9.0), 'FormatarValorMovimento inteiro sem decimal');
+    AssertEqStr('4,5', FormatarValorMovimento(4.5), 'FormatarValorMovimento preserva metade exata 4,5');
+  finally
+    C.Free;
+  end;
+end;
+
 begin
   Passos := 0;
   Falhas := 0;
@@ -1900,6 +2037,8 @@ begin
   TestTarjaCensuraESlotsBloqueados;
   TestApresentacaoCobaiaEFatia6;
   TestParte1MaletaCropAlfa;
+  TestRotacaoColisaoMaleta;
+  TestCondicoesAtivasEValoresEfetivos;
 
   WriteLn('Total assertions: ', Passos, ' | Failures: ', Falhas);
   if Falhas > 0 then

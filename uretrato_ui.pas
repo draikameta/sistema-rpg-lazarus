@@ -183,7 +183,7 @@ begin
   FLbMeta.Font.Height := -10;
   FLbMeta.Font.Color := ColCrimsonText;
   if FCobaia <> nil then
-    FLbMeta.Caption := Format('Revisão #%d  •  Instalação Mar Negro', [FCobaia.RetratoRevisao])
+    FLbMeta.Caption := Format('Revisão #%d', [FCobaia.RetratoRevisao])
   else
     FLbMeta.Caption := 'Revisão #0';
 
