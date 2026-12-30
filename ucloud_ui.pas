@@ -43,6 +43,7 @@ type
     FCaminhoImportadoMestre: string;
     FModoDev: Boolean;
     FModoDemoMestre: Boolean;
+    FAtmosfera: TAtmosferaPersonagem;
     FBufMonitor: TBitmap;
     FBufFeed: TBitmap;
 
@@ -182,6 +183,8 @@ type
     function HitTestMonitor(X, Y: Integer): Integer;
 
     procedure PnlTopoPaint(Sender: TObject);
+    procedure PnlBodyPaint(Sender: TObject);
+    procedure PnlColAtmPaint(Sender: TObject);
     procedure PbStatusPaint(Sender: TObject);
     procedure CardPaint(Sender: TObject);
     procedure WrapperPaint(Sender: TObject);
@@ -233,6 +236,8 @@ type
     destructor Destroy; override;
     procedure Configurar(ACliente: TCloudClienteOVS; ACobaia: TCobaia;
       ACatalogo: TGerenciadorCatalogoMesa);
+    procedure DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
+    procedure TickAtmosfera;
     procedure AtualizarReferenciaCobaia(ACobaia: TCobaia);
     procedure AplicarTema(const ATema: TTemaPersonagemOVS);
     procedure DefinirModoDev(Ativo: Boolean);
@@ -576,18 +581,23 @@ begin
   FPnlBody.Color := ColDarkBgC;
   FPnlBody.Caption := '';
   FPnlBody.DoubleBuffered := True;
+  FPnlBody.OnPaint := @PnlBodyPaint;
 
   FPnlColEsq := TPanel.Create(Self);
   FPnlColEsq.Parent := FPnlBody;
   FPnlColEsq.BevelOuter := bvNone;
   FPnlColEsq.Color := ColDarkBgC;
   FPnlColEsq.Caption := '';
+  FPnlColEsq.DoubleBuffered := True;
+  FPnlColEsq.OnPaint := @PnlColAtmPaint;
 
   FPnlColDir := TPanel.Create(Self);
   FPnlColDir.Parent := FPnlBody;
   FPnlColDir.BevelOuter := bvNone;
   FPnlColDir.Color := ColDarkBgC;
   FPnlColDir.Caption := '';
+  FPnlColDir.DoubleBuffered := True;
+  FPnlColDir.OnPaint := @PnlColAtmPaint;
 
   // --- Coluna Esquerda ---
   FPnlCardResgate := CriarCard(FPnlColEsq, 'RESGATAR CÓDIGO ÚNICO DO MESTRE', 1);
@@ -1244,6 +1254,20 @@ begin
   if FCliente <> nil then
     FCliente.OnAbrirNavegador := @AbrirNavegadorProc;
   AtualizarEstadosBotoes;
+end;
+
+procedure TPanelCloudOVS.DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
+begin
+  FAtmosfera := AAtmosfera;
+end;
+
+procedure TPanelCloudOVS.TickAtmosfera;
+begin
+  if not Visible then Exit;
+  if FPnlBody <> nil then FPnlBody.Invalidate;
+  if FPnlColEsq <> nil then FPnlColEsq.Invalidate;
+  if FPnlColDir <> nil then FPnlColDir.Invalidate;
+  if FPnlTopo <> nil then FPnlTopo.Invalidate;
 end;
 
 procedure TPanelCloudOVS.AtualizarReferenciaCobaia(ACobaia: TCobaia);
@@ -2248,13 +2272,91 @@ end;
 procedure TPanelCloudOVS.PnlTopoPaint(Sender: TObject);
 var
   C: TCanvas;
+  Excl: array of TRect;
+  i, Count: Integer;
+  Ctrl: TControl;
 begin
   C := FPnlTopo.Canvas;
   C.Brush.Color := ColSidebarC;
   C.FillRect(0, 0, FPnlTopo.Width, FPnlTopo.Height);
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    SetLength(Excl, FPnlTopo.ControlCount);
+    Count := 0;
+    for i := 0 to FPnlTopo.ControlCount - 1 do
+    begin
+      Ctrl := FPnlTopo.Controls[i];
+      if (Ctrl <> nil) and Ctrl.Visible then
+      begin
+        Excl[Count] := Ctrl.BoundsRect;
+        Inc(Count);
+      end;
+    end;
+    SetLength(Excl, Count);
+    FAtmosfera.DesenharPoeiraContida(C, FPnlTopo.ClientRect,
+      ColSidebarC, FTema.CorAcento, 0.50, 0.30, Excl);
+  end;
   C.Pen.Color := ColBorderC;
   C.MoveTo(0, FPnlTopo.Height - 1);
   C.LineTo(FPnlTopo.Width, FPnlTopo.Height - 1);
+end;
+
+procedure TPanelCloudOVS.PnlBodyPaint(Sender: TObject);
+var
+  Excl: array[0..1] of TRect;
+  BgCol: TColor;
+begin
+  if FPnlBody = nil then Exit;
+  BgCol := FPnlBody.Color;
+  FPnlBody.Canvas.Brush.Color := BgCol;
+  FPnlBody.Canvas.FillRect(FPnlBody.ClientRect);
+
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    if (FPnlColEsq <> nil) and FPnlColEsq.Visible then
+      Excl[0] := FPnlColEsq.BoundsRect
+    else
+      Excl[0] := Classes.Rect(0, 0, 0, 0);
+    if (FPnlColDir <> nil) and FPnlColDir.Visible then
+      Excl[1] := FPnlColDir.BoundsRect
+    else
+      Excl[1] := Classes.Rect(0, 0, 0, 0);
+    FAtmosfera.DesenharPoeiraContida(FPnlBody.Canvas, FPnlBody.ClientRect,
+      BgCol, FTema.CorAcento, 0.65, 0.36, Excl);
+  end;
+end;
+
+procedure TPanelCloudOVS.PnlColAtmPaint(Sender: TObject);
+var
+  P: TPanel;
+  Excl: array of TRect;
+  i, Count: Integer;
+  Ctrl: TControl;
+  BgCol: TColor;
+begin
+  if not (Sender is TPanel) then Exit;
+  P := TPanel(Sender);
+  BgCol := P.Color;
+  P.Canvas.Brush.Color := BgCol;
+  P.Canvas.FillRect(P.ClientRect);
+
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    SetLength(Excl, P.ControlCount);
+    Count := 0;
+    for i := 0 to P.ControlCount - 1 do
+    begin
+      Ctrl := P.Controls[i];
+      if (Ctrl <> nil) and Ctrl.Visible then
+      begin
+        Excl[Count] := Ctrl.BoundsRect;
+        Inc(Count);
+      end;
+    end;
+    SetLength(Excl, Count);
+    FAtmosfera.DesenharPoeiraContida(P.Canvas, P.ClientRect,
+      BgCol, FTema.CorAcento, 0.55, 0.34, Excl);
+  end;
 end;
 
 procedure TPanelCloudOVS.PbStatusPaint(Sender: TObject);

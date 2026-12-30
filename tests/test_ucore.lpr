@@ -2021,10 +2021,11 @@ var
   Atm: TAtmosferaPersonagem;
   Bmp: TBitmap;
   ExclR: TRect;
-  x, y, AlteradosDentro, AlteradosFora: Integer;
+  x, y, AlteradosDentro, AlteradosFora, DiffFrames: Integer;
   Px: TColor;
+  Frame1: array[0..119, 0..119] of TColor;
   R, G, B: Byte;
-  P: TParticulaAtmosfera;
+  P, P0: TParticulaAtmosfera;
 begin
   // 1. Movimento reduzido liga/desliga limpo
   DefinirMovimentoReduzido(False);
@@ -2034,17 +2035,24 @@ begin
   DefinirMovimentoReduzido(False);
   AssertTrue(not MovimentoReduzidoAtivo, 'DefinirMovimentoReduzido(False) restaura atmosfera contida');
 
-  // 2. Poeira ambiente avanca suavemente mesmo no tema padrao (efNenhum) mantendo [0..1)
+  // 2. Poeira ambiente avanca de forma perceptivel mesmo no tema padrao (efNenhum) mantendo [0..1)
   Atm := TAtmosferaPersonagem.Create;
   Bmp := TBitmap.Create;
   try
     Atm.Configurar(ObterTemaPadraoEfugio);
-    Atm.Avancar(0.10);
+    P0 := Atm.ObterParticula(0);
+    // Simula 1.2s (30 ticks de 40ms)
+    for x := 1 to 30 do
+      Atm.Avancar(0.04);
     P := Atm.ObterParticula(0);
     AssertTrue((P.X >= 0) and (P.X < 1) and (P.Y >= 0) and (P.Y < 1),
       'Particula ambiente mantem coordenadas normalizadas no tema padrao');
+    AssertTrue((Abs(P.Y - P0.Y) > 0.015) or (Abs(P.X - P0.X) > 0.005),
+      'Particula ambiente se desloca perceptivelmente no tema padrao apos 1.2s');
+    AssertTrue(Atm.Tempo >= 1.19, 'Relogio interno da atmosfera avanca continuamente');
 
     // 3. DesenharPoeiraMoldura NUNCA desenha dentro da area excluida (visor/Tarja/card)
+    //    e muda pixels na margem externa entre dois instantes distintos (prova temporal)
     Bmp.SetSize(120, 120);
     Bmp.Canvas.Brush.Color := RGBToColor(14, 15, 17);
     Bmp.Canvas.FillRect(0, 0, 120, 120);
@@ -2053,7 +2061,7 @@ begin
     Bmp.Canvas.FillRect(ExclR);
 
     Atm.DesenharPoeiraMoldura(Bmp.Canvas, Classes.Rect(0, 0, 120, 120), ExclR,
-      RGBToColor(14, 15, 17), TokSangue, 1.0, 0.26);
+      RGBToColor(14, 15, 17), TokSangue, 0.85, 0.36);
 
     AlteradosDentro := 0;
     AlteradosFora := 0;
@@ -2061,6 +2069,7 @@ begin
       for x := 0 to 119 do
       begin
         Px := ColorToRGB(Bmp.Canvas.Pixels[x, y]);
+        Frame1[y, x] := Px;
         if (x >= ExclR.Left) and (x < ExclR.Right) and (y >= ExclR.Top) and (y < ExclR.Bottom) then
         begin
           if Px <> ColorToRGB(clBlack) then
@@ -2071,12 +2080,29 @@ begin
           Inc(AlteradosFora);
           RedGreenBlue(Px, R, G, B);
           // Garante cor contida/dessaturada (nunca ponto laranja/vermelho gritante)
-          AssertTrue(R < 110, 'Poeira contida mantem brilho baixo e dessaturado');
+          AssertTrue(R < 135, 'Poeira contida mantem brilho contido e dessaturado');
         end;
       end;
 
     AssertEqInt(0, AlteradosDentro, 'Zero pixels desenhados dentro da area excluida (cards/documento/Tarja)');
     AssertTrue(AlteradosFora > 0, 'Poeira contida desenha na margem/moldura externa');
+
+    // Avanca mais 1.2s e compara com o frame anterior
+    for x := 1 to 30 do
+      Atm.Avancar(0.04);
+    Bmp.Canvas.Brush.Color := RGBToColor(14, 15, 17);
+    Bmp.Canvas.FillRect(0, 0, 120, 120);
+    Bmp.Canvas.Brush.Color := clBlack;
+    Bmp.Canvas.FillRect(ExclR);
+    Atm.DesenharPoeiraMoldura(Bmp.Canvas, Classes.Rect(0, 0, 120, 120), ExclR,
+      RGBToColor(14, 15, 17), TokSangue, 0.85, 0.36);
+
+    DiffFrames := 0;
+    for y := 0 to 119 do
+      for x := 0 to 119 do
+        if ColorToRGB(Bmp.Canvas.Pixels[x, y]) <> Frame1[y, x] then
+          Inc(DiffFrames);
+    AssertTrue(DiffFrames > 0, 'Dois frames separados no tempo apresentam pixels diferentes na moldura externa');
   finally
     Bmp.Free;
     Atm.Free;

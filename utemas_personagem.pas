@@ -71,6 +71,7 @@ type
       CorBaseFundo, CorAcento: TColor; Densidade: Double = 0.40; Intensidade: Double = 0.24);
     function ContarParticulas: Integer;
     function ObterParticula(Idx: Integer): TParticulaAtmosfera;
+    property Tempo: Double read FTempo;
     property Tema: TTemaPersonagemOVS read FTema;
   end;
 
@@ -299,12 +300,12 @@ begin
           FParticulas[i].VY := (H2 - 0.5) * 0.022;
           FParticulas[i].Raio := 1.5 + Abs(H1) * 2.6;
         end;
-    else
+      else
       begin
-        // Poeira ambiente lenta para atmosfera contida mesmo no tema padrao (efNenhum)
-        FParticulas[i].VX := (H3 - 0.5) * 0.008;
-        FParticulas[i].VY := -0.005 - Abs(H2) * 0.009;
-        FParticulas[i].Raio := 1.0;
+        // Poeira ambiente visivel e calma para atmosfera contida tambem no tema padrao (efNenhum)
+        FParticulas[i].VX := (H3 - 0.5) * 0.022;
+        FParticulas[i].VY := -0.022 - Abs(H2) * 0.028;
+        FParticulas[i].Raio := 1.4 + Abs(H1) * 1.4;
       end;
     end;
   end;
@@ -328,7 +329,7 @@ begin
   begin
     with FParticulas[i] do
     begin
-      Fase := Fase + Dt * (1.2 + (i mod 5) * 0.22);
+      Fase := Fase + Dt * (1.5 + (i mod 5) * 0.28);
       case FTema.Efeito of
         efNeve, efRunasGelo, efFolhasFloresta, efPetalaSangue, efPetalaSakura, efPenasCaos:
           Osc := Sin(Fase) * 0.018;
@@ -337,7 +338,7 @@ begin
         efEstaticaLab:
           Osc := Sin(Fase * 3.1) * 0.04;
       else
-        Osc := Sin(Fase) * 0.004;
+        Osc := Sin(Fase) * 0.011;
       end;
       X := Wrap01(X + (VX + Osc) * Dt);
       Y := Wrap01(Y + VY * Dt);
@@ -350,10 +351,17 @@ var
   W, H, i, MaxPart, PX, PY, RInt, BarW: Integer;
   CorP, CorP2: TColor;
 begin
-  if (ACanvas = nil) or (FTema.Efeito = efNenhum) then Exit;
+  if ACanvas = nil then Exit;
   W := Area.Right - Area.Left;
   H := Area.Bottom - Area.Top;
   if (W <= 12) or (H <= 12) then Exit;
+
+  if FTema.Efeito = efNenhum then
+  begin
+    DesenharPoeiraContida(ACanvas, Area, RGBToColor(14, 15, 17), FTema.CorAcento,
+      EnsureRange(Densidade * 0.75, 0.25, 0.85), 0.36, []);
+    Exit;
+  end;
 
   MaxPart := EnsureRange(Round(Length(FParticulas) * Densidade), 4, Length(FParticulas));
 
@@ -494,9 +502,10 @@ procedure TAtmosferaPersonagem.DesenharPoeiraContida(ACanvas: TCanvas; const Are
   CorBaseFundo, CorAcento: TColor; Densidade: Double; Intensidade: Double;
   const AreasExcluidas: array of TRect);
 var
-  W, H, i, k, MaxPart, PX, PY, Sz: Integer;
-  CorNeutra, CorP: TColor;
-  TCor: Double;
+  W, H, i, k, MaxPart, PX, PY, Sz, NivIdx: Integer;
+  CorNeutra: TColor;
+  Pal: array[0..2] of TColor;
+  TBase: Double;
   Bloqueado: Boolean;
 begin
   if ACanvas = nil then Exit;
@@ -505,22 +514,28 @@ begin
   if (W <= 12) or (H <= 12) then Exit;
 
   MaxPart := EnsureRange(Round(Length(FParticulas) * EnsureRange(Densidade, 0.05, 1.0)), 4, Length(FParticulas));
-  // Cor sempre dessaturada/contida: base Chumbo (#7C8088) com no maximo 20% do acento
-  CorNeutra := MisturarCorTema(RGBToColor($7C, $80, $88), CorAcento, 0.20);
+  // Pre-calcula 3 niveis dessaturados fora do loop (elimina MisturarCorTema/Sin por particula)
+  CorNeutra := MisturarCorTema(RGBToColor($9A, $9E, $A8), CorAcento, 0.22);
+  TBase := EnsureRange(Intensidade, 0.10, 0.50);
+  Pal[0] := MisturarCorTema(CorBaseFundo, CorNeutra, EnsureRange(0.16 + TBase * 0.45, 0.14, 0.40));
+  Pal[1] := MisturarCorTema(CorBaseFundo, CorNeutra, EnsureRange(0.18 + TBase * 0.72, 0.16, 0.48));
+  Pal[2] := MisturarCorTema(CorBaseFundo, CorNeutra, EnsureRange(0.20 + TBase * 0.96, 0.18, 0.56));
 
   with ACanvas do
   begin
     Brush.Style := bsSolid;
     for i := 0 to MaxPart - 1 do
     begin
-      PX := Area.Left + Round(FParticulas[i].X * (W - 2));
-      PY := Area.Top + Round(FParticulas[i].Y * (H - 2));
-      if (i mod 3) = 0 then Sz := 2 else Sz := 1;
+      PX := Area.Left + Round(FParticulas[i].X * (W - 3));
+      PY := Area.Top + Round(FParticulas[i].Y * (H - 3));
+      if (i and 1) = 0 then Sz := 2 else Sz := 1;
 
       Bloqueado := False;
       for k := Low(AreasExcluidas) to High(AreasExcluidas) do
       begin
-        if (PX + Sz >= AreasExcluidas[k].Left - 2) and (PX <= AreasExcluidas[k].Right + 2) and
+        if (AreasExcluidas[k].Right > AreasExcluidas[k].Left) and
+           (AreasExcluidas[k].Bottom > AreasExcluidas[k].Top) and
+           (PX + Sz >= AreasExcluidas[k].Left - 2) and (PX <= AreasExcluidas[k].Right + 2) and
            (PY + Sz >= AreasExcluidas[k].Top - 2) and (PY <= AreasExcluidas[k].Bottom + 2) then
         begin
           Bloqueado := True;
@@ -529,9 +544,9 @@ begin
       end;
       if Bloqueado then Continue;
 
-      TCor := EnsureRange(0.10 + Intensidade * (0.45 + 0.55 * FParticulas[i].Brilho), 0.08, 0.42);
-      CorP := MisturarCorTema(CorBaseFundo, CorNeutra, TCor);
-      Brush.Color := CorP;
+      NivIdx := (i + Trunc(FParticulas[i].Fase)) mod 3;
+      if NivIdx < 0 then NivIdx := 0;
+      Brush.Color := Pal[NivIdx];
       FillRect(Classes.Rect(PX, PY, PX + Sz, PY + Sz));
     end;
   end;

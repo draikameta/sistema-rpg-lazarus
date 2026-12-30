@@ -499,10 +499,13 @@ type
     FPnlFaixaCondicoes: TPanel;
     FPbFaixaCondicoes: TPaintBox;
     FLbMovEfetivo: TLabel;
+    FPnlPreferenciasUI: TPanel;
+    FLbPrefDesc: TLabel;
     FChkMovReduzido: TSpeedButton;
     FMaletaPulsoNivel: Integer;
     FDemoPulsoNivel: Integer;
     FDocLuzPasso: Integer;
+    FUltimaDigitacaoTick: QWord;
     procedure OnCatalogoFichaInstanciada(NovaCobaia: TCobaia);
     procedure OnCloudCobaiaAtualizada(Sender: TObject);
     procedure OnCloudConexaoMudou(Sender: TObject);
@@ -514,6 +517,7 @@ type
     procedure BtnDesgastarDevClick(Sender: TObject);
     procedure BtnRevelarDurDevClick(Sender: TObject);
     procedure ChkMovReduzidoClick(Sender: TObject);
+    procedure FormShowAtm(Sender: TObject);
     function AtmosferaPausadaParaEdicaoOuModal: Boolean;
     function CorPulsoSilhuetaSelecionada(Nivel: Integer): TColor;
     procedure AlternarModoArmadura(Ativar: Boolean);
@@ -524,6 +528,8 @@ type
     procedure AplicarTemaPersonagemAtual;
     procedure InicializarCloudOVS;
     procedure ScrollBoxPericiasPaint(Sender: TObject);
+    procedure PnlEstadoRootPaint(Sender: TObject);
+    procedure PnlDocsRootPaint(Sender: TObject);
     procedure PnlLateralPaint(Sender: TObject);
     procedure pbRetratoCobaiaPaint(Sender: TObject);
     procedure pbRetratoCobaiaClick(Sender: TObject);
@@ -757,8 +763,93 @@ begin
     end;
     // Poeira sutil restrita ao fundo/vaos entre cards — nunca sobre cards, textos ou inputs
     FAtmosfera.DesenharPoeiraContida(ScrollBox1.Canvas, ScrollBox1.ClientRect,
-      ColDarkBg, ColCrimson, 0.45, 0.24, Excl);
+      ColDarkBg, ColCrimson, 0.70, 0.38, Excl);
   end;
+end;
+
+procedure TForm1.PnlEstadoRootPaint(Sender: TObject);
+var
+  Excl: array of TRect;
+  i, Count, sy, W, H: Integer;
+  Ctrl: TControl;
+begin
+  if pnlEstadoRoot = nil then Exit;
+  W := pnlEstadoRoot.ClientWidth;
+  H := pnlEstadoRoot.ClientHeight;
+  pnlEstadoRoot.Canvas.Brush.Color := ColDarkBg;
+  pnlEstadoRoot.Canvas.FillRect(pnlEstadoRoot.ClientRect);
+
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    // Scanline muito sutil restrita as margens laterais de 11px (fora dos cards)
+    pnlEstadoRoot.Canvas.Pen.Color := MixColor(ColDarkBg, ColBorder, 0.34);
+    sy := 2 + (FDocLuzPasso mod 3) * 2;
+    while sy < H do
+    begin
+      pnlEstadoRoot.Canvas.MoveTo(1, sy);
+      pnlEstadoRoot.Canvas.LineTo(10, sy);
+      if W > 12 then
+      begin
+        pnlEstadoRoot.Canvas.MoveTo(W - 10, sy);
+        pnlEstadoRoot.Canvas.LineTo(W - 1, sy);
+      end;
+      Inc(sy, 6);
+    end;
+
+    SetLength(Excl, pnlEstadoRoot.ControlCount);
+    Count := 0;
+    for i := 0 to pnlEstadoRoot.ControlCount - 1 do
+    begin
+      Ctrl := pnlEstadoRoot.Controls[i];
+      if (Ctrl <> nil) and Ctrl.Visible then
+      begin
+        Excl[Count] := Ctrl.BoundsRect;
+        Inc(Count);
+      end;
+    end;
+    SetLength(Excl, Count);
+    // Poeira contida somente nas margens e vaos ao redor dos cards da aba 04 Estado
+    FAtmosfera.DesenharPoeiraContida(pnlEstadoRoot.Canvas, pnlEstadoRoot.ClientRect,
+      ColDarkBg, ColCrimson, 1.0, 0.42, Excl);
+  end;
+end;
+
+procedure TForm1.PnlDocsRootPaint(Sender: TObject);
+var
+  Excl: array of TRect;
+  i, Count: Integer;
+  Ctrl: TControl;
+begin
+  if pnlDocsRoot = nil then Exit;
+  pnlDocsRoot.Canvas.Brush.Color := ColDarkBg;
+  pnlDocsRoot.Canvas.FillRect(pnlDocsRoot.ClientRect);
+
+  if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+  begin
+    SetLength(Excl, pnlDocsRoot.ControlCount);
+    Count := 0;
+    for i := 0 to pnlDocsRoot.ControlCount - 1 do
+    begin
+      Ctrl := pnlDocsRoot.Controls[i];
+      if (Ctrl <> nil) and Ctrl.Visible then
+      begin
+        Excl[Count] := Ctrl.BoundsRect;
+        Inc(Count);
+      end;
+    end;
+    SetLength(Excl, Count);
+    // Poeira contida somente nas margens/vaos externos da aba 03 Documentos
+    FAtmosfera.DesenharPoeiraContida(pnlDocsRoot.Canvas, pnlDocsRoot.ClientRect,
+      ColDarkBg, ColCrimson, 0.55, 0.32, Excl);
+  end;
+end;
+
+procedure TForm1.FormShowAtm(Sender: TObject);
+begin
+  // Evita que o Win32 deixe foco inicial ocioso preso no primeiro TSpinEdit/TEdit
+  if (ActiveControl <> nil) and (ActiveControl is TCustomEdit) then
+    ActiveControl := nil;
+  FLastAnimTick := GetTickCount64;
 end;
 
 procedure TForm1.ChkMovReduzidoClick(Sender: TObject);
@@ -766,28 +857,45 @@ begin
   if FChkMovReduzido = nil then Exit;
   DefinirMovimentoReduzido(FChkMovReduzido.Down);
   if MovimentoReduzidoAtivo then
-    FMaletaPulsoNivel := 0;
+    FMaletaPulsoNivel := 0
+  else
+  begin
+    // Ao religar, retoma o relogio de animacao imediatamente
+    FLastAnimTick := GetTickCount64;
+    FUltimaDigitacaoTick := 0;
+  end;
   FChkMovReduzido.Invalidate;
   if ScrollBox1 <> nil then ScrollBox1.Invalidate;
   if pnlRolagem <> nil then pnlRolagem.Invalidate;
   if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+  if pnlDocsRoot <> nil then pnlDocsRoot.Invalidate;
+  if pnlEstadoRoot <> nil then pnlEstadoRoot.Invalidate;
   if pbMaleta <> nil then pbMaleta.Invalidate;
   if pbRetratoCobaia <> nil then pbRetratoCobaia.Invalidate;
+  if Assigned(FPainelCatalogo) then FPainelCatalogo.TickAtmosfera;
+  if Assigned(FPainelCloud) then FPainelCloud.TickAtmosfera;
 end;
 
 function TForm1.AtmosferaPausadaParaEdicaoOuModal: Boolean;
+var
+  OutroModal, DigitandoAgora: Boolean;
 begin
-  Result := (Screen.ActiveForm <> Self) or
-            ((ActiveControl <> nil) and (ActiveControl is TCustomEdit));
+  // Pausa apenas quando existe outra janela/modal do aplicativo aberta (nao quando ActiveCustomForm = nil)
+  OutroModal := (Screen.ActiveCustomForm <> nil) and (Screen.ActiveCustomForm <> Self);
+  // Pausa por edicao apenas durante digitacao ativa recente (650 ms), nunca por foco ocioso em TCustomEdit no Win32
+  DigitandoAgora := (ActiveControl <> nil) and (ActiveControl is TCustomEdit) and
+                    (FUltimaDigitacaoTick > 0) and
+                    ((GetTickCount64 - FUltimaDigitacaoTick) < 650);
+  Result := OutroModal or DigitandoAgora;
 end;
 
 function TForm1.CorPulsoSilhuetaSelecionada(Nivel: Integer): TColor;
 begin
-  // Mantem a cor aprovada (RealceSilhuetaCor = TokSangue) no nivel 0 e modula sutilmente
-  // dentro da mesma familia Sangue Arterial nos niveis 1 e 2 (3 estados cacheados em O(1)).
+  // Mantem a cor aprovada (RealceSilhuetaCor = TokSangue) no nivel 0 e modula dentro
+  // da familia Sangue Arterial nos niveis 1 e 2 (3 estados cacheados em O(1), sem recalcular alfa).
   case EnsureRange(Nivel, 0, 2) of
-    1: Result := MixColorVis(RealceSilhuetaCor, TokCrimsonBright, 0.35);
-    2: Result := MixColorVis(RealceSilhuetaCor, TokCrimsonBright, 0.72);
+    1: Result := MixColorVis(RealceSilhuetaCor, TokCrimsonBright, 0.55);
+    2: Result := MixColorVis(TokCrimsonBright, TokOsso, 0.28);
   else
     Result := RealceSilhuetaCor;
   end;
@@ -859,6 +967,7 @@ begin
     FPainelCloud.Parent := FtsCloud;
     FPainelCloud.Align := alClient;
     FPainelCloud.Configurar(FCloudCliente, CobaiaPlayer, FCatalogoMesa);
+    FPainelCloud.DefinirAtmosfera(FAtmosfera);
     FPainelCloud.OnCobaiaAtualizada := @OnCloudCobaiaAtualizada;
     FPainelCloud.OnConexaoMudou := @OnCloudConexaoMudou;
     FPainelCloud.AplicarTema(FTemaAtual);
@@ -2615,7 +2724,9 @@ begin
   FMaletaPulsoNivel := 0;
   FDemoPulsoNivel := -1;
   FDocLuzPasso := 0;
+  FUltimaDigitacaoTick := 0;
   DefinirMovimentoReduzido(DetectarFlagMovimentoReduzido);
+  OnShow := @FormShowAtm;
   FModoDemoChar := '';
   FModoDemoCaminho := '';
   FModoDevAtivo := False;
@@ -2684,6 +2795,16 @@ begin
     ScrollBox1.DoubleBuffered := True;
     ScrollBox1.OnPaint := @ScrollBoxPericiasPaint;
   end;
+  if pnlEstadoRoot <> nil then
+  begin
+    pnlEstadoRoot.DoubleBuffered := True;
+    pnlEstadoRoot.OnPaint := @PnlEstadoRootPaint;
+  end;
+  if pnlDocsRoot <> nil then
+  begin
+    pnlDocsRoot.DoubleBuffered := True;
+    pnlDocsRoot.OnPaint := @PnlDocsRootPaint;
+  end;
 
   ConfigurarCliquesPericias;
   AplicarTemaVisual;
@@ -2718,6 +2839,7 @@ begin
   FPainelCatalogo.Parent := FtsCatalogo;
   FPainelCatalogo.Align := alClient;
   FPainelCatalogo.Configurar(FCatalogoMesa, puJogador);
+  FPainelCatalogo.DefinirAtmosfera(FAtmosfera);
   FPainelCatalogo.OnFichaInstanciada := @OnCatalogoFichaInstanciada;
 
   InicializarCloudOVS;
@@ -2874,27 +2996,54 @@ begin
     FLbMovEfetivo.Visible := False;
   end;
 
-  // Interruptor session-only de movimento reduzido (na aba Estado & Log, sem alterar schema de save)
-  if gbCondicoes <> nil then
+  // Preferencia visual da interface em card proprio (fora de Condicoes e Aflicoes; nao altera regras nem MOV)
+  if pnlEstadoRoot <> nil then
   begin
-    FChkMovReduzido := TSpeedButton.Create(gbCondicoes);
-    FChkMovReduzido.Parent := gbCondicoes;
+    FPnlPreferenciasUI := TPanel.Create(pnlEstadoRoot);
+    FPnlPreferenciasUI.Parent := pnlEstadoRoot;
+    FPnlPreferenciasUI.Align := alTop;
+    if gbCondicoes <> nil then
+      FPnlPreferenciasUI.Top := gbCondicoes.Top + gbCondicoes.Height + 10
+    else
+      FPnlPreferenciasUI.Top := 250;
+    FPnlPreferenciasUI.Height := 68;
+    FPnlPreferenciasUI.BorderSpacing.Left := 12;
+    FPnlPreferenciasUI.BorderSpacing.Right := 12;
+    FPnlPreferenciasUI.BorderSpacing.Top := 10;
+    FPnlPreferenciasUI.BevelOuter := bvNone;
+    FPnlPreferenciasUI.Caption := '';
+    FPnlPreferenciasUI.Color := ColCard;
+    FPnlPreferenciasUI.DoubleBuffered := True;
+    FPnlPreferenciasUI.OnPaint := @CardPanelPaint;
+
+    FChkMovReduzido := TSpeedButton.Create(FPnlPreferenciasUI);
+    FChkMovReduzido.Parent := FPnlPreferenciasUI;
     FChkMovReduzido.Tag := 1;
     FChkMovReduzido.AllowAllUp := True;
     FChkMovReduzido.GroupIndex := 111;
-    FChkMovReduzido.Left := 456;
-    FChkMovReduzido.Top := 124;
-    FChkMovReduzido.Width := 180;
-    FChkMovReduzido.Height := 28;
-    FChkMovReduzido.Caption := 'Movimento reduzido';
+    FChkMovReduzido.Left := 14;
+    FChkMovReduzido.Top := 35;
+    FChkMovReduzido.Width := 236;
+    FChkMovReduzido.Height := 26;
+    FChkMovReduzido.Caption := 'Reduzir animações da interface';
     FChkMovReduzido.Cursor := crHandPoint;
     FChkMovReduzido.Flat := True;
     FChkMovReduzido.Transparent := False;
     FChkMovReduzido.Down := MovimentoReduzidoAtivo;
-    FChkMovReduzido.Hint := 'Pausa partículas e pulso de seleção nesta sessão (sem alterar o save)';
+    FChkMovReduzido.Hint := 'Desativa partículas, poeira e pulso decorativo da interface. Não afeta regras, testes nem o movimento do personagem.';
     FChkMovReduzido.ShowHint := True;
     FChkMovReduzido.OnClick := @ChkMovReduzidoClick;
     FChkMovReduzido.OnPaint := @TogglePillPaint;
+
+    FLbPrefDesc := TLabel.Create(FPnlPreferenciasUI);
+    FLbPrefDesc.Parent := FPnlPreferenciasUI;
+    FLbPrefDesc.AutoSize := False;
+    FLbPrefDesc.SetBounds(262, 39, 680, 18);
+    FLbPrefDesc.Anchors := [akTop, akLeft, akRight];
+    FLbPrefDesc.Font.Name := FonteNome(fpTexto);
+    FLbPrefDesc.Font.Height := -10;
+    FLbPrefDesc.Font.Color := ColTxtMuted;
+    FLbPrefDesc.Caption := 'Preferência visual desta sessão — pausa somente efeitos decorativos, sem afetar regras, MOV ou o save.';
   end;
 
   SincronizarUIComCobaia;
@@ -3493,7 +3642,7 @@ begin
     ImgR := Classes.Rect(3, 3, W - 3, H - 18);
 
     // Partículas desenhadas ATRÁS do retrato com recorte dentro de ImgR
-    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) and (not MovimentoReduzidoAtivo) then
+    if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
     begin
       SavedDC := SaveDC(Handle);
       try
@@ -3615,6 +3764,9 @@ var
   NovaLarg, NovaAlt, CandC, CandR: Integer;
   Motivo: string;
 begin
+  if (ActiveControl <> nil) and (ActiveControl is TCustomEdit) then
+    FUltimaDigitacaoTick := GetTickCount64;
+
   if (Key = VK_R) or (Key = VK_SPACE) then
   begin
     if (ItemSegurado <> nil) and (CobaiaPlayer <> nil) then
@@ -3964,8 +4116,8 @@ begin
     if Assigned(FAtmosfera) then
       FAtmosfera.Avancar(Dt);
 
-    // Retrato e barra de rolagem (efeitos existentes preservados)
-    if Assigned(FAtmosfera) and (FTemaAtual.Efeito <> efNenhum) then
+    // Retrato e barra de rolagem (animam tambem no tema padrao com poeira discreta)
+    if Assigned(FAtmosfera) then
     begin
       if (pbRetratoCobaia <> nil) and ((FAnimTickAtm mod 3) = 0) then
         pbRetratoCobaia.Invalidate;
@@ -3973,36 +4125,54 @@ begin
         pnlRolagem.Invalidate;
     end;
 
-    // 01 Perícias: poeira contida somente no fundo/vãos atrás dos cards (5 Hz, só na aba ativa)
-    if (AbaAtiva = 0) and (ScrollBox1 <> nil) and ((FAnimTickAtm mod 5) = 0) then
+    // 01 Perícias: poeira contida somente no fundo/vãos atrás dos cards (~8 Hz, só na aba ativa)
+    if (AbaAtiva = 0) and (ScrollBox1 <> nil) and ((FAnimTickAtm mod 3) = 0) then
       ScrollBox1.Invalidate;
 
-    // 03 Documentos: atmosfera contida somente na moldura externa do visor (~4 Hz, só na aba ativa)
-    if (AbaAtiva = 2) and (pnlDocViewer <> nil) and ((FAnimTickAtm mod 6) = 0) then
+    // 02 Maleta: poeira somente na moldura externa + pulso cacheado no item selecionado (pausa ao arrastar/girar)
+    if (AbaAtiva = 1) and (not FModoArmaduraAtivo) and (pbMaleta <> nil) and (ItemSegurado = nil) then
     begin
-      if (FAnimTickAtm mod 12) = 0 then
-        FDocLuzPasso := (FDocLuzPasso + 1) mod 8;
-      pnlDocViewer.Invalidate;
-    end;
-
-    // 02 Maleta: pulso sutil cacheado SOMENTE no item selecionado (~2 Hz, pausa ao arrastar/girar)
-    if (AbaAtiva = 1) and (not FModoArmaduraAtivo) and (pbMaleta <> nil) and
-       (ItemSelecionado <> nil) and (ItemSegurado = nil) and (FDemoPulsoNivel < 0) then
-    begin
-      if (FAnimTickAtm mod 12) = 0 then
+      if (ItemSelecionado <> nil) and (FDemoPulsoNivel < 0) and ((FAnimTickAtm mod 9) = 0) then
       begin
-        NovoNivel := CicloPulso[(FAnimTickAtm div 12) and 3];
+        NovoNivel := CicloPulso[(FAnimTickAtm div 9) and 3];
         if NovoNivel <> FMaletaPulsoNivel then
         begin
           FMaletaPulsoNivel := NovoNivel;
           pbMaleta.Invalidate;
         end;
-      end;
+      end
+      else if (FAnimTickAtm mod 4) = 0 then
+        pbMaleta.Invalidate;
     end
     else if (FDemoPulsoNivel < 0) and (FMaletaPulsoNivel <> 0) then
     begin
       FMaletaPulsoNivel := 0;
     end;
+
+    // 03 Documentos: atmosfera contida somente na moldura externa do visor e vãos (~8 Hz, só na aba ativa)
+    if (AbaAtiva = 2) and ((FAnimTickAtm mod 3) = 0) then
+    begin
+      if (FAnimTickAtm mod 6) = 0 then
+        FDocLuzPasso := (FDocLuzPasso + 1) mod 8;
+      if pnlDocViewer <> nil then pnlDocViewer.Invalidate;
+      if pnlDocsRoot <> nil then pnlDocsRoot.Invalidate;
+    end;
+
+    // 04 Estado: poeira e scanline sutil contidas somente nas margens/vãos entre os cards (~8 Hz, só na aba ativa)
+    if (AbaAtiva = 3) and (pnlEstadoRoot <> nil) and ((FAnimTickAtm mod 3) = 0) then
+    begin
+      if (FAnimTickAtm mod 6) = 0 then
+        FDocLuzPasso := (FDocLuzPasso + 1) mod 8;
+      pnlEstadoRoot.Invalidate;
+    end;
+
+    // 05 Catálogo: poeira contida somente atrás/entre os cards da grade (~6 Hz, só na aba ativa)
+    if (AbaAtiva = 4) and Assigned(FPainelCatalogo) and ((FAnimTickAtm mod 4) = 0) then
+      FPainelCatalogo.TickAtmosfera;
+
+    // 06 Cloud: poeira contida somente nas margens/vãos ao redor dos cards (~6 Hz, só na aba ativa)
+    if (AbaAtiva = 5) and Assigned(FPainelCloud) and ((FAnimTickAtm mod 4) = 0) then
+      FPainelCloud.TickAtmosfera;
   end;
 
   if Assigned(FPainelCloud) and ((FAnimTickAtm mod 8) = 0) then
@@ -4783,6 +4953,8 @@ begin
   Idx := X div TabW;
   if (Idx >= 0) and (Idx <= 5) and (Idx < PageControl1.PageCount) then
   begin
+    if (ActiveControl <> nil) and (ActiveControl is TCustomEdit) then
+      ActiveControl := nil;
     PageControl1.ActivePageIndex := Idx;
     pbTopNav.Invalidate;
     if Idx = 0 then
@@ -4899,6 +5071,11 @@ begin
   begin
     Titulo := 'LOG DE AÇÕES';
     Accent := ColTxtMuted;
+  end
+  else if P = FPnlPreferenciasUI then
+  begin
+    Titulo := 'PREFERÊNCIAS DA INTERFACE';
+    Accent := ColBorderHi;
   end;
 
   with P.Canvas do
@@ -5215,9 +5392,12 @@ begin
     // Atmosfera contida SOMENTE na moldura externa ao redor do visor (nunca sobre documento ou Tarja)
     if (W > Pad * 2 + 8) and (H > Pad * 2 + 8) then
     begin
-      // Scanline muito sutil restrita as margens externas da moldura
-      Pen.Color := MixColor(ColDarkBg, ColBorder, 0.28);
-      sy := 2;
+      // Scanline muito sutil restrita as margens externas da moldura (desloca devagar se animacoes ativas)
+      Pen.Color := MixColor(ColDarkBg, ColBorder, 0.34);
+      if MovimentoReduzidoAtivo then
+        sy := 2
+      else
+        sy := 2 + (FDocLuzPasso mod 3) * 2;
       while sy < H do
       begin
         MoveTo(1, sy); LineTo(Pad - 2, sy);
@@ -5227,7 +5407,7 @@ begin
 
       if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
         FAtmosfera.DesenharPoeiraMoldura(pnlDocViewer.Canvas, Classes.Rect(0, 0, W, H), R,
-          ColDarkBg, ColCrimson, 0.55, 0.26);
+          ColDarkBg, ColCrimson, 0.72, 0.38);
     end;
 
     // Superficie interna do visor (100% limpa para leitura do documento e Tarja opaca)
@@ -5235,12 +5415,12 @@ begin
     Pen.Color := ColBorder;
     Rectangle(R);
 
-    // Reticulos de canto com variacao lenta e discreta de luminosidade (fixa se movimento reduzido)
+    // Reticulos de canto com variacao lenta e perceptivel de luminosidade (fixa se animacoes reduzidas)
     if MovimentoReduzidoAtivo then
       LuzF := 0.75
     else
       LuzF := LuzCiclo[FDocLuzPasso and 7];
-    CorRet := MixColor(ColCrimsonDark, ColCrimson, 0.50 + 0.45 * LuzF);
+    CorRet := MixColor(ColCrimsonDark, TokCrimsonBright, 0.30 + 0.70 * LuzF);
     Pen.Color := CorRet;
     MoveTo(R.Left + 8, R.Top + 24); LineTo(R.Left + 8, R.Top + 8); LineTo(R.Left + 24, R.Top + 8);
     MoveTo(R.Right - 24, R.Top + 8); LineTo(R.Right - 8, R.Top + 8); LineTo(R.Right - 8, R.Top + 24);
@@ -5728,10 +5908,12 @@ begin
 
   UsedSlots := 0;
   if CobaiaPlayer <> nil then
-    for R := 0 to GridRows - 1 do
-      for C := 0 to GridCols - 1 do
-        if CobaiaPlayer.ObterItemNaPosicao(C, R) <> nil then
-          Inc(UsedSlots);
+    for i := 0 to CobaiaPlayer.QuantidadeItens - 1 do
+    begin
+      Item := CobaiaPlayer.ObterItemPorIndice(i);
+      if Item <> nil then
+        Inc(UsedSlots, Item.Largura * Item.Altura);
+    end;
 
   ItemHover := nil;
   if (CobaiaPlayer <> nil) and (ItemSegurado = nil) and (FMaletaHoverCol >= 0) and (FMaletaHoverRow >= 0) then
@@ -5906,6 +6088,11 @@ begin
       FillRect(0, 0, W, H);
     end;
 
+    // Poeira contida SOMENTE na bancada externa fora da caixa da maleta (nunca sobre grade ou itens; pausa ao arrastar)
+    if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) and (ItemSegurado = nil) then
+      FAtmosfera.DesenharPoeiraMoldura(Canv, Classes.Rect(0, 0, W, H), FMaletaCaseRect,
+        ColDarkBg, ColCrimson, 0.35, 0.34);
+
     // Dynamic Rublos/slot counter (fpTexto garante o glifo U+20BD ₽ no Win32 e GTK2)
     Brush.Style := bsClear;
     Font.Name := FonteNome(fpTexto);
@@ -5963,7 +6150,7 @@ begin
         end;
 
         if Item = ItemSelecionado then
-          BdrCol := MixColor(ColAmber, TokOsso, PulsoAtivo * 0.14)
+          BdrCol := MixColor(ColAmber, TokOsso, PulsoAtivo * 0.22)
         else if Item.Equipado then
           BdrCol := ColCrimsonBright
         else if Item = ItemHover then

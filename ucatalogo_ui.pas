@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls,
   Buttons, Forms, Dialogs, LCLType, LCLIntf, LazUTF8, Ucore, upersonagens_catalogo,
-  utokens_visual;
+  utokens_visual, utemas_personagem;
 
 type
   TFichaInstanciadaEvent = procedure(NovaCobaia: TCobaia) of object;
@@ -31,6 +31,8 @@ type
     FCardGap: Integer;
     FInicializado: Boolean;
     FAtualizandoLayout: Boolean;
+    FAtmosfera: TAtmosferaPersonagem;
+    FBufGrade: TBitmap;
     FOnFichaInstanciada: TFichaInstanciadaEvent;
 
     FPnlTopo: TPanel;
@@ -111,6 +113,8 @@ type
     destructor Destroy; override;
 
     procedure Configurar(AGerenciador: TGerenciadorCatalogoMesa; APapel: TPapelUsuario = puJogador);
+    procedure DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
+    procedure TickAtmosfera;
     procedure DefinirPapel(APapel: TPapelUsuario);
     procedure DefinirPersonagemAssumido(const AId: string);
     procedure SelecionarPrimeiroComHabilidadeOculta;
@@ -421,15 +425,31 @@ begin
   FPbGrade.OnMouseMove := @PbGradeMouseMove;
   FPbGrade.OnMouseDown := @PbGradeMouseDown;
   FPbGrade.OnMouseLeave := @PbGradeMouseLeave;
+  FBufGrade := TBitmap.Create;
+  FAtmosfera := nil;
   FInicializado := True;
 end;
 
 destructor TPanelCatalogoOVS.Destroy;
 begin
+  if Assigned(FBufGrade) then FBufGrade.Free;
   LimparCacheRetratos;
   FCacheRetratos.Free;
   FListaVisivel.Free;
   inherited Destroy;
+end;
+
+procedure TPanelCatalogoOVS.DefinirAtmosfera(AAtmosfera: TAtmosferaPersonagem);
+begin
+  FAtmosfera := AAtmosfera;
+end;
+
+procedure TPanelCatalogoOVS.TickAtmosfera;
+begin
+  if (FPbGrade <> nil) and FPbGrade.Visible then
+    FPbGrade.Invalidate;
+  if (FPnlTopo <> nil) and FPnlTopo.Visible then
+    FPnlTopo.Invalidate;
 end;
 
 procedure TPanelCatalogoOVS.LimparCacheRetratos;
@@ -980,11 +1000,32 @@ begin
 end;
 
 procedure TPanelCatalogoOVS.PnlTopoPaint(Sender: TObject);
+var
+  Excl: array of TRect;
+  i, Count: Integer;
+  Ctrl: TControl;
 begin
   with FPnlTopo.Canvas do
   begin
     Brush.Color := ColSidebar;
     FillRect(0, 0, FPnlTopo.Width, FPnlTopo.Height);
+    if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+    begin
+      SetLength(Excl, FPnlTopo.ControlCount);
+      Count := 0;
+      for i := 0 to FPnlTopo.ControlCount - 1 do
+      begin
+        Ctrl := FPnlTopo.Controls[i];
+        if (Ctrl <> nil) and Ctrl.Visible then
+        begin
+          Excl[Count] := Ctrl.BoundsRect;
+          Inc(Count);
+        end;
+      end;
+      SetLength(Excl, Count);
+      FAtmosfera.DesenharPoeiraContida(FPnlTopo.Canvas, FPnlTopo.ClientRect,
+        ColSidebar, ColCrimson, 0.70, 0.36, Excl);
+    end;
     Pen.Color := ColBorder;
     MoveTo(0, FPnlTopo.Height - 1);
     LineTo(FPnlTopo.Width, FPnlTopo.Height - 1);
@@ -1370,23 +1411,53 @@ var
   W, H, i, Row, Col, X0, Y0, BonusUsados, MaxNameW: Integer;
   T: TPersonagemTemplate;
   CardR, PortR, PillR, StR: TRect;
+  ExclCards: array of TRect;
   Accent, BdrCol, CardFill, CatCol, StCol: TColor;
   IsSel, IsHover, BonusTravado, Conf: Boolean;
   Pic: TPicture;
   TS: TTextStyle;
   St: TStatusEscolhaMesa;
   StTxt, SubTxt, StatTxt, NomeTxt: string;
+  Canv: TCanvas;
 begin
   W := FPbGrade.Width;
   H := FPbGrade.Height;
+  if (W <= 0) or (H <= 0) then Exit;
+
+  if Assigned(FBufGrade) then
+  begin
+    if (FBufGrade.Width <> W) or (FBufGrade.Height <> H) then
+      FBufGrade.SetSize(W, H);
+    Canv := FBufGrade.Canvas;
+  end
+  else
+    Canv := FPbGrade.Canvas;
+
   BonusUsados := 0;
   if FGerenciador <> nil then
     BonusUsados := FGerenciador.ContarBonusUsados;
 
-  with FPbGrade.Canvas do
+  with Canv do
   begin
+    Brush.Style := bsSolid;
     Brush.Color := ColDarkBg;
     FillRect(0, 0, W, H);
+
+    // Atmosfera contida estritamente atras e nos vaos entre os cards (nunca sobre cards, texto ou tarjas)
+    if Assigned(FAtmosfera) and (not MovimentoReduzidoAtivo) then
+    begin
+      SetLength(ExclCards, FListaVisivel.Count);
+      for i := 0 to FListaVisivel.Count - 1 do
+      begin
+        Row := i div FCardCols;
+        Col := i mod FCardCols;
+        X0 := FCardGap + Col * (FCardW + FCardGap);
+        Y0 := FCardGap + Row * (FCardH + FCardGap);
+        ExclCards[i] := Classes.Rect(X0, Y0, X0 + FCardW, Y0 + FCardH);
+      end;
+      FAtmosfera.DesenharPoeiraContida(Canv, Classes.Rect(0, 0, W, H),
+        ColDarkBg, ColCrimson, 0.70, 0.38, ExclCards);
+    end;
 
     TS := TextStyle;
     TS.Layout := tlCenter;
@@ -1561,6 +1632,9 @@ begin
       Brush.Style := bsSolid;
     end;
   end;
+
+  if Assigned(FBufGrade) then
+    FPbGrade.Canvas.Draw(0, 0, FBufGrade);
 end;
 
 procedure TPanelCatalogoOVS.FiltroButtonPaint(Sender: TObject);
